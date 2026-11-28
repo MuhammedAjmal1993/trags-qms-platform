@@ -7,6 +7,7 @@ import { Login, Setup, ChangePassword } from './pages/Auth';
 import { Logo, Monogram } from './components/Brand';
 import { PageSkeleton } from './components/ui';
 import { Assistant, openAssistant } from './components/Assistant';
+import { Crumbs } from './components/Crumbs';
 
 // Pages load on demand so the first screen arrives quickly.
 const L = <T extends Record<string, any>>(f: () => Promise<T>, k: keyof T = 'default') => lazy<React.ComponentType<any>>(() => f().then((m) => ({ default: m[k] as React.ComponentType<any> })));
@@ -131,6 +132,7 @@ function Shell() {
           </div>
         </header>
         <main className="content" id="content" tabIndex={-1} key={loc.pathname}>
+          <Crumbs />
           <Suspense fallback={<PageSkeleton />}>
           <Routes>
             <Route path="/" element={<Home />} />

@@ -161,23 +161,68 @@ export function CountUp({ value, ms = 900, fmt }: { value: number | null | undef
   return <>{fmt ? fmt(n) : Math.round(n).toLocaleString()}</>;
 }
 
-export function Kpi({ l, v, s, tone, icon, onClick, bar }: { l: string; v: ReactNode; s?: ReactNode; tone?: string; icon?: ReactNode; onClick?: () => void; bar?: number | null }) {
+// ---------- Scorecard: the one KPI tile used everywhere (Looker Studio scorecard pattern) ----------
+// Small label on top, large value in the middle, optional subtext / target / comparison below.
+// Tone is semantic only: 'warn' (amber), 'crit' (red), 'done' (blue-grey, completed/closed), otherwise neutral blue.
+export type Tone = 'neutral' | 'warn' | 'crit' | 'done' | 'ok';
+const TONE: Record<string, Tone> = { red: 'crit', pink: 'crit', amber: 'warn', grey: 'done', green: 'ok', blue: 'neutral', violet: 'neutral', teal: 'neutral' };
+export const toTone = (t?: string): Tone => (t && (TONE[t] || (['neutral', 'warn', 'crit', 'done', 'ok'].includes(t) ? t as Tone : 'neutral'))) || 'neutral';
+
+export function Scorecard({ label, value, sub, tone, onClick, bar, target, alert }: {
+  label: ReactNode; value: ReactNode; sub?: ReactNode; tone?: string; onClick?: () => void;
+  /** 0..1 progress bar under the value */ bar?: number | null;
+  /** Target line, e.g. { text: 'Target ≥ 90%', met: true, mark: 0.9 } */ target?: { text: string; met: boolean | null; mark?: number };
+  /** Small red dot for items that need attention */ alert?: boolean;
+}) {
+  const t = toTone(tone);
+  const body = (
+    <>
+      <span className="sc-l">{label}{alert && <i className="sc-dot" aria-label="Needs attention" />}</span>
+      <span className="sc-v">{value ?? '–'}</span>
+      {(bar !== undefined && bar !== null) && (
+        <span className="sc-bar" aria-hidden><i style={{ width: `${Math.max(0, Math.min(100, bar * 100))}%` }} />{target?.mark !== undefined && <b style={{ left: `${Math.min(100, target.mark * 100)}%` }} />}</span>
+      )}
+      {target && <span className={`sc-t ${target.met === null ? '' : target.met ? 'met' : 'miss'}`}>{target.text}{target.met !== null && <em>{target.met ? 'On target' : 'Below target'}</em>}</span>}
+      {sub && <span className="sc-s">{sub}</span>}
+    </>
+  );
+  return onClick
+    ? <button type="button" className={`sc ${t} clickable`} onClick={onClick}>{body}</button>
+    : <div className={`sc ${t}`}>{body}</div>;
+}
+
+// Older call sites: both render the standard Scorecard so every tile looks the same.
+export function Kpi({ l, v, s, tone, onClick, bar }: { l: string; v: ReactNode; s?: ReactNode; tone?: string; icon?: ReactNode; onClick?: () => void; bar?: number | null }) {
+  return <Scorecard label={l} value={v} sub={s} tone={tone} onClick={onClick} bar={bar} />;
+}
+export function Stat({ n, t, d, tone, onClick, pulse }: { n: ReactNode; t: string; d?: ReactNode; tone: string; icon?: ReactNode; onClick?: () => void; pulse?: boolean }) {
+  return <Scorecard label={t} value={n} sub={d} tone={tone} onClick={onClick} alert={pulse} />;
+}
+// ---------- Year selection: current year by default, 2020 onward on request ----------
+export const CURRENT_YEAR = new Date().getFullYear();
+export const FIRST_YEAR = 2020;
+export const YEARS = Array.from({ length: CURRENT_YEAR - FIRST_YEAR + 1 }, (_, i) => String(CURRENT_YEAR - i));
+/** Records dated before the current year are treated as completed / closed for display. */
+export const isPastYear = (date: unknown) => typeof date === 'string' && /^\d{4}/.test(date) && Number(date.slice(0, 4)) < CURRENT_YEAR;
+
+export function YearChips({ value, onChange, all }: { value: string; onChange: (y: string) => void; all?: boolean }) {
   return (
-    <div className={`kpi ${tone || ''} ${onClick ? 'clickable' : ''}`} {...pressable(onClick)}>
-      {icon && <div className="ic">{icon}</div>}
-      <div className="l">{l}</div><div className="v">{v ?? '–'}</div>{s && <div className="s">{s}</div>}
-      {bar !== undefined && bar !== null && <div className="bar"><i style={{ width: `${Math.max(0, Math.min(100, bar * 100))}%` }} /></div>}
+    <div className="years" role="group" aria-label="Year">
+      {YEARS.map((y) => <button key={y} type="button" aria-pressed={value === y} onClick={() => onChange(y)}>{y}</button>)}
+      {all && <button type="button" aria-pressed={value === ''} onClick={() => onChange('')}>All</button>}
     </div>
   );
 }
 
-export function Stat({ n, t, d, tone, icon, onClick, pulse }: { n: ReactNode; t: string; d?: ReactNode; tone: string; icon?: ReactNode; onClick?: () => void; pulse?: boolean }) {
-  return (
-    <button type="button" className={`stat ${tone} ${pulse ? 'pulse' : ''}`} onClick={onClick}>
-      <div className="n">{n}</div><div className="t">{t}</div>{d && <div className="d">{d}</div>}
-      {icon}
-    </button>
-  );
+/** Filters remembered for this browser session (a new visit starts at the current year again). */
+export function useRemembered<T>(key: string, initial: T): [T, (v: T) => void] {
+  const [v, setV] = useState<T>(() => { try { const s = sessionStorage.getItem(key); return s ? { ...(initial as any), ...JSON.parse(s) } : initial; } catch { return initial; } });
+  const set = (n: T) => { setV(n); try { sessionStorage.setItem(key, JSON.stringify(n)); } catch { /* storage unavailable */ } };
+  return [v, set];
+}
+
+export function ScoreRow({ children, label }: { children: ReactNode; label?: string }) {
+  return label ? <section className="sc-band" aria-label={label}><h3 className="sc-band-l">{label}</h3><div className="sc-row">{children}</div></section> : <div className="sc-row">{children}</div>;
 }
 
 export function Skeleton({ h = 120, n = 1 }: { h?: number; n?: number }) {
@@ -188,7 +233,7 @@ export function PageSkeleton() {
   return (
     <div className="page">
       <div className="skel" style={{ height: 34, width: 280, marginBottom: 16 }} />
-      <div className="kpis">{Array.from({ length: 6 }).map((_, i) => <div key={i} className="skel" style={{ height: 92 }} />)}</div>
+      <div className="sc-row">{Array.from({ length: 6 }).map((_, i) => <div key={i} className="skel" style={{ height: 112 }} />)}</div>
       <div className="cards wide">{Array.from({ length: 4 }).map((_, i) => <div key={i} className="skel" style={{ height: 290 }} />)}</div>
     </div>
   );

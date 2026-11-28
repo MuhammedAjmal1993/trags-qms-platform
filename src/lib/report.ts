@@ -51,7 +51,7 @@ export async function monthlyReportDocx(d: any, period: { from: string; to: stri
     h(docx, '1. Key performance indicators'),
     table(docx, ['Indicator', 'Value', 'Basis'], [
       ['Audits planned / conducted', `${k.audits_planned} / ${k.audits_conducted}`, `Completion ${pctS(k.audit_completion)}; ${k.audits_overdue} overdue`],
-      ['Findings raised', k.findings_total, `NCR ${k.ncr} · Observation ${k.obs} · AFI ${k.afi}`],
+      ['Findings raised', k.findings_total, `NCR ${k.ncr} · Observation ${k.obs}`],
       ['Findings open (raised in period)', k.findings_open, `Closure rate ${pctS(k.closure_rate)}`],
       ['Open findings older than 90 days (all years)', k.aging?.over90 ?? 0, `${k.aging?.open ?? 0} open in total`],
       ['Weld repair rate (film based)', pctS(k.repair_rate, 2), `${k.films_rej} rejected / ${k.films_rt} films RT'd`],
@@ -60,8 +60,8 @@ export async function monthlyReportDocx(d: any, period: { from: string; to: stri
       ['Customer feedback', k.feedback_total, `Survey score ${k.survey_score !== null ? pctS(k.survey_score) : '–'}; ${k.complaints_open} complaints open`],
     ]),
     h(docx, '2. Audits'),
-    L.audits.length ? table(docx, ['UID', 'Report No.', 'Type', 'Client / WON', 'Plan', 'Actual', 'NCR', 'OBS', 'AFI', 'Status'],
-      L.audits.map((a: any) => [a.uid, a.report_no, `${a.sub_category || ''} ${a.ext_int || ''}`, `${a.client || ''} ${a.won || ''}`, fmtDate(a.plan_date), fmtDate(a.actual_date), a.ncr, a.obs, a.afi, a.status])) : p(docx, 'No audits in the period.'),
+    L.audits.length ? table(docx, ['UID', 'Report No.', 'Type', 'Client / WON', 'Plan', 'Actual', 'NCR', 'OBS', 'Status'],
+      L.audits.map((a: any) => [a.uid, a.report_no, `${a.sub_category || ''} ${a.ext_int || ''}`, `${a.client || ''} ${a.won || ''}`, fmtDate(a.plan_date), fmtDate(a.actual_date), a.ncr, a.obs, a.status])) : p(docx, 'No audits in the period.'),
     h(docx, '3. Findings raised in the period'),
     L.newFindings.length ? table(docx, ['UID', 'Report / Finding No.', 'Type', 'Criticality', 'Client / WON', 'Issued', 'Status'],
       L.newFindings.map((f: any) => [f.uid, `${f.report_no || ''} ${f.finding_no || ''}`, f.finding_type, f.criticality, `${f.client || ''} ${f.won || ''}`, fmtDate(f.plan_date), f.status])) : p(docx, 'No findings raised in the period.'),
@@ -104,7 +104,7 @@ export function narrative(d: any): string[] {
   const k = d.kpi, L = d.lists || {};
   const out: string[] = [];
   out.push(`${k.audits_conducted} of ${k.audits_planned} planned audits were conducted (${pctS(k.audit_completion)})${k.audits_overdue ? `; ${k.audits_overdue} audit(s) are overdue` : ''}.`);
-  out.push(`${k.findings_total} finding(s) were raised: ${k.ncr} NCR, ${k.obs} observation(s) and ${k.afi} AFI. ${(L.closedFindings || []).length} finding(s) were closed in the period; ${k.aging?.open ?? 0} remain open across all years, ${k.aging?.over90 ?? 0} of them older than 90 days.`);
+  out.push(`${k.findings_total} finding(s) were raised: ${k.ncr} NCR and ${k.obs} observation(s). ${(L.closedFindings || []).length} finding(s) were closed in the period; ${k.aging?.open ?? 0} remain open across all years, ${k.aging?.over90 ?? 0} of them older than 90 days.`);
   const top = (d.findings?.byProcess || [])[0];
   if (top && k.findings_total) out.push(`${top.k} accounts for the most findings (${top.n}).`);
   if (k.films_rt) out.push(`Weld repair rate was ${pctS(k.repair_rate, 2)} (${k.films_rej} rejected of ${k.films_rt} films radiographed).`);

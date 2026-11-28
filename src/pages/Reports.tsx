@@ -67,7 +67,7 @@ function Monthly() {
           <div className="card" style={{ marginTop: 12 }}><h2>Summary</h2>{narrative(d).map((t, i) => <p key={i} style={{ margin: '4px 0' }}>{t}</p>)}</div>
           <div className="kpis" style={{ marginTop: 14 }}>
             <div className="kpi"><div className="l">Audits conducted</div><div className="v">{k.audits_conducted}/{k.audits_planned}</div><div className="s">{pct(k.audit_completion)} completion</div></div>
-            <div className="kpi"><div className="l">Findings raised</div><div className="v">{k.findings_total}</div><div className="s">NCR {k.ncr} · OBS {k.obs} · AFI {k.afi}</div></div>
+            <div className="kpi"><div className="l">Findings raised</div><div className="v">{k.findings_total}</div><div className="s">NCR {k.ncr} · OBS {k.obs}</div></div>
             <div className="kpi"><div className="l">Closure rate</div><div className="v">{pct(k.closure_rate)}</div></div>
             <div className="kpi"><div className="l">Weld repair rate</div><div className="v">{pct(k.repair_rate, 2)}</div><div className="s">{k.films_rej}/{k.films_rt} films</div></div>
             <div className="kpi"><div className="l">RFI rejection</div><div className="v">{pct(k.rfi_rejection)}</div><div className="s">{k.rfi_total} RFIs</div></div>
@@ -75,12 +75,12 @@ function Monthly() {
             <div className="kpi"><div className="l">Customer feedback</div><div className="v">{k.feedback_total}</div><div className="s">{k.complaints_open} complaints open</div></div>
           </div>
           <div className="cards" ref={charts}>
-            <ChartCard title="Findings by type"><BarChart stacked labels={months.map(mLabel)} series={['NCR', 'OBSERVATION', 'AFI'].map((t) => ({ label: t, color: TYPE_COLORS[t], data: months.map((m) => Number(d.findings.byMonth.find((r: any) => r.m === m && r.t === t)?.n ?? 0)) }))} /></ChartCard>
-            <ChartCard title="Findings by source"><BarChart labels={d.findings.bySub.map((r: any) => r.k)} series={[{ label: 'Raised', data: d.findings.bySub.map((r: any) => r.n) }, { label: 'Closed', data: d.findings.bySub.map((r: any) => r.closed), color: '#2e7d32' }]} /></ChartCard>
+            <ChartCard title="Findings by type"><BarChart stacked labels={months.map(mLabel)} series={['NCR', 'OBSERVATION'].map((t) => ({ label: t, color: TYPE_COLORS[t], data: months.map((m) => Number(d.findings.byMonth.find((r: any) => r.m === m && r.t === t)?.n ?? 0)) }))} /></ChartCard>
+            <ChartCard title="Findings by source"><BarChart labels={d.findings.bySub.map((r: any) => r.k)} series={[{ label: 'Raised', data: d.findings.bySub.map((r: any) => r.n) }, { label: 'Closed', data: d.findings.bySub.map((r: any) => r.closed), color: '#1f5fbf' }]} /></ChartCard>
             <ChartCard title="Weld repair rate"><LineChart pct labels={months.map(mLabel)} series={[{ label: 'Repair rate', data: months.map((m) => { const r = d.welding.byMonth.find((x: any) => x.m === m); return r?.films ? r.rej / r.films : null; }) }, { label: 'Target 2%', data: months.map(() => 0.02), color: '#c62828', dashed: true }]} /></ChartCard>
             <ChartCard title="Findings by client"><BarChart horizontal labels={d.findings.byClient.map((r: any) => r.k)} series={[{ label: 'Total', data: d.findings.byClient.map((r: any) => r.n), color: '#9fbfe3' }, { label: 'Open', data: d.findings.byClient.map((r: any) => r.open), color: '#c62828' }]} /></ChartCard>
           </div>
-          <Section title="Audits" rows={d.lists.audits} cols={[['uid', 'UID'], ['report_no', 'Report No.'], ['sub_category', 'Type'], ['ext_int', 'Ext/Int'], ['client', 'Client'], ['won', 'WON'], ['plan_date', 'Plan'], ['actual_date', 'Actual'], ['ncr', 'NCR'], ['obs', 'OBS'], ['afi', 'AFI'], ['status', 'Status']]} />
+          <Section title="Audits" rows={d.lists.audits} cols={[['uid', 'UID'], ['report_no', 'Report No.'], ['sub_category', 'Type'], ['ext_int', 'Ext/Int'], ['client', 'Client'], ['won', 'WON'], ['plan_date', 'Plan'], ['actual_date', 'Actual'], ['ncr', 'NCR'], ['obs', 'OBS'], ['status', 'Status']]} />
           <Section title="Findings raised" rows={d.lists.newFindings} cols={[['uid', 'UID'], ['report_no', 'Report No.'], ['finding_no', 'Finding No.'], ['finding_type', 'Type'], ['criticality', 'Criticality'], ['client', 'Client'], ['won', 'WON'], ['plan_date', 'Issued'], ['status', 'Status']]} />
           <Section title="Findings closed" rows={d.lists.closedFindings} cols={[['uid', 'UID'], ['report_no', 'Report No.'], ['finding_no', 'Finding No.'], ['finding_type', 'Type'], ['client', 'Client'], ['close_date', 'Closed']]} />
           <Section title="Open findings (all years)" rows={d.lists.openFindings} cols={[['uid', 'UID'], ['report_no', 'Report No.'], ['finding_no', 'Finding No.'], ['finding_type', 'Type'], ['client', 'Client'], ['plan_date', 'Issued'], ['age', 'Age (d)'], ['actionee', 'Actionee']]} />

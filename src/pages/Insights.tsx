@@ -56,7 +56,7 @@ export default function Insights() {
             {!A.headlines.length && <div className="muted">Not enough findings in the period for pattern analysis.</div>}
           </div>
           <div className="cards wide">
-            <ChartCard title="Findings trend by type"><BarChart stacked labels={A.months.map(lbl)} series={['NCR', 'OBSERVATION', 'AFI'].map((t) => ({ label: t, color: TYPE_COLORS[t], data: A.months.map((m) => F.filter((f) => f.d?.startsWith(m) && f.t === t).length) }))} /></ChartCard>
+            <ChartCard title="Findings trend by type"><BarChart stacked labels={A.months.map(lbl)} series={['NCR', 'OBSERVATION'].map((t) => ({ label: t, color: TYPE_COLORS[t], data: A.months.map((m) => F.filter((f) => f.d?.startsWith(m) && f.t === t).length) }))} /></ChartCard>
             <ChartCard title="External vs internal findings"><LineChart labels={A.months.map(lbl)} series={[{ label: 'External', data: A.months.map((m) => F.filter((f) => f.d?.startsWith(m) && f.e === 'EXTERNAL').length), color: '#c62828' }, { label: 'Internal', data: A.months.map((m) => F.filter((f) => f.d?.startsWith(m) && f.e === 'INTERNAL').length), color: '#2f80d1' }]} /></ChartCard>
             <ChartCard title="Root cause categories" sub="From the RCA category of each finding"><BarChart horizontal labels={A.rca.map((r) => r[0])} series={[{ label: 'Findings', data: A.rca.map((r) => r[1]), color: '#7b5ea7' }]} /></ChartCard>
             <ChartCard title="Top recurring themes" sub="Word pairs repeated across finding descriptions"><BarChart horizontal labels={A.themes.slice(0, 12).map((t) => t.term)} series={[{ label: 'Findings', data: A.themes.slice(0, 12).map((t) => t.rows.length), color: '#e69500' }]} /></ChartCard>
@@ -82,7 +82,7 @@ export default function Insights() {
             <Heat rows={A.byProcess.slice(0, 15).map((r) => r.p)} cols={A.months.slice(-12)} colLabel={lbl} val={(r, c) => F.filter((f) => (f.p || '(blank)') === r && f.d?.startsWith(c)).length} onCell={(r, c) => open(`${r} · ${lbl(c)}`, F.filter((f) => (f.p || '(blank)') === r && f.d?.startsWith(c)))} />
           </div>
           <div className="cards wide">
-            <ChartCard title="Findings by process and source" sub="Which QA/QC activity detects issues in each function"><BarChart stacked horizontal labels={A.byProcess.slice(0, 12).map((r) => r.p)} series={SOURCES.map((s, i) => ({ label: s, data: A.byProcess.slice(0, 12).map((r) => r.rows.filter((f) => (f.s || 'Other') === s).length), color: ['#0b3a6e', '#2f80d1', '#00897b', '#e69500', '#c62828', '#9e9d24'][i] }))} /></ChartCard>
+            <ChartCard title="Findings by process and source" sub="Which QA/QC activity detects issues in each function"><BarChart stacked horizontal labels={A.byProcess.slice(0, 12).map((r) => r.p)} series={SOURCES.map((s, i) => ({ label: s, data: A.byProcess.slice(0, 12).map((r) => r.rows.filter((f) => (f.s || 'Other') === s).length), color: ['#0b3a6e', '#2f80d1', '#0284c7', '#e69500', '#c62828', '#b45309'][i] }))} /></ChartCard>
             <ChartCard title="Open findings by actionee"><BarChart horizontal labels={A.byActionee.map((r) => r[0])} series={[{ label: 'Open', data: A.byActionee.map((r) => r[1]), color: '#c62828' }]} /></ChartCard>
             <ChartCard title="Findings by client"><BarChart horizontal labels={A.byClient.map((r) => r[0])} series={[{ label: 'Findings', data: A.byClient.map((r) => r[1]) }]} /></ChartCard>
           </div>

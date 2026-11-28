@@ -5,7 +5,7 @@ import { useNavigate } from 'react-router-dom';
 import { Flame, Search, Ruler, Award, UserSearch, PackageCheck, GraduationCap, MessageSquareHeart, History, Clock4 } from 'lucide-react';
 import { qs, useSWR } from '../api';
 import { ChartCard, BarChart, LineChart, DonutChart, TYPE_COLORS, PALETTE } from '../components/Charts';
-import { pct, Stat, Kpi, CountUp, Skeleton, statusChip, Spinner, Drawer } from '../components/ui';
+import { pct, Stat, Kpi, CountUp, Skeleton, statusChip, Spinner, Drawer, ScoreRow, Scorecard } from '../components/ui';
 import { fmtDate } from '../../shared/logic';
 import { mLabel } from './Dashboard';
 
@@ -30,11 +30,9 @@ function Table({ title, head, rows, empty, max = 320 }: { title: string; head: R
   );
 }
 
-function Band({ label, children }: { label: string; children: ReactNode }) {
-  return <div className="band"><div className="band-l">{label}</div><div className="status-board band-tiles">{children}</div></div>;
-}
+const Band = ({ label, children }: { label: string; children: ReactNode }) => <ScoreRow label={label}>{children}</ScoreRow>;
 
-const Loading = () => <><Skeleton h={96} n={1} /><div className="cards wide">{[1, 2, 3, 4].map((i) => <div key={i} className="skel" style={{ height: 280 }} />)}</div></>;
+const Loading = () => <><div className="sc-row">{[1, 2, 3, 4].map((i) => <div key={i} className="skel" style={{ height: 112 }} />)}</div><div className="cards wide">{[1, 2, 3, 4].map((i) => <div key={i} className="skel" style={{ height: 280 }} />)}</div></>;
 
 // ---------------------------------------------------------------- Welding
 export function WeldingTab({ f, months, target }: { f: F; months: string[]; target: number }) {
@@ -68,7 +66,7 @@ export function WeldingTab({ f, months, target }: { f: F; months: string[]; targ
       </Band>
       <div className="cards wide">
         <ChartCard title="Joints welded and films rejected by month">
-          <BarChart labels={months.map(mLabel)} series={[{ label: 'Joints welded', data: months.map((m) => by(m, 'joints')), color: '#cfe3c4' }, { label: 'Films rejected', data: months.map((m) => by(m, 'rej')), color: '#f43f5e' }]} />
+          <BarChart labels={months.map(mLabel)} series={[{ label: 'Joints welded', data: months.map((m) => by(m, 'joints')), color: '#c7dcf5' }, { label: 'Films rejected', data: months.map((m) => by(m, 'rej')), color: '#f43f5e' }]} />
         </ChartCard>
         <ChartCard title="Repair rate by month" sub="Rejected films / films RT'd">
           <LineChart pct labels={months.map(mLabel)} series={[{ label: 'Repair rate', data: months.map((m) => (by(m, 'films') ? by(m, 'rej') / by(m, 'films') : null)), color: '#7c3aed' }, { label: 'Target', data: months.map(() => target), color: '#f43f5e', dashed: true }]} />
@@ -155,10 +153,10 @@ export function RfiTab({ f, d: main, months }: { f: F; d: any; months: string[] 
       {!total && <div className="card empty" style={{ marginBottom: 14 }}>RFI history is still loading into the platform (free-plan daily write limit). Figures appear here automatically as it completes.</div>}
       <div className="cards wide">
         <ChartCard title="RFI volume and rejections by month">
-          <BarChart labels={months.map(mLabel)} series={[{ label: 'RFIs', data: months.map((m) => by(m, 'n')), color: '#cfe3c4' }, { label: 'Rejected', data: months.map((m) => by(m, 'rej')), color: '#f43f5e' }]} />
+          <BarChart labels={months.map(mLabel)} series={[{ label: 'RFIs', data: months.map((m) => by(m, 'n')), color: '#c7dcf5' }, { label: 'Rejected', data: months.map((m) => by(m, 'rej')), color: '#f43f5e' }]} />
         </ChartCard>
         <ChartCard title="RFI status">
-          <DonutChart labels={d.status.map((r: any) => r.k)} data={d.status.map((r: any) => r.n)} colors={['#0f6b45', '#14b8a6', '#f59e0b', '#94a3b8', '#f43f5e', '#7c3aed']} center="RFIs" />
+          <DonutChart labels={d.status.map((r: any) => r.k)} data={d.status.map((r: any) => r.n)} colors={['#1f5fbf', '#38bdf8', '#f59e0b', '#94a3b8', '#f43f5e', '#7c3aed']} center="RFIs" />
         </ChartCard>
         <Table title="Discipline summary" head={['Discipline', 'RFIs', 'Rejected', 'Rejection']} rows={main.inspections.byDiscipline.map((r: any) => [r.k, n0(r.n), r.rej, rr(r)])} />
         <Table title="WON-wise RFI summary" head={['WON', 'RFIs', 'Rejected', 'Rejection']} rows={d.byWon.map((r: any) => [<><b>{r.k}</b> <span className="muted small">{r.client}</span></>, n0(r.n), r.rej, rr(r)])} />
@@ -176,6 +174,7 @@ export function NfiTab({ f, months }: { f: F; months: string[] }) {
   if (!d) return <Loading />;
   const s = (k: string) => Number(d.status.find((r: any) => r.k === k)?.n ?? 0);
   const i = (k: string) => Number(d.insp.find((r: any) => r.k === k)?.n ?? 0);
+  const part = d.insp.filter((r: any) => /part/i.test(r.k || '')).reduce((a: number, r: any) => a + Number(r.n || 0), 0);
   const total = d.status.reduce((a: number, r: any) => a + r.n, 0);
   const by = (m: string, k: string) => Number(d.byMonth.find((r: any) => r.m === m)?.[k] ?? 0);
   const row = (r: any) => [r.k, r.n, r.open ? <span className="chip amber">{r.open}</span> : 0, r.closed];
@@ -190,15 +189,16 @@ export function NfiTab({ f, months }: { f: F; months: string[] }) {
       <Band label="Inspection status">
         <Stat tone="amber" n={<CountUp value={i('Ongoing')} />} t="Ongoing" />
         <Stat tone="blue" n={<CountUp value={i('Scheduled')} />} t="Scheduled" />
-        <Stat tone="green" n={<CountUp value={i('Completed')} />} t="Completed" />
+        <Stat tone="amber" n={<CountUp value={part} />} t="Partially completed" />
+        <Stat tone="grey" n={<CountUp value={i('Completed')} />} t="Completed" />
         <Stat tone="grey" n={<CountUp value={i('Cancelled')} />} t="Cancelled" />
       </Band>
       <div className="cards wide">
         <ChartCard title="NFIs received by month">
-          <BarChart stacked labels={months.map(mLabel)} series={[{ label: 'Closed', data: months.map((m) => by(m, 'closed')), color: '#10b981' }, { label: 'Open', data: months.map((m) => by(m, 'open')), color: '#f59e0b' }]} />
+          <BarChart stacked labels={months.map(mLabel)} series={[{ label: 'Closed', data: months.map((m) => by(m, 'closed')), color: '#64748b' }, { label: 'Open', data: months.map((m) => by(m, 'open')), color: '#f59e0b' }]} />
         </ChartCard>
         <ChartCard title="Inspection result">
-          <DonutChart labels={d.result.map((r: any) => r.k)} data={d.result.map((r: any) => r.n)} colors={['#10b981', '#14b8a6', '#f43f5e', '#94a3b8', '#f59e0b']} center="NFIs" />
+          <DonutChart labels={d.result.map((r: any) => r.k)} data={d.result.map((r: any) => r.n)} colors={['#64748b', '#38bdf8', '#f43f5e', '#94a3b8', '#f59e0b']} center="NFIs" />
         </ChartCard>
         <Table title="NFI summary: PO-wise" head={['PO number', 'NFI', 'Open', 'Closed']} rows={d.byPO.map(row)} />
         <Table title="NFI summary: location-wise" head={['Location', 'NFI', 'Open', 'Closed']} rows={d.byLocation.map(row)} />
@@ -232,7 +232,7 @@ export function TrainingTab({ f, d: main, months }: { f: F; d: any; months: stri
           <BarChart labels={months.map(mLabel)} series={[{ label: 'Planned', data: months.map((m) => by(m, 'planned')), color: '#ddd6fe' }, { label: 'Conducted', data: months.map((m) => by(m, 'conducted')), color: '#7c3aed' }]} />
         </ChartCard>
         <ChartCard title="Participants by month">
-          <LineChart labels={months.map(mLabel)} series={[{ label: 'Participants', data: months.map((m) => by(m, 'participants')), color: '#14b8a6' }]} />
+          <LineChart labels={months.map(mLabel)} series={[{ label: 'Participants', data: months.map((m) => by(m, 'participants')), color: '#38bdf8' }]} />
         </ChartCard>
         <Table title="Category-wise count (conducted)" head={['Type', 'QMS', 'PROJECT', 'Participants']}
           rows={['Training', 'Awareness'].map((t) => [t, d.matrix.find((r: any) => r.k === t && r.p === 'QMS')?.done ?? 0, d.matrix.find((r: any) => r.k === t && r.p === 'PROJECT')?.done ?? 0, n0(sum(t, 'participants'))])} />
@@ -257,20 +257,21 @@ export function FeedbackTab({ f, d: main, months }: { f: F; d: any; months: stri
   const subs = d.bySub.map((r: any) => r.k);
   return (
     <div className="stagger" key="cf">
-      <div className="status-board">
+      <div className="sc-row">
         <Stat tone="blue" n={<CountUp value={total} />} t="Feedbacks" icon={bg(MessageSquareHeart)} />
         <Stat tone="teal" n={<CountUp value={s('Customer Satisfaction Survey')} />} t="Surveys (CSF)" />
         <Stat tone="violet" n={<CountUp value={s('Email Appreciation')} />} t="Email appreciation" />
         <Stat tone="amber" n={<CountUp value={s('Achievements')} />} t="Achievements" />
         <Stat tone={s('Complaint') ? 'red' : 'green'} n={<CountUp value={s('Complaint')} />} t="Complaints" d={`${main.kpi.complaints_open} open`} />
-        <Stat tone={score === null ? 'grey' : score >= (main.targets?.customer_satisfaction ?? 0.95) ? 'green' : 'amber'} n={pct(score, 1)} t="Survey score" d={`Satisfaction: ${SAT(score)}`} />
+        <Scorecard label="Score %" value={pct(score, 2)} bar={score} target={{ text: `Target ≥ ${pct(main.targets?.customer_satisfaction ?? 0.95, 0)}`, met: score === null ? null : score >= (main.targets?.customer_satisfaction ?? 0.95), mark: main.targets?.customer_satisfaction ?? 0.95 }} />
+        <Stat tone="blue" n={SAT(score)} t="Satisfaction level" d="From the average survey score" />
       </div>
       <div className="cards wide">
         <ChartCard title="Monthly feedback summary">
           <BarChart stacked labels={months.map(mLabel)} series={subs.map((k: string, i: number) => ({ label: k, color: PALETTE[i % PALETTE.length], data: months.map((m) => Number(d.byMonth.find((r: any) => r.m === m && r.k === k)?.n ?? 0)) }))} />
         </ChartCard>
         <ChartCard title="Feedback by type">
-          <DonutChart labels={d.bySub.map((r: any) => r.k)} data={d.bySub.map((r: any) => r.n)} colors={['#10b981', '#0f6b45', '#f59e0b', '#f43f5e', '#7c3aed']} center="Records" />
+          <DonutChart labels={d.bySub.map((r: any) => r.k)} data={d.bySub.map((r: any) => r.n)} colors={['#64748b', '#1f5fbf', '#f59e0b', '#f43f5e', '#7c3aed']} center="Records" />
         </ChartCard>
         <Table title="Client-wise summary" head={['Client', 'Feedback', 'Surveys', 'Avg. survey score']} rows={d.byClient.map((r: any) => [r.k, r.n, r.surveys, r.score === null ? '–' : pct(r.score, 0)])} />
         <Table title="Process / area summary" head={['Process / area', 'Feedback']} rows={d.byProcess.map((r: any) => [r.k, r.n])} />
@@ -287,7 +288,7 @@ export function AwardsTab({ f }: { f: F }) {
   const t = d.totals[0] || {};
   return (
     <div className="stagger" key="aw">
-      <div className="status-board">
+      <div className="sc-row">
         <Stat tone="blue" n={<CountUp value={t.nominated} />} t="Nominated" icon={bg(Award)} />
         <Stat tone="amber" n={<CountUp value={t.selected} />} t="Selected" d={`Selection ${pct(t.nominated ? t.selected / t.nominated : null, 0)}`} />
         <Stat tone="violet" n={<CountUp value={t.welders} />} t="Welders nominated" />
@@ -296,7 +297,7 @@ export function AwardsTab({ f }: { f: F }) {
       {!t.nominated && <div className="card empty" style={{ marginBottom: 14 }}>No Welder of the Month nominations in the selected period. The programme started in October 2025; widen the date range to see earlier months.</div>}
       <div className="cards wide">
         <ChartCard title="Nominated vs selected by month">
-          <BarChart labels={d.byMonth.map((r: any) => mLabel(r.m))} series={[{ label: 'Nominated', data: d.byMonth.map((r: any) => r.nominated), color: '#0f6b45' }, { label: 'Selected', data: d.byMonth.map((r: any) => r.selected), color: '#f59e0b' }]} />
+          <BarChart labels={d.byMonth.map((r: any) => mLabel(r.m))} series={[{ label: 'Nominated', data: d.byMonth.map((r: any) => r.nominated), color: '#1f5fbf' }, { label: 'Selected', data: d.byMonth.map((r: any) => r.selected), color: '#f59e0b' }]} />
         </ChartCard>
         <ChartCard title="Nominations by site">
           <DonutChart labels={d.bySite.map((r: any) => r.k)} data={d.bySite.map((r: any) => r.nominated)} center="Nominated" />
@@ -315,34 +316,33 @@ export function TrendTab({ f }: { f: F }) {
   const { data: d } = useSection('trend', f);
   if (!d) return <Loading />;
   const years = [...new Set(d.byYear.map((r: any) => r.y))] as string[];
-  const T = ['NCR', 'OBSERVATION', 'AFI'];
+  const T = ['NCR', 'OBSERVATION'];
   const tot = (t: string) => d.byYear.filter((r: any) => r.t === t).reduce((a: number, r: any) => a + r.n, 0);
   const ext = (e: string, t: string) => Number(d.byExt.find((r: any) => r.e === e && r.t === t)?.n ?? 0);
   const subs = [...new Set(d.bySub.map((r: any) => r.k))] as string[];
   return (
     <div className="stagger" key="fy">
       <div className="muted small" style={{ marginBottom: 8 }}><History size={13} /> Five full years plus the current year ({years[0] || "–"} to {years[years.length - 1] || "–"}). Client, work order and Ext/Int filters apply; the date filter does not.</div>
-      <div className="status-board">
+      <div className="sc-row">
         <Stat tone="red" n={<CountUp value={tot('NCR')} />} t="NCR" d="Five-year total" />
         <Stat tone="amber" n={<CountUp value={tot('OBSERVATION')} />} t="Observations" />
-        <Stat tone="blue" n={<CountUp value={tot('AFI')} />} t="AFI / OFI" />
         <Stat tone="violet" n={T.map((t) => ext('EXTERNAL', t)).reduce((a, b) => a + b, 0).toLocaleString()} t="External (client)" d={`NCR ${ext('EXTERNAL', 'NCR')} · OBS ${ext('EXTERNAL', 'OBSERVATION')}`} />
         <Stat tone="teal" n={T.map((t) => ext('INTERNAL', t)).reduce((a, b) => a + b, 0).toLocaleString()} t="Internal" d={`NCR ${ext('INTERNAL', 'NCR')} · OBS ${ext('INTERNAL', 'OBSERVATION')}`} />
       </div>
       <div className="cards wide">
-        <ChartCard title="Findings by year" sub="NCR / Observation / AFI">
+        <ChartCard title="Findings by year" sub="NCR / Observation">
           <BarChart stacked labels={years} series={T.map((t) => ({ label: t, color: TYPE_COLORS[t], data: years.map((y) => Number(d.byYear.find((r: any) => r.y === y && r.t === t)?.n ?? 0)) }))} />
         </ChartCard>
         <ChartCard title="Average close-out time" sub="Days from issue to closure, by year of issue">
-          <BarChart labels={d.closeout.map((r: any) => r.y)} series={[{ label: 'Days', data: d.closeout.map((r: any) => r.days), color: '#14b8a6' }]} />
+          <BarChart labels={d.closeout.map((r: any) => r.y)} series={[{ label: 'Days', data: d.closeout.map((r: any) => r.days), color: '#38bdf8' }]} />
         </ChartCard>
         <ChartCard title="Finding status by source" sub="Audit, surveillance, inspection, QWA">
           <BarChart stacked horizontal labels={subs} series={T.map((t) => ({ label: t, color: TYPE_COLORS[t], data: subs.map((k) => Number(d.bySub.find((r: any) => r.k === k && r.t === t)?.n ?? 0)) }))} />
         </ChartCard>
         <ChartCard title="Process / area / department: five-year summary">
-          <BarChart stacked horizontal labels={d.byProcess.map((r: any) => r.k)} series={[{ label: 'NCR', data: d.byProcess.map((r: any) => r.ncr), color: TYPE_COLORS.NCR }, { label: 'OBSERVATION', data: d.byProcess.map((r: any) => r.obs), color: TYPE_COLORS.OBSERVATION }, { label: 'AFI', data: d.byProcess.map((r: any) => r.afi), color: TYPE_COLORS.AFI }]} />
+          <BarChart stacked horizontal labels={d.byProcess.map((r: any) => r.k)} series={[{ label: 'NCR', data: d.byProcess.map((r: any) => r.ncr), color: TYPE_COLORS.NCR }, { label: 'OBSERVATION', data: d.byProcess.map((r: any) => r.obs), color: TYPE_COLORS.OBSERVATION }]} />
         </ChartCard>
-        <Table title="Year summary" head={['Year', 'NCR', 'OBS', 'AFI', 'Closed', 'Closure']} rows={years.map((y) => { const rs = d.byYear.filter((r: any) => r.y === y); const n = rs.reduce((a: number, r: any) => a + r.n, 0), c = rs.reduce((a: number, r: any) => a + r.closed, 0); return [y, ...T.map((t) => rs.find((r: any) => r.t === t)?.n ?? 0), c, pct(n ? c / n : null, 0)]; })} />
+        <Table title="Year summary" head={['Year', 'NCR', 'OBS', 'Closed', 'Closure']} rows={years.map((y) => { const rs = d.byYear.filter((r: any) => r.y === y && T.includes(r.t)); const n = rs.reduce((a: number, r: any) => a + r.n, 0), c = rs.reduce((a: number, r: any) => a + r.closed, 0); return [y, ...T.map((t) => rs.find((r: any) => r.t === t)?.n ?? 0), c, pct(n ? c / n : null, 0)]; })} />
         <Table title="Client summary" head={['Client', 'Findings', 'NCR']} rows={d.byClient.map((r: any) => [r.k, r.n, r.ncr])} />
       </div>
     </div>
@@ -353,9 +353,9 @@ export function TrendTab({ f }: { f: F }) {
 export function AuditSummary({ rows }: { rows: any[] }) {
   return (
     <div className="card chart-card" data-title="Audit summary" style={{ marginBottom: 14 }}>
-      <h3 className="row"><Clock4 size={15} color="#0f6b45" /> Audit summary</h3>
-      <table className="plain"><thead><tr><th>Source</th><th className="num">Reports</th><th className="num">NCR</th><th className="num">OBS</th><th className="num">AFI</th><th className="num">Open NCR</th><th className="num">Open OBS</th></tr></thead>
-        <tbody>{rows.map((r) => <tr key={r.k}><td><b>{r.k}</b></td><td className="num">{r.reports}</td><td className="num">{r.ncr}</td><td className="num">{r.obs}</td><td className="num">{r.afi}</td>
+      <h3 className="row"><Clock4 size={15} color="#1f5fbf" /> Audit summary</h3>
+      <table className="plain"><thead><tr><th>Audit type</th><th className="num">Audit count</th><th className="num">NCR</th><th className="num">OBS</th><th className="num">Open NCR</th><th className="num">Open OBS</th></tr></thead>
+        <tbody>{rows.map((r) => <tr key={r.k}><td><b>{r.k}</b></td><td className="num">{r.reports}</td><td className="num">{r.ncr}</td><td className="num">{r.obs}</td>
           <td className="num">{r.open_ncr ? <span className="chip red">{r.open_ncr}</span> : 0}</td><td className="num">{r.open_obs ? <span className="chip amber">{r.open_obs}</span> : 0}</td></tr>)}</tbody></table>
       {!rows.length && <div className="empty">No findings in the selected period.</div>}
     </div>

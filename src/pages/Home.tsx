@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Upload, AlertTriangle, Eye, FileBarChart, FileSpreadsheet, ClipboardX, Clock4, Inbox, GraduationCap, ListChecks, Award, ArrowRight, LayoutDashboard, CalendarClock } from 'lucide-react';
-import { api, useSWR } from '../api';
+import { api, qs, useSWR } from '../api';
 import { useApp } from '../ctx';
-import { statusChip, pct, Stat, CountUp, PageSkeleton, ErrorState, pressable } from '../components/ui';
+import { statusChip, pct, Stat, CountUp, PageSkeleton, ErrorState, pressable, Scorecard, ScoreRow, YearChips, CURRENT_YEAR, isPastYear, useRemembered } from '../components/ui';
 import { fmtDate } from '../../shared/logic';
 import { exportRegister } from '../lib/excel';
 import type { RegisterConfig } from '../../shared/registers';
@@ -15,6 +15,9 @@ export default function Home() {
   const nav = useNavigate();
   const { data: d, error, reload } = useSWR<any>('/api/stats/home');
   const [exp, setExp] = useState('');
+  const [year, setYear] = useRemembered('home:year', { y: String(CURRENT_YEAR) });
+  const y = year.y;
+  const { data: yd } = useSWR<any>(can('dashboard') ? `/api/stats/dashboard${qs({ from: `${y}-01-01`, to: `${y}-12-31` })}` : null);
   const doExport = async (code: string) => {
     const cfg = registers.find((r) => r.code === code) as RegisterConfig;
     if (!cfg) return;
@@ -47,8 +50,30 @@ export default function Home() {
         </svg>
       </div>
 
-      <div className="section-title" style={{ marginTop: 6 }}><h2><Clock4 size={17} color="#e11d48" /> Pending and overdue</h2></div>
-      <div className="status-board stagger">
+      {can('dashboard') && (
+        <section aria-labelledby="yr-h" style={{ marginTop: 6 }}>
+          <div className="section-title" style={{ flexWrap: 'wrap', gap: 8 }}><h2 id="yr-h">{y} at a glance</h2><YearChips value={y} onChange={(v) => setYear({ y: v })} /></div>
+          {isPastYear(`${y}-01-01`) && <div className="past-note" style={{ marginBottom: 10 }}>{y} is a completed year: audits, findings and trainings are shown as completed or closed.</div>}
+          {!yd ? <div className="sc-row">{[1, 2, 3, 4, 5, 6].map((i) => <div key={i} className="skel" style={{ height: 112 }} />)}</div> : (() => {
+            const k = yd.kpi, t = yd.targets;
+            const fr = (x: string) => yd.findings.totals.find((r: any) => r.t === x) || { n: 0, closed: 0 };
+            const met = (v: number | null, tv: number, hi = true) => (v === null || v === undefined ? null : hi ? v >= tv : v <= tv);
+            return (
+              <ScoreRow>
+                <Scorecard label="Audit completion" value={pct(k.audit_completion, 0)} bar={k.audit_completion} sub={`${k.audits_conducted} of ${k.audits_planned} audits`} target={{ text: `Target ≥ ${pct(t.audit_completion, 0)}`, met: met(k.audit_completion, t.audit_completion), mark: t.audit_completion }} onClick={go(`/dashboard?tab=audits${y === String(CURRENT_YEAR) ? '' : `&year=${y}`}`)} />
+                <Stat tone="blue" n={<CountUp value={k.ncr} />} t="NCR count" d={`${Number(fr('NCR').n) - Number(fr('NCR').closed)} open`} onClick={go(`/r/FND?q=NCR&year=${y}`)} />
+                <Stat tone="blue" n={<CountUp value={k.obs} />} t="Observation count" d={`${Number(fr('OBSERVATION').n) - Number(fr('OBSERVATION').closed)} open`} onClick={go(`/r/FND?q=OBSERVATION&year=${y}`)} />
+                <Scorecard label="NCR closure rate" value={pct(k.ncr_closure, 0)} bar={k.ncr_closure} target={{ text: `Target ≥ ${pct(t.ncr_closure, 0)}`, met: met(k.ncr_closure, t.ncr_closure), mark: t.ncr_closure }} onClick={go(`/dashboard?tab=findings${y === String(CURRENT_YEAR) ? '' : `&year=${y}`}`)} />
+                <Scorecard label="Training completion" value={pct(k.training_completion, 0)} bar={k.training_completion} sub={`${k.trainings_conducted} of ${k.trainings_planned} sessions`} target={{ text: `Target ≥ ${pct(t.training_completion, 0)}`, met: met(k.training_completion, t.training_completion), mark: t.training_completion }} onClick={go(`/r/TRN?year=${y}`)} />
+                <Scorecard label="Weld repair rate" value={pct(k.repair_rate, 2)} sub={`${k.films_rej} of ${k.films_rt} films`} target={{ text: `Target ≤ ${pct(t.repair_rate, 1)}`, met: met(k.repair_rate, t.repair_rate, false) }} tone={met(k.repair_rate, t.repair_rate, false) === false ? 'red' : 'blue'} onClick={go(`/dashboard?tab=welding${y === String(CURRENT_YEAR) ? '' : `&year=${y}`}`)} />
+              </ScoreRow>
+            );
+          })()}
+        </section>
+      )}
+
+      <div className="section-title" style={{ marginTop: 6 }}><h2><Clock4 size={17} color="#e11d48" /> Pending and overdue (current year)</h2></div>
+      <div className="sc-row stagger">
         <Stat tone={P.audits.length ? 'red' : 'green'} pulse={!!P.audits.length} n={<CountUp value={P.audits.length} />} t="Audits overdue" d="Planned date passed, not conducted" icon={bg(ClipboardX)} onClick={go('/r/AUD')} />
         <Stat tone={P.findings?.ncr ? 'amber' : 'green'} n={<CountUp value={P.findings?.n ?? 0} />} t="Open findings" d={`${P.findings?.ncr ?? 0} NCR open`} icon={bg(AlertTriangle)} onClick={go('/disposition')} />
         <Stat tone={P.findings?.over90 ? 'red' : 'green'} pulse={!!P.findings?.over90} n={<CountUp value={P.findings?.over90 ?? 0} />} t="Findings over 90 days" d="CA implementation limit" icon={bg(Clock4)} onClick={go('/disposition')} />
@@ -59,11 +84,11 @@ export default function Home() {
       </div>
 
       <div className="quick stagger">
-        {can('ingest', 'create') && <button className="qbtn" onClick={go('/ingest')}><span className="qi" style={{ background: 'linear-gradient(135deg,#0f6b45,#6fbf8e)' }}><Upload size={18} /></span>Upload</button>}
+        {can('ingest', 'create') && <button className="qbtn" onClick={go('/ingest')}><span className="qi" style={{ background: 'linear-gradient(135deg,#1f5fbf,#7cb4f0)' }}><Upload size={18} /></span>Upload</button>}
         {can('findings', 'create') && <button className="qbtn" onClick={go('/r/FND?new=NCR')}><span className="qi" style={{ background: 'linear-gradient(135deg,#e11d48,#fb7185)' }}><AlertTriangle size={18} /></span>New NCR</button>}
         {can('findings', 'create') && <button className="qbtn" onClick={go('/r/FND?new=OBSERVATION')}><span className="qi" style={{ background: 'linear-gradient(135deg,#d97706,#fbbf24)' }}><Eye size={18} /></span>New Observation</button>}
         {can('reports', 'view') && <button className="qbtn" onClick={go('/reports')}><span className="qi" style={{ background: 'linear-gradient(135deg,#6d28d9,#a78bfa)' }}><FileBarChart size={18} /></span>Monthly Report</button>}
-        <div className="qbtn sel"><span className="qi" style={{ background: 'linear-gradient(135deg,#047857,#34d399)' }}><FileSpreadsheet size={18} /></span><select aria-label="Export a register to Excel" disabled={!!exp} value={exp} onChange={(e) => { setExp(e.target.value); if (e.target.value) doExport(e.target.value); }}><option value="">Export Excel…</option>{registers.map((r) => <option key={r.code} value={r.code}>{r.name}</option>)}</select></div>
+        <div className="qbtn sel"><span className="qi" style={{ background: 'linear-gradient(135deg,#1f5fbf,#60a5fa)' }}><FileSpreadsheet size={18} /></span><select aria-label="Export a register to Excel" disabled={!!exp} value={exp} onChange={(e) => { setExp(e.target.value); if (e.target.value) doExport(e.target.value); }}><option value="">Export Excel…</option>{registers.map((r) => <option key={r.code} value={r.code}>{r.name}</option>)}</select></div>
       </div>
 
       <div className="cards wide">
@@ -75,7 +100,7 @@ export default function Home() {
             ...P.mrmActions.map((m: any) => ({ k: `m${m.id}`, t: `MRM action ${m.report_no}`, s: `${(m.action || '').slice(0, 80)} · ${m.owner || ''}`, b: <span className="chip red">due {fmtDate(m.due_date)}</span>, go: `/r/MRA?id=${m.id}` })),
           ]} />
         </Panel>
-        <Panel title="Upcoming" icon={<CalendarClock size={16} color="#0f6b45" />} link="/r/AUD">
+        <Panel title="Upcoming" icon={<CalendarClock size={16} color="#1f5fbf" />} link="/r/AUD">
           <List empty="Nothing scheduled in the coming weeks." items={[
             ...d.upcoming.audits.map((a: any) => ({ k: `a${a.id}`, t: `${a.sub_category || 'Audit'} · ${a.client || ''}`, s: `${a.report_no || ''} ${a.process || ''} · ${a.ext_int || ''}`, b: <span className="chip open">{fmtDate(a.plan_date)}</span>, go: `/r/AUD?id=${a.id}` })),
             ...d.upcoming.events.map((e: any) => ({ k: `e${e.id}`, t: e.register === 'MRM' ? `MRM ${e.report_no}` : e.title, s: e.register === 'MRM' ? 'Management review meeting' : e.type || 'Quality event', b: <span className="chip">{fmtDate(e.plan_date)}</span>, go: `/r/${e.register}?id=${e.id}` })),
