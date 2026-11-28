@@ -34,11 +34,11 @@ function useReveal(dep: unknown) {
 }
 
 const HUBS = [
-  { icon: Briefcase, c: '#14b8a6', t: 'Projects & Work Orders', d: 'Every audit, finding, inspection and weld record is linked to its work order, so each project has a live quality status.' },
+  { icon: Briefcase, c: '#38bdf8', t: 'Projects & Work Orders', d: 'Every audit, finding, inspection and weld record is linked to its work order, so each project has a live quality status.' },
   { icon: ClipboardCheck, c: '#f43f5e', t: 'Audit & Findings', d: 'Internal, project and supplier audits; NCR, CAR and observations from raise to verified close-out with root cause analysis.' },
   { icon: Flame, c: '#f59e0b', t: 'Inspection & Welding', d: 'RFI and NFI control, third-party inspection, welder qualification and film-based weld repair monitoring.' },
   { icon: GraduationCap, c: '#8b5cf6', t: 'People & Training', d: 'Inspector resources, the yearly training plan, a training library of more than 100 topics and certificate expiry tracking.' },
-  { icon: FolderOpen, c: '#22c55e', t: 'QMS Documents & Plans', d: 'Controlled documents, certifications, risk and opportunity registers, and quality objectives signed by management.' },
+  { icon: FolderOpen, c: '#3b82f6', t: 'QMS Documents & Plans', d: 'Controlled documents, certifications, risk and opportunity registers, and quality objectives signed by management.' },
   { icon: Sparkles, c: '#ec4899', t: 'Quality Culture', d: 'Management review, initiatives, World Quality Week, Welder of the Month and the Quality Performer of the Year award.' },
 ];
 const FLOW = [
@@ -58,7 +58,7 @@ function Meter({ value, target, lowerIsBetter }: { value: number | null; target:
   const w = lowerIsBetter ? Math.min(100, (value / (target * 2)) * 100) : Math.min(100, value * 100);
   return (
     <div className="lp-meter">
-      <div className="bar"><i style={{ width: `${w}%`, background: ok ? 'linear-gradient(90deg,#22c55e,#86efac)' : 'linear-gradient(90deg,#f43f5e,#fb7185)' }} /><b style={{ left: `${lowerIsBetter ? 50 : target * 100}%` }} /></div>
+      <div className="bar"><i style={{ width: `${w}%`, background: ok ? 'linear-gradient(90deg,#3b82f6,#93c5fd)' : 'linear-gradient(90deg,#f43f5e,#fb7185)' }} /><b style={{ left: `${lowerIsBetter ? 50 : target * 100}%` }} /></div>
       <span className={ok ? 'ok' : 'bad'}>{ok ? 'Within' : 'Outside'} target {lowerIsBetter ? '≤' : '≥'} {pct(target, target < 0.1 ? 1 : 0)}</span>
     </div>
   );
@@ -86,9 +86,9 @@ function useFrameUnit() {
   return v;
 }
 const QA_TILES = [
-  { l: 'Audits', i: ClipboardCheck, c: '#0f6b45' }, { l: 'Inspection', i: Search, c: '#1d6fb8' }, { l: 'Welding control', i: Flame, c: '#b45309' },
-  { l: 'Radiography', i: Radiation, c: '#6d28d9' }, { l: 'Training', i: GraduationCap, c: '#0f766e' }, { l: 'Certification', i: BadgeCheck, c: '#08482d' },
-  { l: 'Findings & CAPA', i: Wrench, c: '#be123c' }, { l: 'Calibration', i: Gauge, c: '#334155' }, { l: 'Quality culture', i: Sparkles, c: '#9d174d' }, { l: 'Management review', i: Target, c: '#0d5434' },
+  { l: 'Audits', i: ClipboardCheck, c: '#1f5fbf' }, { l: 'Inspection', i: Search, c: '#1d6fb8' }, { l: 'Welding control', i: Flame, c: '#b45309' },
+  { l: 'Radiography', i: Radiation, c: '#6d28d9' }, { l: 'Training', i: GraduationCap, c: '#1e4f8f' }, { l: 'Certification', i: BadgeCheck, c: '#0b3a75' },
+  { l: 'Findings & CAPA', i: Wrench, c: '#be123c' }, { l: 'Calibration', i: Gauge, c: '#334155' }, { l: 'Quality culture', i: Sparkles, c: '#9d174d' }, { l: 'Management review', i: Target, c: '#123f7a' },
 ];
 const typeIcon = (t: string | null) => (/train/i.test(t || '') ? GraduationCap : /recogn|award/i.test(t || '') ? Trophy : /quality week|event/i.test(t || '') ? Sparkles : /visit/i.test(t || '') ? Users : /facility/i.test(t || '') ? Factory : /audit/i.test(t || '') ? ClipboardCheck : Camera);
 
@@ -106,7 +106,7 @@ export function Landing({ signedIn }: { signedIn?: boolean }) {
   const [gf, setGf] = useState('All');
   useEffect(() => { api.get<Summary>('/api/public/summary').then((x) => setS({ ...x, certificates: x.certificates || [], news: x.news || [], photos: x.photos || [] })).catch(() => setS({ tagline: '', year: new Date().getFullYear(), stats: null, certificates: [], news: [], photos: [] })); }, []);
   useEffect(() => { const f = () => setSolid(window.scrollY > 60); f(); window.addEventListener('scroll', f, { passive: true }); return () => window.removeEventListener('scroll', f); }, []);
-  useEffect(() => { import('qrcode').then((Q) => Q.toDataURL(`${location.origin}/raise`, { margin: 1, width: 360, color: { dark: '#08321f', light: '#ffffff' } }).then(setQr)).catch(() => {}); }, []);
+  useEffect(() => { import('qrcode').then((Q) => Q.toDataURL(`${location.origin}/raise`, { margin: 1, width: 360, color: { dark: '#0b2545', light: '#ffffff' } }).then(setQr)).catch(() => {}); }, []);
   useReveal(s);
   const fu = useFrameUnit();
   const unitRef = useCallback(() => fuRef.current, []);
@@ -126,13 +126,13 @@ export function Landing({ signedIn }: { signedIn?: boolean }) {
   const ticker = certs.map((c) => c.name);
   // Section links only point at sections that are actually rendered (no dead anchors when data is empty).
   const kpis = st ? [
-    { icon: ClipboardCheck, c: '#0f6b45', n: st.audits, l: 'Audits conducted', s: `Internal, project and supplier · ${y}` },
-    { icon: BadgeCheck, c: '#22c55e', n: st.findingsClosed, l: 'Findings closed', s: `Raised in ${y} and verified closed` },
+    { icon: ClipboardCheck, c: '#1f5fbf', n: st.audits, l: 'Audits conducted', s: `Internal, project and supplier · ${y}` },
+    { icon: BadgeCheck, c: '#3b82f6', n: st.findingsClosed, l: 'Findings closed', s: `Raised in ${y} and verified closed` },
     { icon: Search, c: '#0ea5e9', n: st.rfis, l: 'RFIs inspected', s: `Request for inspection · ${y}` },
     { icon: Radiation, c: '#8b5cf6', n: st.films, l: 'Films radiographed', s: `${st.joints.toLocaleString()} joints · ${st.inchDia.toLocaleString()} inch-dia welded` },
     { icon: GraduationCap, c: '#f59e0b', n: st.trainings, l: 'Training sessions', s: `${st.participants.toLocaleString()} participants trained` },
     { icon: Trophy, c: '#ec4899', n: st.welderAwards, l: 'Welders recognised', s: 'Welder of the Month programme' },
-    { icon: Users, c: '#14b8a6', n: st.team, l: 'QA/QC professionals', s: 'Engineers, inspectors and coordinators' },
+    { icon: Users, c: '#38bdf8', n: st.team, l: 'QA/QC professionals', s: 'Engineers, inspectors and coordinators' },
     { icon: Briefcase, c: '#64748b', n: st.projects, l: 'Work orders covered', s: 'Active in the last 12 months' },
   ].filter((k) => k.n > 0) : [];
   const hasPerf = kpis.length > 0 || st?.rfiRejection != null || st?.repairRate != null;
@@ -231,7 +231,7 @@ export function Landing({ signedIn }: { signedIn?: boolean }) {
             ))}
           </div>
           <div className="lp-targets">
-            {st.rfiRejection != null && <div className="lp-target reveal"><Gauge size={20} color="#0f6b45" /><div className="grow"><div className="row" style={{ justifyContent: 'space-between' }}><b>RFI rejection rate</b><span className="big2">{pct(st.rfiRejection, 2)}</span></div><Meter value={st.rfiRejection} target={0.02} lowerIsBetter /></div></div>}
+            {st.rfiRejection != null && <div className="lp-target reveal"><Gauge size={20} color="#1f5fbf" /><div className="grow"><div className="row" style={{ justifyContent: 'space-between' }}><b>RFI rejection rate</b><span className="big2">{pct(st.rfiRejection, 2)}</span></div><Meter value={st.rfiRejection} target={0.02} lowerIsBetter /></div></div>}
             {st.repairRate != null && <div className="lp-target reveal"><Target size={20} color="#8b5cf6" /><div className="grow"><div className="row" style={{ justifyContent: 'space-between' }}><b>Weld repair rate (film)</b><span className="big2">{pct(st.repairRate, 2)}</span></div><Meter value={st.repairRate} target={0.015} lowerIsBetter /></div></div>}
           </div>
         </section>

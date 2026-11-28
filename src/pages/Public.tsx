@@ -30,11 +30,11 @@ function useReveal() {
 }
 
 const HUB_TILES = [
-  { icon: Briefcase, c: 'linear-gradient(135deg,#0f766e,#2dd4bf)', t: 'Projects & Work Orders', d: 'Every record is tied to its work order, so the quality status of each project is one click away.' },
+  { icon: Briefcase, c: 'linear-gradient(135deg,#1e4f8f,#7dd3fc)', t: 'Projects & Work Orders', d: 'Every record is tied to its work order, so the quality status of each project is one click away.' },
   { icon: ClipboardCheck, c: 'linear-gradient(135deg,#e11d48,#fb7185)', t: 'Audit & Findings', d: 'Audit programme, NCR, CAR and observations from raise to verified close-out, with root cause analysis.' },
   { icon: Flame, c: 'linear-gradient(135deg,#d97706,#fbbf24)', t: 'Inspection & Welding', d: 'Source inspection, NFI and RFI control, welder qualification and film-based weld repair rate.' },
   { icon: GraduationCap, c: 'linear-gradient(135deg,#6d28d9,#a78bfa)', t: 'People & Training', d: 'Inspector resources, organization chart, training plan, training library and certificate expiry.' },
-  { icon: FolderOpen, c: 'linear-gradient(135deg,#047857,#34d399)', t: 'QMS Documents & Plans', d: 'Controlled documents in four levels, revision history, quality objectives and signed plans.' },
+  { icon: FolderOpen, c: 'linear-gradient(135deg,#1f5fbf,#60a5fa)', t: 'QMS Documents & Plans', d: 'Controlled documents in four levels, revision history, quality objectives and signed plans.' },
   { icon: Sparkles, c: 'linear-gradient(135deg,#be185d,#f472b6)', t: 'Quality Culture', d: 'Management review, initiatives, quality events, recognition and the photo library.' },
 ];
 

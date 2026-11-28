@@ -122,7 +122,7 @@ export function QrPosters() {
   const [site, setSite] = useState('');
   const [qr, setQr] = useState('');
   const url = `${location.origin}/raise`;
-  useEffect(() => { import('qrcode').then((Q) => Q.toDataURL(url, { margin: 1, width: 600, color: { dark: '#08321f', light: '#ffffff' } }).then(setQr)); }, [url]);
+  useEffect(() => { import('qrcode').then((Q) => Q.toDataURL(url, { margin: 1, width: 600, color: { dark: '#0b2545', light: '#ffffff' } }).then(setQr)); }, [url]);
   return (
     <div className="page">
       <div className="page-head no-print">

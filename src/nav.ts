@@ -12,12 +12,12 @@ export interface NavGroup { id: string; label: string; color: string; items: Nav
 const r = (code: string, label: string, module: string, icon: LucideIcon): NavItem => ({ label, to: `/r/${code}`, module, register: code, icon });
 
 export const NAV: NavGroup[] = [
-  { id: 'insight', label: 'Monitor & Insights', color: '#6fbf8e', items: [
+  { id: 'insight', label: 'Monitor & Insights', color: '#7cb4f0', items: [
     { label: 'Master Dashboard', to: '/dashboard', module: 'dashboard', icon: LayoutDashboard },
     { label: 'Insights & Patterns', to: '/insights', module: 'insights', icon: Lightbulb },
     { label: 'Reports & Exports', to: '/reports', module: 'reports', icon: FileBarChart },
   ] },
-  { id: 'h1', label: 'Projects & Work Orders', color: '#2dd4bf', items: [
+  { id: 'h1', label: 'Projects & Work Orders', color: '#7dd3fc', items: [
     { label: 'Projects & Health', to: '/wo', module: 'workorders', icon: Briefcase },
   ] },
   { id: 'h2', label: 'Audit & Findings', color: '#fb7185', items: [
@@ -46,7 +46,7 @@ export const NAV: NavGroup[] = [
     { label: 'Training Library', to: '/library', module: 'training', icon: Library },
     r('PCR', 'Personnel Certifications', 'people', IdCard),
   ] },
-  { id: 'h5', label: 'QMS Documents & Plans', color: '#34d399', items: [
+  { id: 'h5', label: 'QMS Documents & Plans', color: '#60a5fa', items: [
     { label: 'Document Library', to: '/documents', module: 'documents', icon: FolderOpen },
     r('CRT', 'Certification Tracker', 'documents', Award),
     { label: 'Certificates & Expiry', to: '/documents?tab=cert', module: 'documents', icon: FileCheck2 },

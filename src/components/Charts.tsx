@@ -8,17 +8,17 @@ import { saveBlob } from '../lib/excel';
 ChartJS.register(CategoryScale, LinearScale, BarElement, LineElement, PointElement, ArcElement, Tooltip, Legend, Filler, Title, ChartDataLabels);
 ChartJS.defaults.font.family = '"Inter Variable", "Segoe UI", system-ui, Arial, sans-serif';
 ChartJS.defaults.font.size = 11;
-ChartJS.defaults.color = '#4b5a50';
-ChartJS.defaults.borderColor = '#e8eee0';
-ChartJS.defaults.plugins.tooltip.backgroundColor = '#08321f';
+ChartJS.defaults.color = '#4a5870';
+ChartJS.defaults.borderColor = '#e6edf6';
+ChartJS.defaults.plugins.tooltip.backgroundColor = '#0b2545';
 ChartJS.defaults.plugins.tooltip.padding = 10;
 ChartJS.defaults.plugins.tooltip.cornerRadius = 10;
 ChartJS.defaults.plugins.legend.labels.usePointStyle = true;
 ChartJS.defaults.plugins.legend.labels.pointStyle = 'circle';
 (ChartJS.defaults.plugins as any).datalabels = { display: false };
 
-export const PALETTE = ['#0f6b45', '#9fd36b', '#14b8a6', '#f59e0b', '#f43f5e', '#7c3aed', '#1d6fb8', '#ec4899', '#84cc16', '#64748b'];
-export const TYPE_COLORS: Record<string, string> = { NCR: '#f43f5e', OBSERVATION: '#f59e0b', AFI: '#0f6b45' };
+export const PALETTE = ['#1f5fbf', '#7cc0ff', '#38bdf8', '#f59e0b', '#f43f5e', '#7c3aed', '#1d6fb8', '#ec4899', '#0ea5e9', '#64748b'];
+export const TYPE_COLORS: Record<string, string> = { NCR: '#f43f5e', OBSERVATION: '#f59e0b', AFI: '#1f5fbf' };
 const reduced = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 const ANIM = reduced() ? (false as const) : { duration: 600, easing: 'easeOutQuart' as const };
 // Hover shows every series for the month under the pointer, not only the bar touched.
@@ -145,8 +145,8 @@ const centerText = {
     const x = meta?.data?.[0]?.x ?? (chartArea.left + chartArea.right) / 2;
     const y = meta?.data?.[0]?.y ?? (chartArea.top + chartArea.bottom) / 2;
     ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#08321f'; ctx.font = '800 22px "Inter Variable", system-ui'; ctx.fillText(t.value, x, y - 7);
-    ctx.fillStyle = '#56625a'; ctx.font = '600 10.5px "Inter Variable", system-ui'; ctx.fillText(t.label, x, y + 13);
+    ctx.fillStyle = '#0b2545'; ctx.font = '800 22px "Inter Variable", system-ui'; ctx.fillText(t.value, x, y - 7);
+    ctx.fillStyle = '#52627a'; ctx.font = '600 10.5px "Inter Variable", system-ui'; ctx.fillText(t.label, x, y + 13);
     ctx.restore();
   },
 };
@@ -165,7 +165,7 @@ export function DonutChart({ labels, data, colors, center, onPick }: { labels: s
 }
 
 // Animated ring gauge for percentages (0..1).
-export function Ring({ value, size = 96, color = '#0f6b45', label }: { value: number | null; size?: number; color?: string; label?: string }) {
+export function Ring({ value, size = 96, color = '#1f5fbf', label }: { value: number | null; size?: number; color?: string; label?: string }) {
   const r = (size - 12) / 2; const c = 2 * Math.PI * r;
   const v = value === null || isNaN(value) ? 0 : Math.max(0, Math.min(1, value));
   return (
