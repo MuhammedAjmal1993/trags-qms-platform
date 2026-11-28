@@ -77,7 +77,7 @@ async function models(env: Env): Promise<string[]> {
 }
 
 // Runs a free-plan text model; tries JSON mode first, then plain text with JSON parsing, then the next model.
-async function runLLM(env: Env, messages: any[], schema?: any, maxTokens = 4096): Promise<any> {
+export async function runLLM(env: Env, messages: any[], schema?: any, maxTokens = 4096): Promise<any> {
   let lastErr: any = null;
   for (const model of await models(env)) {
     for (const withSchema of schema ? [true, false] : [false]) {

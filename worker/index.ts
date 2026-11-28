@@ -12,6 +12,7 @@ import { ingestRoutes } from './routes/ingest';
 import { docRoutes } from './routes/docs';
 import { statRoutes } from './routes/stats';
 import { reviewRoutes } from './routes/review';
+import { assistantRoutes } from './routes/assistant';
 
 const app = new Hono<AppEnv>();
 
@@ -33,10 +34,12 @@ app.use('/api/*', async (c, next) => {
   c.header('X-Content-Type-Options', 'nosniff');
   await next();
   // Any successful data change invalidates cached dashboards.
-  if (!['GET', 'HEAD', 'OPTIONS'].includes(c.req.method) && c.res.status < 400 && !c.req.path.startsWith('/api/auth')) await bumpVersion(c.env);
+  if (!['GET', 'HEAD', 'OPTIONS'].includes(c.req.method) && c.res.status < 400 && !c.req.path.startsWith('/api/auth') && c.req.path !== '/api/public/assistant') await bumpVersion(c.env);
 });
 
 app.route('/api/public', publicRoutes);
+// The assistant answers visitors too; it checks the session itself before searching any register.
+app.route('/api/public', assistantRoutes);
 
 app.route('/api/auth', authRoutes);
 
