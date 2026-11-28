@@ -6,7 +6,7 @@ export function Logo({ size = 40, white = false, className }: { size?: number; w
 // Square mark for tight spots (sidebar, favicon-like badges).
 export function Monogram({ size = 40 }: { size?: number }) {
   return (
-    <span style={{ width: size, height: size, borderRadius: size * 0.26, background: 'linear-gradient(135deg,#0b2447,#327cff)', display: 'grid', placeItems: 'center', flex: 'none' }}>
+    <span style={{ width: size, height: size, borderRadius: size * 0.26, background: 'linear-gradient(135deg,#0b2447,#0f6b45)', display: 'grid', placeItems: 'center', flex: 'none' }}>
       <img src="/brand/trags-logo-white.png" alt="TRAGS" style={{ width: size * 0.78, height: 'auto' }} />
     </span>
   );

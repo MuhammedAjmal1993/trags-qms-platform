@@ -1,24 +1,24 @@
-import { useRef, type ReactNode } from 'react';
+import { createContext, useContext, useRef, useState, type ReactNode } from 'react';
 import { Chart as ChartJS, CategoryScale, LinearScale, BarElement, LineElement, PointElement, ArcElement, Tooltip, Legend, Filler, Title } from 'chart.js';
 import ChartDataLabels from 'chartjs-plugin-datalabels';
 import { Bar, Line, Doughnut } from 'react-chartjs-2';
-import { Download } from 'lucide-react';
+import { Download, BarChart3, Table2 } from 'lucide-react';
 import { saveBlob } from '../lib/excel';
 
 ChartJS.register(CategoryScale, LinearScale, BarElement, LineElement, PointElement, ArcElement, Tooltip, Legend, Filler, Title, ChartDataLabels);
 ChartJS.defaults.font.family = '"Inter Variable", "Segoe UI", system-ui, Arial, sans-serif';
 ChartJS.defaults.font.size = 11;
-ChartJS.defaults.color = '#475569';
-ChartJS.defaults.borderColor = '#eef2f8';
-ChartJS.defaults.plugins.tooltip.backgroundColor = '#0f172a';
+ChartJS.defaults.color = '#4b5a50';
+ChartJS.defaults.borderColor = '#e8eee0';
+ChartJS.defaults.plugins.tooltip.backgroundColor = '#08321f';
 ChartJS.defaults.plugins.tooltip.padding = 10;
 ChartJS.defaults.plugins.tooltip.cornerRadius = 10;
 ChartJS.defaults.plugins.legend.labels.usePointStyle = true;
 ChartJS.defaults.plugins.legend.labels.pointStyle = 'circle';
 (ChartJS.defaults.plugins as any).datalabels = { display: false };
 
-export const PALETTE = ['#1463f3', '#7c3aed', '#14b8a6', '#f59e0b', '#f43f5e', '#06b6d4', '#ec4899', '#10b981', '#6366f1', '#84cc16'];
-export const TYPE_COLORS: Record<string, string> = { NCR: '#f43f5e', OBSERVATION: '#f59e0b', AFI: '#1463f3' };
+export const PALETTE = ['#0f6b45', '#9fd36b', '#14b8a6', '#f59e0b', '#f43f5e', '#7c3aed', '#1d6fb8', '#ec4899', '#84cc16', '#64748b'];
+export const TYPE_COLORS: Record<string, string> = { NCR: '#f43f5e', OBSERVATION: '#f59e0b', AFI: '#0f6b45' };
 const reduced = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 const ANIM = reduced() ? (false as const) : { duration: 600, easing: 'easeOutQuart' as const };
 // Hover shows every series for the month under the pointer, not only the bar touched.
@@ -40,18 +40,44 @@ export async function snapshot(el: HTMLElement, name: string) {
   saveBlob(blob, `${name}.png`);
 }
 
+// Each chart card can show its data as a chart or as an accessible table; the charts read the choice from context.
+const ViewCtx = createContext<'chart' | 'table'>('chart');
+function DataTable({ labels, series, pct }: { labels: string[]; series: { label: string; data: (number | null)[] }[]; pct?: boolean }) {
+  const f = (v: number | null) => (v === null || v === undefined || Number.isNaN(v) ? '–' : pct ? `${(v * 100).toFixed(2)}%` : Number.isInteger(v) ? v.toLocaleString() : v.toFixed(2));
+  return (
+    <div className="chart-table"><table className="plain"><thead><tr><th scope="col">{series.length > 1 ? '' : 'Item'}</th>{series.map((s) => <th key={s.label} scope="col" className="num">{s.label}</th>)}</tr></thead>
+      <tbody>{labels.map((l, i) => <tr key={l + i}><th scope="row">{l}</th>{series.map((s) => <td key={s.label} className="num">{f(s.data[i])}</td>)}</tr>)}</tbody></table></div>
+  );
+}
+
 export function ChartCard({ title, sub, children, tall, actions }: { title: string; sub?: ReactNode; children: ReactNode; tall?: boolean; actions?: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
+  const [view, setView] = useState<'chart' | 'table'>('chart');
   return (
     <div className="card chart-card" ref={ref} data-title={title}>
       <div className="row" style={{ justifyContent: 'space-between', marginBottom: 6 }}>
         <div><h3 style={{ margin: 0 }}>{title}</h3>{sub && <div className="muted small">{sub}</div>}</div>
-        <div className="row no-snap">{actions}<button className="sm ghost" title="Download PNG snapshot" aria-label={`Download ${title} as PNG`} onClick={() => ref.current && snapshot(ref.current, title).catch(() => {})}><Download size={14} /></button></div>
+        <div className="row no-snap">{actions}
+          <div className="seg-toggle" role="group" aria-label={`${title}: view as`}>
+            <button className={view === 'chart' ? 'on' : ''} aria-pressed={view === 'chart'} onClick={() => setView('chart')} title="Chart"><BarChart3 size={14} /><span className="sr-only">Chart</span></button>
+            <button className={view === 'table' ? 'on' : ''} aria-pressed={view === 'table'} onClick={() => setView('table')} title="Table"><Table2 size={14} /><span className="sr-only">Table</span></button>
+          </div>
+          <button className="sm ghost" title="Download PNG snapshot" aria-label={`Download ${title} as PNG`} onClick={() => ref.current && snapshot(ref.current, title).catch(() => {})}><Download size={14} /></button></div>
       </div>
-      <div className={`chart-box ${tall ? 'tall' : ''}`} role="img" aria-label={`Chart: ${title}${typeof sub === 'string' ? `, ${sub}` : ''}`}>{children}</div>
+      <ViewCtx.Provider value={view}>
+        <div className={`chart-box ${tall ? 'tall' : ''} ${view}`} {...(view === 'chart' ? { role: 'img', 'aria-label': `Chart: ${title}${typeof sub === 'string' ? `, ${sub}` : ''}. Switch to table view for the values.` } : {})}>{children}</div>
+      </ViewCtx.Provider>
     </div>
   );
 }
+
+// Clicking a bar / point / slice calls onPick(label, seriesLabel); the cursor shows it is clickable.
+const pickable = (opts: any, labels: string[], series: { label: string }[], onPick?: (label: string, series: string, index: number) => void) => {
+  if (!onPick) return opts;
+  opts.onClick = (_e: any, els: any[]) => { const el = els?.[0]; if (el) onPick(labels[el.index], series[el.datasetIndex]?.label ?? '', el.index); };
+  opts.onHover = (e: any, els: any[]) => { const t = e?.native?.target as HTMLElement | undefined; if (t) t.style.cursor = els?.length ? 'pointer' : 'default'; };
+  return opts;
+};
 
 const base = (stacked = false, pct = false, labels = false) => ({
   responsive: true, maintainAspectRatio: false, animation: ANIM,
@@ -64,8 +90,10 @@ const base = (stacked = false, pct = false, labels = false) => ({
   scales: { x: { stacked, grid: { display: false }, border: { display: false } }, y: { stacked, beginAtZero: true, border: { display: false }, grid: { color: '#f1f4f9' }, ticks: pct ? { callback: (v: any) => (v * 100).toFixed(1) + '%' } : { precision: 0 } } },
 });
 
-export function BarChart({ labels, series, stacked, horizontal, pct, values = true }: { labels: string[]; series: { label: string; data: (number | null)[]; color?: string; type?: 'line' }[]; stacked?: boolean; horizontal?: boolean; pct?: boolean; values?: boolean }) {
+export function BarChart({ labels, series, stacked, horizontal, pct, values = true, onPick }: { labels: string[]; series: { label: string; data: (number | null)[]; color?: string; type?: 'line' }[]; stacked?: boolean; horizontal?: boolean; pct?: boolean; values?: boolean; onPick?: (label: string, series: string, index: number) => void }) {
+  const view = useContext(ViewCtx);
   if (!labels.length || isEmpty(series.map((s) => s.data))) return <NoData />;
+  if (view === 'table') return <DataTable labels={labels} series={series} pct={pct} />;
   const opts: any = base(stacked, pct, values);
   if (series.length === 1) opts.plugins.legend.display = false;
   if (horizontal) {
@@ -74,11 +102,12 @@ export function BarChart({ labels, series, stacked, horizontal, pct, values = tr
     opts.scales = { x: { stacked, beginAtZero: true, border: { display: false }, grid: { color: '#f1f4f9' }, ticks: { precision: 0 } }, y: { stacked, grid: { display: false }, border: { display: false } } };
     if (values && !stacked) opts.plugins.datalabels = { ...LABEL, display: (c: any) => (c.dataset.data[c.dataIndex] || 0) > 0 };
   }
+  pickable(opts, labels, series, onPick);
   return <Bar options={opts} data={{ labels, datasets: series.map((s, i) => {
     const c = s.color || PALETTE[i % PALETTE.length];
     return s.type === 'line'
       ? { type: 'line', label: s.label, data: s.data, borderColor: c, backgroundColor: c, tension: 0.35, pointRadius: 3, borderWidth: 2.5, datalabels: { display: false } }
-      : { label: s.label, data: s.data, backgroundColor: c, borderColor: c, borderRadius: 6, borderSkipped: false, maxBarThickness: 34 };
+      : { label: s.label, data: s.data, backgroundColor: c, borderColor: c, borderRadius: 8, borderSkipped: false, maxBarThickness: 34, hoverBackgroundColor: c + 'cc' };
   }) as any }} />;
 }
 
@@ -92,11 +121,14 @@ function areaFill(color: string) {
   };
 }
 
-export function LineChart({ labels, series, pct, fill = true }: { labels: string[]; series: { label: string; data: (number | null)[]; color?: string; dashed?: boolean }[]; pct?: boolean; fill?: boolean }) {
+export function LineChart({ labels, series, pct, fill = true, onPick }: { labels: string[]; series: { label: string; data: (number | null)[]; color?: string; dashed?: boolean }[]; pct?: boolean; fill?: boolean; onPick?: (label: string, series: string, index: number) => void }) {
+  const view = useContext(ViewCtx);
   // Ignore dashed target lines when deciding whether there is any real data to plot.
   if (!labels.length || isEmpty(series.filter((s) => !s.dashed).map((s) => s.data))) return <NoData />;
+  if (view === 'table') return <DataTable labels={labels} series={series} pct={pct} />;
   const opts: any = base(false, pct);
   if (series.length === 1) opts.plugins.legend.display = false;
+  pickable(opts, labels, series, onPick);
   return <Line options={opts} data={{ labels, datasets: series.map((s, i) => {
     const c = s.color || PALETTE[i % PALETTE.length];
     return { label: s.label, data: s.data, borderColor: c, backgroundColor: fill && !s.dashed ? areaFill(c) : c, fill: fill && !s.dashed, tension: 0.35, borderWidth: 2.5, borderDash: s.dashed ? [6, 4] : undefined, pointRadius: 3, pointHoverRadius: 6, pointBackgroundColor: '#fff', pointBorderWidth: 2, spanGaps: true };
@@ -113,25 +145,27 @@ const centerText = {
     const x = meta?.data?.[0]?.x ?? (chartArea.left + chartArea.right) / 2;
     const y = meta?.data?.[0]?.y ?? (chartArea.top + chartArea.bottom) / 2;
     ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#0a2540'; ctx.font = '800 22px "Inter Variable", system-ui'; ctx.fillText(t.value, x, y - 7);
-    ctx.fillStyle = '#64748b'; ctx.font = '600 10.5px "Inter Variable", system-ui'; ctx.fillText(t.label, x, y + 13);
+    ctx.fillStyle = '#08321f'; ctx.font = '800 22px "Inter Variable", system-ui'; ctx.fillText(t.value, x, y - 7);
+    ctx.fillStyle = '#56625a'; ctx.font = '600 10.5px "Inter Variable", system-ui'; ctx.fillText(t.label, x, y + 13);
     ctx.restore();
   },
 };
 
-export function DonutChart({ labels, data, colors, center }: { labels: string[]; data: number[]; colors?: string[]; center?: string }) {
+export function DonutChart({ labels, data, colors, center, onPick }: { labels: string[]; data: number[]; colors?: string[]; center?: string; onPick?: (label: string, series: string, index: number) => void }) {
+  const view = useContext(ViewCtx);
   const total = data.reduce((a, b) => a + (b || 0), 0);
   if (!total) return <NoData />;
-  return <Doughnut plugins={[centerText as any]} options={{ responsive: true, maintainAspectRatio: false, animation: reduced() ? false : { animateRotate: true, duration: 700 }, interaction: { mode: 'nearest', intersect: true }, plugins: {
+  if (view === 'table') return <DataTable labels={labels} series={[{ label: center || 'Count', data }]} />;
+  return <Doughnut plugins={[centerText as any]} options={pickable({ responsive: true, maintainAspectRatio: false, animation: reduced() ? false : { animateRotate: true, duration: 700 }, interaction: { mode: 'nearest', intersect: true }, plugins: {
     legend: { position: 'right', labels: { boxWidth: 8, boxHeight: 8, padding: 10 } },
     centerText: { value: String(total), label: center || 'Total' },
     datalabels: { display: (c: any) => total > 0 && (c.dataset.data[c.dataIndex] / total) >= 0.07, color: '#fff', font: { weight: 700, size: 11 }, formatter: (v: number) => v },
-  }, cutout: '66%' } as any}
+  }, cutout: '68%' }, labels, [{ label: center || 'Count' }], onPick) as any}
     data={{ labels, datasets: [{ data, backgroundColor: colors || PALETTE, borderWidth: 2, borderColor: '#fff', hoverOffset: 6 }] }} />;
 }
 
 // Animated ring gauge for percentages (0..1).
-export function Ring({ value, size = 96, color = '#1463f3', label }: { value: number | null; size?: number; color?: string; label?: string }) {
+export function Ring({ value, size = 96, color = '#0f6b45', label }: { value: number | null; size?: number; color?: string; label?: string }) {
   const r = (size - 12) / 2; const c = 2 * Math.PI * r;
   const v = value === null || isNaN(value) ? 0 : Math.max(0, Math.min(1, value));
   return (

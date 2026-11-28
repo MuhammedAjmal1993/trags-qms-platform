@@ -12,7 +12,7 @@ export interface NavGroup { id: string; label: string; color: string; items: Nav
 const r = (code: string, label: string, module: string, icon: LucideIcon): NavItem => ({ label, to: `/r/${code}`, module, register: code, icon });
 
 export const NAV: NavGroup[] = [
-  { id: 'insight', label: 'Monitor & Insights', color: '#60a5fa', items: [
+  { id: 'insight', label: 'Monitor & Insights', color: '#6fbf8e', items: [
     { label: 'Master Dashboard', to: '/dashboard', module: 'dashboard', icon: LayoutDashboard },
     { label: 'Insights & Patterns', to: '/insights', module: 'insights', icon: Lightbulb },
     { label: 'Reports & Exports', to: '/reports', module: 'reports', icon: FileBarChart },

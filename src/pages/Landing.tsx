@@ -1,6 +1,7 @@
 // Public showcase page for the TRAGS QA/QC Department. Shows only approved, non-confidential content:
 // performance counts, company certifications, public news and photos marked public.
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ReelCarousel, type ReelCard } from '../components/ReelCarousel';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight, LogIn, Camera, ShieldCheck, ClipboardCheck, Flame, GraduationCap, FolderOpen, Sparkles, Briefcase, Search, Wrench, BadgeCheck,
@@ -63,6 +64,34 @@ function Meter({ value, target, lowerIsBetter }: { value: number | null; target:
   );
 }
 
+// Reelmark frame unit: the hero is laid out on a 1440×1080 frame scaled to fit; phones use a stacked layout.
+function useFrameUnit() {
+  const calc = () => {
+    // Some browsers report 0 while a tab is still hidden or restoring; never let the scale collapse to 0.
+    const w = document.documentElement.clientWidth || window.innerWidth || 1440;
+    const h = window.innerHeight || document.documentElement.clientHeight || 900;
+    return w <= 820
+      ? { mobile: true, u: Math.max(0.4, Math.min(w / 640, 0.62)), w }
+      : { mobile: false, u: Math.max(0.4, Math.min(w / 1440, Math.max(h, 640) / 1080)), w };
+  };
+  const [v, setV] = useState(calc);
+  useEffect(() => {
+    const f = () => setV((o) => { const n = calc(); return n.u === o.u && n.mobile === o.mobile && n.w === o.w ? o : n; });
+    const ro = new ResizeObserver(f);
+    ro.observe(document.documentElement);
+    window.addEventListener('resize', f);
+    f();
+    return () => { ro.disconnect(); window.removeEventListener('resize', f); };
+  }, []);
+  return v;
+}
+const QA_TILES = [
+  { l: 'Audits', i: ClipboardCheck, c: '#0f6b45' }, { l: 'Inspection', i: Search, c: '#1d6fb8' }, { l: 'Welding control', i: Flame, c: '#b45309' },
+  { l: 'Radiography', i: Radiation, c: '#6d28d9' }, { l: 'Training', i: GraduationCap, c: '#0f766e' }, { l: 'Certification', i: BadgeCheck, c: '#08482d' },
+  { l: 'Findings & CAPA', i: Wrench, c: '#be123c' }, { l: 'Calibration', i: Gauge, c: '#334155' }, { l: 'Quality culture', i: Sparkles, c: '#9d174d' }, { l: 'Management review', i: Target, c: '#0d5434' },
+];
+const typeIcon = (t: string | null) => (/train/i.test(t || '') ? GraduationCap : /recogn|award/i.test(t || '') ? Trophy : /quality week|event/i.test(t || '') ? Sparkles : /visit/i.test(t || '') ? Users : /facility/i.test(t || '') ? Factory : /audit/i.test(t || '') ? ClipboardCheck : Camera);
+
 export function Landing({ signedIn }: { signedIn?: boolean }) {
   const [s, setS] = useState<Summary | null>(null);
   const [solid, setSolid] = useState(false);
@@ -77,8 +106,11 @@ export function Landing({ signedIn }: { signedIn?: boolean }) {
   const [gf, setGf] = useState('All');
   useEffect(() => { api.get<Summary>('/api/public/summary').then((x) => setS({ ...x, certificates: x.certificates || [], news: x.news || [], photos: x.photos || [] })).catch(() => setS({ tagline: '', year: new Date().getFullYear(), stats: null, certificates: [], news: [], photos: [] })); }, []);
   useEffect(() => { const f = () => setSolid(window.scrollY > 60); f(); window.addEventListener('scroll', f, { passive: true }); return () => window.removeEventListener('scroll', f); }, []);
-  useEffect(() => { import('qrcode').then((Q) => Q.toDataURL(`${location.origin}/raise`, { margin: 1, width: 360, color: { dark: '#0b1f3a', light: '#ffffff' } }).then(setQr)).catch(() => {}); }, []);
+  useEffect(() => { import('qrcode').then((Q) => Q.toDataURL(`${location.origin}/raise`, { margin: 1, width: 360, color: { dark: '#08321f', light: '#ffffff' } }).then(setQr)).catch(() => {}); }, []);
   useReveal(s);
+  const fu = useFrameUnit();
+  const unitRef = useCallback(() => fuRef.current, []);
+  const fuRef = useRef(fu.u); fuRef.current = fu.u;
   const st = s?.stats;
   const y = s?.year || new Date().getFullYear();
   const photos = s?.photos || [];
@@ -94,7 +126,7 @@ export function Landing({ signedIn }: { signedIn?: boolean }) {
   const ticker = certs.map((c) => c.name);
   // Section links only point at sections that are actually rendered (no dead anchors when data is empty).
   const kpis = st ? [
-    { icon: ClipboardCheck, c: '#327cff', n: st.audits, l: 'Audits conducted', s: `Internal, project and supplier · ${y}` },
+    { icon: ClipboardCheck, c: '#0f6b45', n: st.audits, l: 'Audits conducted', s: `Internal, project and supplier · ${y}` },
     { icon: BadgeCheck, c: '#22c55e', n: st.findingsClosed, l: 'Findings closed', s: `Raised in ${y} and verified closed` },
     { icon: Search, c: '#0ea5e9', n: st.rfis, l: 'RFIs inspected', s: `Request for inspection · ${y}` },
     { icon: Radiation, c: '#8b5cf6', n: st.films, l: 'Films radiographed', s: `${st.joints.toLocaleString()} joints · ${st.inchDia.toLocaleString()} inch-dia welded` },
@@ -120,6 +152,17 @@ export function Landing({ signedIn }: { signedIn?: boolean }) {
     window.addEventListener('keydown', k);
     return () => window.removeEventListener('keydown', k);
   }, [img]);
+  // Carousel cards: the department's own public photos, labelled by activity; QA/QC activity tiles when no photos are published.
+  const reel: ReelCard[] = useMemo(() => {
+    const pics = photos.filter((p) => p.type !== 'Infographic' && !/medal/i.test(p.caption || ''));
+    if (!pics.length) return QA_TILES.map((t) => ({ key: t.l, label: t.l, icon: <t.i size={15} />, tone: t.c }));
+    const out: ReelCard[] = [];
+    for (let i = 0; out.length < Math.max(10, Math.min(pics.length, 14)); i++) {
+      const p = pics[i % pics.length]; const I = typeIcon(p.type);
+      out.push({ key: `p${p.id}-${i}`, img: `/api/public/photo/${p.id}`, label: p.type || 'QA/QC', icon: <I size={13} />, onOpen: () => setImg(p) });
+    }
+    return out;
+  }, [photos]);
   const zoom = (p: { id: number; caption: string | null }) => ({
     role: 'button' as const, tabIndex: 0, 'aria-label': `Enlarge photo${p.caption ? `: ${p.caption}` : ''}`, onClick: () => setImg(p),
     onKeyDown: (e: React.KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setImg(p); } },
@@ -131,37 +174,39 @@ export function Landing({ signedIn }: { signedIn?: boolean }) {
       {intro && (
         <div className="lp-intro" aria-hidden="true"><div className="mark"><Logo size={150} white /><div className="line" /><div className="tag">Quality Assurance · Quality Control</div></div></div>
       )}
-      <nav className={`lp-nav ${solid ? 'solid' : ''}`} aria-label="Main">
-        <a href="#top" className="lbrand" aria-label="TRAGS QA/QC Department, back to top"><Logo size={56} white={!solid} /><span className="sep" /><span className="dept">QA/QC<br /><small>Department</small></span></a>
-        <div className="links">
-          {sections.map((x) => <a key={x.href} className="lk" href={x.href}>{x.l}</a>)}
-          <Link className="btn sm lp-ghost" to="/raise"><Camera size={14} />Raise</Link>
-          <Link className="btn primary sm" to={signedIn ? '/' : '/login'}><LogIn size={14} />{signedIn ? 'Open platform' : 'Sign in'}</Link>
+      <nav className={`lp-nav rm-nav ${solid ? 'solid' : ''}`} aria-label="Main">
+        <a href="#top" className="lbrand" aria-label="TRAGS QA/QC Department, back to top"><Logo size={52} /><span className="sep" /><span className="dept">QA/QC<br /><small>Department</small></span></a>
+        <div className="links">{sections.map((x) => <a key={x.href} className="lk" href={x.href}>{x.l}</a>)}</div>
+        <div className="rm-actions">
+          <Link className="btn rm-pill light hide-xs" to="/raise"><Camera size={15} />Raise</Link>
+          <Link className="btn rm-pill dark" to={signedIn ? '/' : '/login'}><LogIn size={15} />{signedIn ? 'Open platform' : 'Sign in'}</Link>
         </div>
       </nav>
 
-      <header className="lp-hero" id="top">
-        <div className="bg" style={{ backgroundImage: 'url(/brand/hero.jpg), url(/brand/hero-sm.jpg)' }} />
-        <div className="shade" />
-        <div className="inner">
-          <span className="pill"><ShieldCheck size={14} /> Trading and Agency Services · Doha, Qatar</span>
-          <h1>Quality you can verify,<br /><span className="gr">on every work order.</span></h1>
-          <p className="lead">The TRAGS QA/QC Department runs audits, inspections, welding control, training and certification for TRAGS, Qatar Factory for Gas and Petroleum Equipment and TRAGS Security Services, with every record traceable from site to management review.</p>
-          <div className="cta">
-            <Link className="btn primary lg" to={signedIn ? '/' : '/login'}>{signedIn ? 'Open platform' : 'Sign in to the platform'} <ArrowRight size={17} /></Link>
-            <Link className="btn lg lp-ghost" to="/raise"><Camera size={17} /> Raise an observation</Link>
+      <header className="rm-hero" id="top" style={{ ['--u' as any]: `${fu.u}px`, height: fu.mobile ? undefined : 1080 * fu.u }}>
+        <div className={`rm-stage ${fu.mobile ? 'm' : ''}`} style={fu.mobile ? undefined : { width: 1440 * fu.u, height: 1080 * fu.u }}>
+          <span className="rm-badge"><ShieldCheck size={15} aria-hidden /> {certs.length ? `${certs.length} active certifications · ISO & ASME` : 'Trading and Agency Services · Doha, Qatar'}</span>
+          <h1 className="rm-h1"><span>Quality you can verify,</span><span>on every work order.</span></h1>
+          <p className="rm-sub">The TRAGS QA/QC Department runs audits, inspections, welding control, <br className="hide-sm" />training and certification for every project, with each record <br className="hide-sm" />traceable from site to management review.</p>
+          {!fu.mobile && (
+            <svg className="rm-doodle" viewBox="0 0 60 40" aria-hidden><path d="M8 34 L26 6 M30 34 L48 6" /></svg>
+          )}
+          {!fu.mobile && (
+            <div className="rm-note n1" aria-hidden>Zero defects<br />starts here
+              <svg viewBox="0 0 160 220"><path d="M60 8 C 120 40, 150 110, 70 190" /><path d="M58 176 L70 192 L88 180" /></svg>
+            </div>
+          )}
+          {/* The row spans the full screen width; its curve keeps the Reelmark proportions around the centre. */}
+          <div className="rm-reel" style={fu.mobile ? undefined : { top: 490 * fu.u, height: 390 * fu.u, left: -(fu.w - 1440 * fu.u) / 2, width: fu.w }}>
+            <ReelCarousel cards={reel} center={fu.w / (2 * fu.u)} span={fu.mobile ? Math.max(300, fu.w / (2 * fu.u) - 7) : 706} cy={fu.mobile ? 212 : 197} unit={unitRef} height={(fu.mobile ? 420 : 390) * fu.u} />
           </div>
-          {!!ticker.length && <div className="trust">{Array.from(new Set(certs.filter((c) => /9001|14001|45001|17025|'U'|NB 'R'/.test(c.name)).map((c) => c.name.replace(/\s*\(.*\)/, '')))).slice(0, 7).map((n) => <span key={n}>{n}</span>)}</div>}
+          <div className="rm-cta">
+            <Link className="btn rm-make" to="/raise"><Camera size={18} aria-hidden /> Raise an observation</Link>
+            <div className="rm-note n2" aria-hidden>No login needed
+              <svg viewBox="0 0 120 60"><path d="M6 10 C 40 4, 80 18, 104 44" /><path d="M92 46 L106 46 L102 32" /></svg>
+            </div>
+          </div>
         </div>
-        {st && (
-          <div className="glass-stack">
-            {st.rfis > 0 && <div className="glass"><div className="gi" style={{ background: '#327cff' }}><Search size={18} /></div><div><b><CountUp value={st.rfis} ms={1600} /></b><span>RFIs inspected in {y}</span></div></div>}
-            {st.repairRate != null && <div className="glass"><div className="gi" style={{ background: '#8b5cf6' }}><Radiation size={18} /></div><div><b>{pct(st.repairRate, 2)}</b><span>Weld repair rate {y} · target ≤ 1.5%</span></div></div>}
-            {st.trainings > 0 && st.rfis === 0 && <div className="glass"><div className="gi" style={{ background: '#f59e0b' }}><GraduationCap size={18} /></div><div><b><CountUp value={st.participants} ms={1600} /></b><span>Participants trained in {y}</span></div></div>}
-            <div className="glass"><div className="gi" style={{ background: '#14b8a6' }}><ClipboardCheck size={18} /></div><div><b><CountUp value={st.findingsTracked} ms={1600} /></b><span>Findings tracked{st.since ? ` since ${st.since}` : ''}</span></div></div>
-          </div>
-        )}
-        <a href={hasPerf ? '#performance' : '#certifications'} className="scroll-cue" aria-label="Scroll to the next section"><ChevronDown size={22} /></a>
       </header>
 
       <nav className="lp-jump" aria-label="Page sections">{sections.map((x) => <a key={x.href} href={x.href}>{x.l}</a>)}</nav>
@@ -186,7 +231,7 @@ export function Landing({ signedIn }: { signedIn?: boolean }) {
             ))}
           </div>
           <div className="lp-targets">
-            {st.rfiRejection != null && <div className="lp-target reveal"><Gauge size={20} color="#327cff" /><div className="grow"><div className="row" style={{ justifyContent: 'space-between' }}><b>RFI rejection rate</b><span className="big2">{pct(st.rfiRejection, 2)}</span></div><Meter value={st.rfiRejection} target={0.02} lowerIsBetter /></div></div>}
+            {st.rfiRejection != null && <div className="lp-target reveal"><Gauge size={20} color="#0f6b45" /><div className="grow"><div className="row" style={{ justifyContent: 'space-between' }}><b>RFI rejection rate</b><span className="big2">{pct(st.rfiRejection, 2)}</span></div><Meter value={st.rfiRejection} target={0.02} lowerIsBetter /></div></div>}
             {st.repairRate != null && <div className="lp-target reveal"><Target size={20} color="#8b5cf6" /><div className="grow"><div className="row" style={{ justifyContent: 'space-between' }}><b>Weld repair rate (film)</b><span className="big2">{pct(st.repairRate, 2)}</span></div><Meter value={st.repairRate} target={0.015} lowerIsBetter /></div></div>}
           </div>
         </section>

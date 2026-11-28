@@ -59,7 +59,7 @@ export default function Home() {
       </div>
 
       <div className="quick stagger">
-        {can('ingest', 'create') && <button className="qbtn" onClick={go('/ingest')}><span className="qi" style={{ background: 'linear-gradient(135deg,#1463f3,#60a5fa)' }}><Upload size={18} /></span>Upload</button>}
+        {can('ingest', 'create') && <button className="qbtn" onClick={go('/ingest')}><span className="qi" style={{ background: 'linear-gradient(135deg,#0f6b45,#6fbf8e)' }}><Upload size={18} /></span>Upload</button>}
         {can('findings', 'create') && <button className="qbtn" onClick={go('/r/FND?new=NCR')}><span className="qi" style={{ background: 'linear-gradient(135deg,#e11d48,#fb7185)' }}><AlertTriangle size={18} /></span>New NCR</button>}
         {can('findings', 'create') && <button className="qbtn" onClick={go('/r/FND?new=OBSERVATION')}><span className="qi" style={{ background: 'linear-gradient(135deg,#d97706,#fbbf24)' }}><Eye size={18} /></span>New Observation</button>}
         {can('reports', 'view') && <button className="qbtn" onClick={go('/reports')}><span className="qi" style={{ background: 'linear-gradient(135deg,#6d28d9,#a78bfa)' }}><FileBarChart size={18} /></span>Monthly Report</button>}
@@ -75,7 +75,7 @@ export default function Home() {
             ...P.mrmActions.map((m: any) => ({ k: `m${m.id}`, t: `MRM action ${m.report_no}`, s: `${(m.action || '').slice(0, 80)} · ${m.owner || ''}`, b: <span className="chip red">due {fmtDate(m.due_date)}</span>, go: `/r/MRA?id=${m.id}` })),
           ]} />
         </Panel>
-        <Panel title="Upcoming" icon={<CalendarClock size={16} color="#1463f3" />} link="/r/AUD">
+        <Panel title="Upcoming" icon={<CalendarClock size={16} color="#0f6b45" />} link="/r/AUD">
           <List empty="Nothing scheduled in the coming weeks." items={[
             ...d.upcoming.audits.map((a: any) => ({ k: `a${a.id}`, t: `${a.sub_category || 'Audit'} · ${a.client || ''}`, s: `${a.report_no || ''} ${a.process || ''} · ${a.ext_int || ''}`, b: <span className="chip open">{fmtDate(a.plan_date)}</span>, go: `/r/AUD?id=${a.id}` })),
             ...d.upcoming.events.map((e: any) => ({ k: `e${e.id}`, t: e.register === 'MRM' ? `MRM ${e.report_no}` : e.title, s: e.register === 'MRM' ? 'Management review meeting' : e.type || 'Quality event', b: <span className="chip">{fmtDate(e.plan_date)}</span>, go: `/r/${e.register}?id=${e.id}` })),

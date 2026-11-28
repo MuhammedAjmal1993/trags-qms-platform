@@ -1,11 +1,12 @@
 import { BrowserRouter, Routes, Route, NavLink, Navigate, useNavigate, useLocation } from 'react-router-dom';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import { Home as HomeIcon, Settings, Search, Menu, ChevronDown, ChevronRight, PanelLeftClose, PanelLeftOpen, LogOut, KeyRound, Globe, Camera } from 'lucide-react';
+import { Home as HomeIcon, Settings, Search, Menu, ChevronDown, ChevronRight, PanelLeftClose, PanelLeftOpen, LogOut, KeyRound, Globe, Camera, Sparkles } from 'lucide-react';
 import { useApp } from './ctx';
 import { api, clearCache, useSWR } from './api';
 import { Login, Setup, ChangePassword } from './pages/Auth';
 import { Logo, Monogram } from './components/Brand';
 import { PageSkeleton } from './components/ui';
+import { Assistant, openAssistant } from './components/Assistant';
 
 // Pages load on demand so the first screen arrives quickly.
 const L = <T extends Record<string, any>>(f: () => Promise<T>, k: keyof T = 'default') => lazy<React.ComponentType<any>>(() => f().then((m) => ({ default: m[k] as React.ComponentType<any> })));
@@ -111,6 +112,7 @@ function Shell() {
         <header className="topbar">
           <button className="ghost icon only-sm" onClick={() => setMob(true)} aria-label="Open menu" aria-expanded={mob}><Menu size={20} /></button>
           <form onSubmit={search} className="search" role="search"><Search size={15} aria-hidden /><input type="search" aria-label="Search by WON, report number or finding text" placeholder="Search WON, report no. or finding" value={q} onChange={(e) => setQ(e.target.value)} /></form>
+          <button className="btn sm ai-ask" onClick={() => openAssistant(q.trim() && !/^\d{7}$/.test(q.trim()) ? q.trim() : undefined)} title="Ask the QA/QC Assistant"><Sparkles size={14} /><span className="hide-sm">Ask AI</span></button>
           <span className="grow" />
           <a className="btn sm hide-sm" href="/raise" target="_blank" rel="noreferrer"><Camera size={14} /> Quick raise</a>
           <div style={{ position: 'relative' }} ref={menuRef}>
@@ -157,6 +159,7 @@ function Shell() {
           </Suspense>
         </main>
       </div>
+      <Assistant signedIn />
     </div>
   );
 }
@@ -170,6 +173,7 @@ function Public() {
       <Route path="/raise" element={<QuickRaise />} />
       <Route path="*" element={<Login />} />
     </Routes>
+    <Assistant signedIn={false} />
     </Suspense>
   );
 }
@@ -191,7 +195,7 @@ export default function App() {
       {needsSetup ? <Setup />
         : !user ? <Public />
         : user.must_change_pw || mustChange ? <ChangePassword forced />
-        : <Suspense fallback={<Blank />}><Routes><Route path="/welcome" element={<Landing signedIn />} /><Route path="/raise" element={<QuickRaise />} /><Route path="*" element={<Shell />} /></Routes></Suspense>}
+        : <Suspense fallback={<Blank />}><Routes><Route path="/welcome" element={<><Landing signedIn /><Assistant signedIn /></>} /><Route path="/raise" element={<QuickRaise />} /><Route path="*" element={<Shell />} /></Routes></Suspense>}
     </BrowserRouter>
   );
 }

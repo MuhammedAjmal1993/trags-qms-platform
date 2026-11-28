@@ -79,15 +79,16 @@ export default function Dashboard() {
   const wrrRate = months.map((m) => { const r = d.welding.byMonth.find((x: any) => x.m === m); return r && r.films ? r.rej / r.films : null; });
   const rfiRate = months.map((m) => { const r = d.inspections.rfi.find((x: any) => x.m === m); return r && r.n - r.canc ? r.rej / (r.n - r.canc) : null; });
   const go = (to: string) => () => nav(to);
+  const yearOf = (lbl: string) => `20${lbl.slice(-2)}`;
   const bg = (I: any) => <I className="bg" size={74} />;
   const tabLabel = TABS.find((t) => t.id === tab)?.label || 'Overview';
   const subLine = `${period}${f.client ? ` · ${f.client}` : ''}${f.won ? ` · WON ${f.won}` : ''}${f.extint ? ` · ${f.extint}` : ''}`;
   const subs = [...new Set(d.audits.bySub.map((r: any) => r.k))] as string[];
 
-  const auditPlanVsDone = <ChartCard title="Audits planned vs conducted" sub="By plan month"><BarChart labels={months.map(mLabel)} series={[{ label: 'Planned', data: months.map((m) => by(d.audits.byMonth, m, 'planned')), color: '#bfd4fb' }, { label: 'Conducted', data: months.map((m) => by(d.audits.byMonth, m, 'conducted')), color: '#1463f3' }]} /></ChartCard>;
-  const findingsByMonth = <ChartCard title="Findings raised by month" sub="NCR / Observation / AFI"><BarChart stacked labels={months.map(mLabel)} series={['NCR', 'OBSERVATION', 'AFI'].map((t) => ({ label: t, data: fType(t), color: TYPE_COLORS[t] }))} /></ChartCard>;
-  const findingsByClient = <ChartCard title="Findings by client" sub="Total vs still open"><BarChart horizontal labels={d.findings.byClient.map((r: any) => r.k)} series={[{ label: 'Total', data: d.findings.byClient.map((r: any) => r.n), color: '#bfd4fb' }, { label: 'Open', data: d.findings.byClient.map((r: any) => r.open), color: '#f43f5e' }]} /></ChartCard>;
-  const ageing = <ChartCard title="Open findings ageing" sub="All open findings, days since issue"><BarChart labels={['≤ 30 d', '31–60 d', '61–90 d', '> 90 d']} series={[{ label: 'Open findings', data: [k.aging?.d30, k.aging?.d60, k.aging?.d90, k.aging?.over90].map(Number), color: '#f59e0b' }]} /></ChartCard>;
+  const auditPlanVsDone = <ChartCard title="Audits planned vs conducted" sub="By plan month · click a bar for the audit plan"><BarChart onPick={(l) => nav(`/r/AUD?year=${yearOf(l)}`)} labels={months.map(mLabel)} series={[{ label: 'Planned', data: months.map((m) => by(d.audits.byMonth, m, 'planned')), color: '#cfe3c4' }, { label: 'Conducted', data: months.map((m) => by(d.audits.byMonth, m, 'conducted')), color: '#0f6b45' }]} /></ChartCard>;
+  const findingsByMonth = <ChartCard title="Findings raised by month" sub="NCR / Observation / AFI · click to open"><BarChart stacked onPick={(l, t) => nav(`/r/FND?q=${encodeURIComponent(t)}&year=${yearOf(l)}`)} labels={months.map(mLabel)} series={['NCR', 'OBSERVATION', 'AFI'].map((t) => ({ label: t, data: fType(t), color: TYPE_COLORS[t] }))} /></ChartCard>;
+  const findingsByClient = <ChartCard title="Findings by client" sub="Total vs still open · click a client"><BarChart horizontal onPick={(l) => nav(`/r/FND?q=${encodeURIComponent(l)}&year=`)} labels={d.findings.byClient.map((r: any) => r.k)} series={[{ label: 'Total', data: d.findings.byClient.map((r: any) => r.n), color: '#cfe3c4' }, { label: 'Open', data: d.findings.byClient.map((r: any) => r.open), color: '#f43f5e' }]} /></ChartCard>;
+  const ageing = <ChartCard title="Open findings ageing" sub="All open findings, days since issue · click for the tracker"><BarChart onPick={() => nav('/disposition')} labels={['≤ 30 d', '31–60 d', '61–90 d', '> 90 d']} series={[{ label: 'Open findings', data: [k.aging?.d30, k.aging?.d60, k.aging?.d90, k.aging?.over90].map(Number), color: '#f59e0b' }]} /></ChartCard>;
   const wrr = <ChartCard title="Weld repair rate (film based)" sub="Rejected films / films RT'd"><LineChart pct labels={months.map(mLabel)} series={[{ label: 'Repair rate', data: wrrRate, color: '#7c3aed' }, { label: `Target ${(wrT * 100).toFixed(1)}%`, data: months.map(() => wrT), color: '#f43f5e', dashed: true }]} /></ChartCard>;
 
   return (
@@ -112,32 +113,11 @@ export default function Dashboard() {
             <Stat tone={k.complaints_open ? 'pink' : 'green'} n={<CountUp value={k.complaints_open} />} t="Open complaints" d={`${k.feedback_total} feedback records`} icon={bg(MessageSquareWarning)} onClick={go('/r/CFB')} />
             <Stat tone={k.repair_rate > wrT ? 'red' : 'teal'} n={k.repair_rate === null ? '–' : <CountUp value={k.repair_rate * 100} fmt={(n) => n.toFixed(2) + '%'} />} t="Weld repair rate" d={`${k.films_rej} / ${k.films_rt} films · target ≤ ${(wrT * 100).toFixed(1)}%`} icon={bg(Flame)} onClick={() => setSp({ tab: 'welding' })} />
           </div>
-          <div className="section-title" style={{ marginTop: 0 }}><h2><Target size={16} color="#1463f3" /> KPI scorecard against 2026 targets</h2></div>
-          <div className="scorecard">
-            {[
-              { l: 'Audit completion', v: k.audit_completion, t: d.targets.audit_completion, hi: true },
-              { l: 'NCR closure', v: k.ncr_closure, t: d.targets.ncr_closure, hi: true },
-              { l: 'All-finding closure', v: k.closure_rate, t: d.targets.ncr_closure, hi: true },
-              { l: 'Weld repair rate', v: k.repair_rate, t: d.targets.repair_rate, hi: false, dp: 2 },
-              { l: 'RFI rejection', v: k.rfi_rejection, t: d.targets.rfi_rejection, hi: false, dp: 2 },
-              { l: 'Training completion', v: k.training_completion, t: d.targets.training_completion, hi: true },
-              { l: 'Customer survey score', v: k.survey_score, t: d.targets.customer_satisfaction, hi: true },
-              { l: 'NFI closure', v: k.nfi_closure, t: d.targets.nfi_closure, hi: true },
-            ].map((x) => {
-              const ok = x.v === null || x.v === undefined ? null : x.hi ? x.v >= x.t : x.v <= x.t;
-              return (
-                <div key={x.l} className={`sc ${ok === null ? '' : ok ? 'ok' : 'bad'}`}>
-                  <div className="l">{x.l}</div>
-                  <div className="v">{pct(x.v, x.dp || 1)}</div>
-                  <div className="t">Target {x.hi ? '≥' : '≤'} {pct(x.t, x.dp ? 1 : 0)} <span className="chip">{ok === null ? 'No data' : ok ? 'On target' : 'Off target'}</span></div>
-                </div>
-              );
-            })}
-          </div>
+          <QualityPulse k={k} t={d.targets} period={subLine} onOpen={(to) => nav(to)} />
           <AuditSummary rows={d.audSummary || []} />
           <div className="cards" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))', marginBottom: 14 }}>
             {[
-              { l: 'Audit completion', v: k.audit_completion, c: '#1463f3', s: `${k.audits_conducted} of ${k.audits_planned} planned` },
+              { l: 'Audit completion', v: k.audit_completion, c: '#0f6b45', s: `${k.audits_conducted} of ${k.audits_planned} planned` },
               { l: 'Finding closure rate', v: k.closure_rate, c: '#10b981', s: `${k.findings_total - k.findings_open} of ${k.findings_total} closed` },
               { l: 'Training completion', v: k.training_completion, c: '#7c3aed', s: `${k.trainings_conducted}/${k.trainings_planned} · ${k.participants} participants` },
               { l: 'Customer survey score', v: k.survey_score, c: '#14b8a6', s: k.survey_score === null ? 'No survey in period' : 'Average of surveys in period' },
@@ -203,7 +183,7 @@ export default function Dashboard() {
           <div className="cards wide">
             {auditPlanVsDone}
             <ChartCard title="Audits by type" sub="Audit / Surveillance / QWA, internal vs external">
-              <BarChart stacked labels={subs} series={['EXTERNAL', 'INTERNAL'].map((e, i) => ({ label: e, color: i ? '#14b8a6' : '#1463f3', data: subs.map((x) => Number(d.audits.bySub.find((r: any) => r.k === x && r.e === e)?.n ?? 0)) }))} />
+              <BarChart stacked labels={subs} series={['EXTERNAL', 'INTERNAL'].map((e, i) => ({ label: e, color: i ? '#14b8a6' : '#0f6b45', data: subs.map((x) => Number(d.audits.bySub.find((r: any) => r.k === x && r.e === e)?.n ?? 0)) }))} />
             </ChartCard>
             <div className="card chart-card" data-title="Upcoming audits (next 60 days)">
               <div className="row" style={{ justifyContent: 'space-between' }}><h3>Upcoming audits (next 60 days)</h3><a className="no-snap small" href="/r/AUD">Audit Plan →</a></div>
@@ -229,7 +209,7 @@ export default function Dashboard() {
           <div className="cards wide">
             {findingsByMonth}
             <ChartCard title="Findings by source" sub="Audit, surveillance, QWA, inspection">
-              <BarChart labels={d.findings.bySub.map((r: any) => r.k)} series={[{ label: 'Raised', data: d.findings.bySub.map((r: any) => r.n), color: '#1463f3' }, { label: 'Closed', data: d.findings.bySub.map((r: any) => r.closed), color: '#10b981' }]} />
+              <BarChart labels={d.findings.bySub.map((r: any) => r.k)} series={[{ label: 'Raised', data: d.findings.bySub.map((r: any) => r.n), color: '#0f6b45' }, { label: 'Closed', data: d.findings.bySub.map((r: any) => r.closed), color: '#10b981' }]} />
             </ChartCard>
             {findingsByClient}
             <ChartCard title="Findings by process / area">
@@ -240,7 +220,7 @@ export default function Dashboard() {
               <DonutChart labels={d.findings.byExt.map((r: any) => r.k)} data={d.findings.byExt.map((r: any) => r.n)} center="Findings" />
             </ChartCard>
             <ChartCard title="Issue categories (recurring themes)" sub="Classification from the 5-year analysis and keyword rules">
-              <BarChart horizontal labels={d.findings.byCategory.map((r: any) => r.k)} series={[{ label: 'Findings', data: d.findings.byCategory.map((r: any) => r.n), color: '#1463f3' }, { label: 'Open', data: d.findings.byCategory.map((r: any) => r.open), color: '#f43f5e' }]} />
+              <BarChart horizontal labels={d.findings.byCategory.map((r: any) => r.k)} series={[{ label: 'Findings', data: d.findings.byCategory.map((r: any) => r.n), color: '#0f6b45' }, { label: 'Open', data: d.findings.byCategory.map((r: any) => r.open), color: '#f43f5e' }]} />
             </ChartCard>
             <HeatCard rows={d.findings.heat} />
             <div className="card chart-card" data-title="Open findings by actionee">
@@ -278,5 +258,55 @@ function HeatCard({ rows }: { rows: { k: string; c: string; n: number }[] }) {
         {locs.slice(0, 14).map((l) => <tr key={l}><td>{l}</td>{crits.map((c) => { const n = rows.find((r) => r.k === l && r.c === c)?.n || 0; return <td key={c} className="num" style={{ background: n ? col(c, n) : undefined, fontWeight: n ? 700 : 400 }}>{n || ''}</td>; })}<td className="num"><b>{tot(l)}</b></td></tr>)}
       </tbody></table></div>
     </div>
+  );
+}
+
+
+// ---------- Quality Pulse: every KPI against its 2026 target, at a glance ----------
+type KpiDef = { l: string; v: number | null | undefined; t: number; hi: boolean; dp?: number; to: string };
+function QualityPulse({ k, t, period, onOpen }: { k: any; t: any; period: string; onOpen: (to: string) => void }) {
+  const items: KpiDef[] = [
+    { l: 'Audit completion', v: k.audit_completion, t: t.audit_completion, hi: true, to: '/r/AUD' },
+    { l: 'NCR closure', v: k.ncr_closure, t: t.ncr_closure, hi: true, to: '/disposition' },
+    { l: 'All-finding closure', v: k.closure_rate, t: t.ncr_closure, hi: true, to: '/disposition' },
+    { l: 'Weld repair rate', v: k.repair_rate, t: t.repair_rate, hi: false, dp: 2, to: '/dashboard?tab=welding' },
+    { l: 'RFI rejection', v: k.rfi_rejection, t: t.rfi_rejection, hi: false, dp: 2, to: '/dashboard?tab=rfi' },
+    { l: 'Training completion', v: k.training_completion, t: t.training_completion, hi: true, to: '/dashboard?tab=training' },
+    { l: 'Customer survey score', v: k.survey_score, t: t.customer_satisfaction, hi: true, to: '/dashboard?tab=feedback' },
+    { l: 'NFI closure', v: k.nfi_closure, t: t.nfi_closure, hi: true, to: '/dashboard?tab=nfi' },
+  ];
+  const rated = items.filter((x) => x.v !== null && x.v !== undefined && !Number.isNaN(x.v));
+  const ok = rated.filter((x) => (x.hi ? x.v! >= x.t : x.v! <= x.t)).length;
+  const score = rated.length ? ok / rated.length : null;
+  const tone = score === null ? 'none' : score >= 0.85 ? 'good' : score >= 0.6 ? 'warn' : 'bad';
+  return (
+    <section className={`pulse ${tone}`} aria-labelledby="pulse-h">
+      <div className="pulse-score">
+        <div className="eyebrow">Quality pulse</div>
+        <h2 id="pulse-h">{score === null ? 'No KPI data in this period' : `${ok} of ${rated.length} KPIs on target`}</h2>
+        <div className="pulse-ring"><Ring value={score} size={128} color={tone === 'good' ? '#9fd36b' : tone === 'warn' ? '#fbbf24' : tone === 'bad' ? '#fb7185' : '#a6c2ad'} label="on target" /></div>
+        <div className="pulse-period">{period}</div>
+      </div>
+      <div className="pulse-grid">
+        {items.map((x) => {
+          const has = x.v !== null && x.v !== undefined && !Number.isNaN(x.v);
+          const good = has ? (x.hi ? x.v! >= x.t : x.v! <= x.t) : null;
+          // Bar scale: "higher is better" KPIs on 0-100%; "lower is better" on 0 to 2x target so the target sits mid-bar.
+          const max = x.hi ? 1 : x.t * 2 || 1;
+          const w = has ? Math.max(2, Math.min(100, (x.v! / max) * 100)) : 0;
+          const mark = Math.min(100, (x.t / max) * 100);
+          const gap = has ? (x.hi ? x.v! - x.t : x.t - x.v!) : null;
+          return (
+            <button key={x.l} className={`pulse-kpi ${good === null ? 'nd' : good ? 'ok' : 'bad'}`} onClick={() => onOpen(x.to)}
+              aria-label={`${x.l}: ${has ? pct(x.v, x.dp || 1) : 'no data'}, target ${x.hi ? 'at least' : 'at most'} ${pct(x.t, x.dp ? 1 : 0)}. Open details.`}>
+              <span className="pk-l">{x.l}</span>
+              <span className="pk-v">{has ? <CountUp value={x.v! * 100} fmt={(n) => n.toFixed(x.dp || 1) + '%'} /> : '–'}</span>
+              <span className="pk-bar" aria-hidden><i style={{ width: `${w}%` }} /><b style={{ left: `${mark}%` }} /></span>
+              <span className="pk-t">Target {x.hi ? '≥' : '≤'} {pct(x.t, x.dp ? 1 : 0)}<em>{good === null ? 'No data' : `${gap! >= 0 ? '+' : '−'}${(Math.abs(gap!) * 100).toFixed(x.dp || 1)} pts`}</em></span>
+            </button>
+          );
+        })}
+      </div>
+    </section>
   );
 }

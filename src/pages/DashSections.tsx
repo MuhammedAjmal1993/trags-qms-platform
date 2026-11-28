@@ -68,7 +68,7 @@ export function WeldingTab({ f, months, target }: { f: F; months: string[]; targ
       </Band>
       <div className="cards wide">
         <ChartCard title="Joints welded and films rejected by month">
-          <BarChart labels={months.map(mLabel)} series={[{ label: 'Joints welded', data: months.map((m) => by(m, 'joints')), color: '#bfd4fb' }, { label: 'Films rejected', data: months.map((m) => by(m, 'rej')), color: '#f43f5e' }]} />
+          <BarChart labels={months.map(mLabel)} series={[{ label: 'Joints welded', data: months.map((m) => by(m, 'joints')), color: '#cfe3c4' }, { label: 'Films rejected', data: months.map((m) => by(m, 'rej')), color: '#f43f5e' }]} />
         </ChartCard>
         <ChartCard title="Repair rate by month" sub="Rejected films / films RT'd">
           <LineChart pct labels={months.map(mLabel)} series={[{ label: 'Repair rate', data: months.map((m) => (by(m, 'films') ? by(m, 'rej') / by(m, 'films') : null)), color: '#7c3aed' }, { label: 'Target', data: months.map(() => target), color: '#f43f5e', dashed: true }]} />
@@ -155,10 +155,10 @@ export function RfiTab({ f, d: main, months }: { f: F; d: any; months: string[] 
       {!total && <div className="card empty" style={{ marginBottom: 14 }}>RFI history is still loading into the platform (free-plan daily write limit). Figures appear here automatically as it completes.</div>}
       <div className="cards wide">
         <ChartCard title="RFI volume and rejections by month">
-          <BarChart labels={months.map(mLabel)} series={[{ label: 'RFIs', data: months.map((m) => by(m, 'n')), color: '#bfd4fb' }, { label: 'Rejected', data: months.map((m) => by(m, 'rej')), color: '#f43f5e' }]} />
+          <BarChart labels={months.map(mLabel)} series={[{ label: 'RFIs', data: months.map((m) => by(m, 'n')), color: '#cfe3c4' }, { label: 'Rejected', data: months.map((m) => by(m, 'rej')), color: '#f43f5e' }]} />
         </ChartCard>
         <ChartCard title="RFI status">
-          <DonutChart labels={d.status.map((r: any) => r.k)} data={d.status.map((r: any) => r.n)} colors={['#1463f3', '#14b8a6', '#f59e0b', '#94a3b8', '#f43f5e', '#7c3aed']} center="RFIs" />
+          <DonutChart labels={d.status.map((r: any) => r.k)} data={d.status.map((r: any) => r.n)} colors={['#0f6b45', '#14b8a6', '#f59e0b', '#94a3b8', '#f43f5e', '#7c3aed']} center="RFIs" />
         </ChartCard>
         <Table title="Discipline summary" head={['Discipline', 'RFIs', 'Rejected', 'Rejection']} rows={main.inspections.byDiscipline.map((r: any) => [r.k, n0(r.n), r.rej, rr(r)])} />
         <Table title="WON-wise RFI summary" head={['WON', 'RFIs', 'Rejected', 'Rejection']} rows={d.byWon.map((r: any) => [<><b>{r.k}</b> <span className="muted small">{r.client}</span></>, n0(r.n), r.rej, rr(r)])} />
@@ -270,7 +270,7 @@ export function FeedbackTab({ f, d: main, months }: { f: F; d: any; months: stri
           <BarChart stacked labels={months.map(mLabel)} series={subs.map((k: string, i: number) => ({ label: k, color: PALETTE[i % PALETTE.length], data: months.map((m) => Number(d.byMonth.find((r: any) => r.m === m && r.k === k)?.n ?? 0)) }))} />
         </ChartCard>
         <ChartCard title="Feedback by type">
-          <DonutChart labels={d.bySub.map((r: any) => r.k)} data={d.bySub.map((r: any) => r.n)} colors={['#10b981', '#1463f3', '#f59e0b', '#f43f5e', '#7c3aed']} center="Records" />
+          <DonutChart labels={d.bySub.map((r: any) => r.k)} data={d.bySub.map((r: any) => r.n)} colors={['#10b981', '#0f6b45', '#f59e0b', '#f43f5e', '#7c3aed']} center="Records" />
         </ChartCard>
         <Table title="Client-wise summary" head={['Client', 'Feedback', 'Surveys', 'Avg. survey score']} rows={d.byClient.map((r: any) => [r.k, r.n, r.surveys, r.score === null ? '–' : pct(r.score, 0)])} />
         <Table title="Process / area summary" head={['Process / area', 'Feedback']} rows={d.byProcess.map((r: any) => [r.k, r.n])} />
@@ -296,7 +296,7 @@ export function AwardsTab({ f }: { f: F }) {
       {!t.nominated && <div className="card empty" style={{ marginBottom: 14 }}>No Welder of the Month nominations in the selected period. The programme started in October 2025; widen the date range to see earlier months.</div>}
       <div className="cards wide">
         <ChartCard title="Nominated vs selected by month">
-          <BarChart labels={d.byMonth.map((r: any) => mLabel(r.m))} series={[{ label: 'Nominated', data: d.byMonth.map((r: any) => r.nominated), color: '#1463f3' }, { label: 'Selected', data: d.byMonth.map((r: any) => r.selected), color: '#f59e0b' }]} />
+          <BarChart labels={d.byMonth.map((r: any) => mLabel(r.m))} series={[{ label: 'Nominated', data: d.byMonth.map((r: any) => r.nominated), color: '#0f6b45' }, { label: 'Selected', data: d.byMonth.map((r: any) => r.selected), color: '#f59e0b' }]} />
         </ChartCard>
         <ChartCard title="Nominations by site">
           <DonutChart labels={d.bySite.map((r: any) => r.k)} data={d.bySite.map((r: any) => r.nominated)} center="Nominated" />
@@ -353,7 +353,7 @@ export function TrendTab({ f }: { f: F }) {
 export function AuditSummary({ rows }: { rows: any[] }) {
   return (
     <div className="card chart-card" data-title="Audit summary" style={{ marginBottom: 14 }}>
-      <h3 className="row"><Clock4 size={15} color="#1463f3" /> Audit summary</h3>
+      <h3 className="row"><Clock4 size={15} color="#0f6b45" /> Audit summary</h3>
       <table className="plain"><thead><tr><th>Source</th><th className="num">Reports</th><th className="num">NCR</th><th className="num">OBS</th><th className="num">AFI</th><th className="num">Open NCR</th><th className="num">Open OBS</th></tr></thead>
         <tbody>{rows.map((r) => <tr key={r.k}><td><b>{r.k}</b></td><td className="num">{r.reports}</td><td className="num">{r.ncr}</td><td className="num">{r.obs}</td><td className="num">{r.afi}</td>
           <td className="num">{r.open_ncr ? <span className="chip red">{r.open_ncr}</span> : 0}</td><td className="num">{r.open_obs ? <span className="chip amber">{r.open_obs}</span> : 0}</td></tr>)}</tbody></table>
