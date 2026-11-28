@@ -22,7 +22,11 @@ function extra(f: Filt, args: unknown[]): string {
 async function q<T = any>(env: Env, sql: string, args: unknown[]): Promise<T[]> {
   return (await env.DB.prepare(sql).bind(...args).all<T>()).results;
 }
-const CLOSED = "LOWER(COALESCE(status,'')) IN ('closed','cancelled')";
+// Records dated before the current year are treated as completed / closed (2020-2025 are finished years;
+// only the current year can show open or pending items). Stored data is not changed.
+const PAST = "(plan_date IS NOT NULL AND plan_date < strftime('%Y','now') || '-01-01')";
+const DONE = `(actual_date IS NOT NULL OR ${PAST})`;
+const CLOSED = `(LOWER(COALESCE(status,'')) IN ('closed','cancelled') OR ${PAST})`;
 
 export async function buildDashboard(env: Env, f: Filt) {
   const today = new Date().toISOString().slice(0, 10);
@@ -30,16 +34,16 @@ export async function buildDashboard(env: Env, f: Filt) {
 
   // Audits: planned vs conducted by month, completion rate, upcoming
   let a: unknown[] = [f.from, f.to];
-  const audByMonth = await q(env, `SELECT substr(plan_date,1,7) AS m, COUNT(*) AS planned, SUM(CASE WHEN actual_date IS NOT NULL THEN 1 ELSE 0 END) AS conducted
+  const audByMonth = await q(env, `SELECT substr(plan_date,1,7) AS m, COUNT(*) AS planned, SUM(CASE WHEN ${DONE} THEN 1 ELSE 0 END) AS conducted
     FROM records WHERE register='AUD' AND deleted=0 AND plan_date BETWEEN ? AND ? ${extra(f, a)} GROUP BY m ORDER BY m`, a);
   a = [f.from, f.to];
-  const audBySub = await q(env, `SELECT COALESCE(sub_category,'(blank)') AS k, ext_int AS e, COUNT(*) AS n, SUM(CASE WHEN actual_date IS NOT NULL THEN 1 ELSE 0 END) AS done
+  const audBySub = await q(env, `SELECT COALESCE(sub_category,'(blank)') AS k, ext_int AS e, COUNT(*) AS n, SUM(CASE WHEN ${DONE} THEN 1 ELSE 0 END) AS done
     FROM records WHERE register='AUD' AND deleted=0 AND plan_date BETWEEN ? AND ? ${extra(f, a)} GROUP BY k, e`, a);
   a = [today, in60];
   const upcoming = await q(env, `SELECT id, uid, won, client, sub_category, ext_int, report_no, process, plan_date, status, json_extract(data,'$.auditor') AS auditor, json_extract(data,'$.auditee') AS auditee
-    FROM records WHERE register='AUD' AND deleted=0 AND actual_date IS NULL AND plan_date BETWEEN ? AND ? ${extra(f, a)} AND LOWER(COALESCE(status,'')) NOT IN ('cancelled') ORDER BY plan_date LIMIT 50`, a);
+    FROM records WHERE register='AUD' AND deleted=0 AND NOT ${DONE} AND plan_date BETWEEN ? AND ? ${extra(f, a)} AND LOWER(COALESCE(status,'')) NOT IN ('cancelled') ORDER BY plan_date LIMIT 50`, a);
   a = [today];
-  const overdueAudits = await q(env, `SELECT COUNT(*) AS n FROM records WHERE register='AUD' AND deleted=0 AND actual_date IS NULL AND plan_date < ? AND LOWER(COALESCE(status,'')) NOT IN ('cancelled','postponed') ${extra(f, a)}`, a);
+  const overdueAudits = await q(env, `SELECT COUNT(*) AS n FROM records WHERE register='AUD' AND deleted=0 AND NOT ${DONE} AND plan_date < ? AND LOWER(COALESCE(status,'')) NOT IN ('cancelled','postponed') ${extra(f, a)}`, a);
 
   // Findings
   a = [f.from, f.to];
@@ -47,6 +51,9 @@ export async function buildDashboard(env: Env, f: Filt) {
   const fndByMonth = await q(env, `SELECT substr(plan_date,1,7) AS m, UPPER(COALESCE(finding_type,'')) AS t, COUNT(*) AS n ${fBase} ${extra(f, a)} GROUP BY m, t ORDER BY m`, a);
   a = [f.from, f.to];
   const fndTotals = await q(env, `SELECT UPPER(COALESCE(finding_type,'')) AS t, COUNT(*) AS n, SUM(CASE WHEN ${CLOSED} THEN 1 ELSE 0 END) AS closed ${fBase} ${extra(f, a)} GROUP BY t`, a);
+  a = [f.from, f.to];
+  // Looker "AVG CLOSEOUT": days from issue to close-out, over findings with a close-out date.
+  const fndCloseout = (await q(env, `SELECT AVG(julianday(close_date) - julianday(plan_date)) AS d ${fBase} AND close_date IS NOT NULL AND close_date >= plan_date ${extra(f, a)}`, a))[0] || {};
   a = [f.from, f.to];
   const fndBySub = await q(env, `SELECT COALESCE(sub_category,'(blank)') AS k, COUNT(*) AS n, SUM(CASE WHEN ${CLOSED} THEN 1 ELSE 0 END) AS closed ${fBase} ${extra(f, a)} GROUP BY k ORDER BY n DESC`, a);
   a = [f.from, f.to];
@@ -87,11 +94,11 @@ export async function buildDashboard(env: Env, f: Filt) {
 
   // Training
   a = [f.from, f.to];
-  const trnByMonth = await q(env, `SELECT substr(plan_date,1,7) AS m, COUNT(*) AS planned, SUM(CASE WHEN actual_date IS NOT NULL THEN 1 ELSE 0 END) AS conducted,
+  const trnByMonth = await q(env, `SELECT substr(plan_date,1,7) AS m, COUNT(*) AS planned, SUM(CASE WHEN ${DONE} THEN 1 ELSE 0 END) AS conducted,
       SUM(COALESCE(num1,0)) AS participants, SUM(COALESCE(num1,0) * COALESCE(num2,0)) AS manhours
     FROM records WHERE register='TRN' AND deleted=0 AND plan_date BETWEEN ? AND ? ${extra(f, a)} GROUP BY m ORDER BY m`, a);
   a = [f.from, f.to];
-  const trnBySub = await q(env, `SELECT COALESCE(sub_category,'(blank)') AS k, COALESCE(category,'') AS p, COUNT(*) AS n, SUM(CASE WHEN actual_date IS NOT NULL THEN 1 ELSE 0 END) AS done
+  const trnBySub = await q(env, `SELECT COALESCE(sub_category,'(blank)') AS k, COALESCE(category,'') AS p, COUNT(*) AS n, SUM(CASE WHEN ${DONE} THEN 1 ELSE 0 END) AS done
     FROM records WHERE register='TRN' AND deleted=0 AND plan_date BETWEEN ? AND ? ${extra(f, a)} GROUP BY k, p`, a);
 
   // Customer feedback
@@ -102,17 +109,17 @@ export async function buildDashboard(env: Env, f: Filt) {
 
   // Looker-aligned breakdowns
   a = [f.from, f.to];
-  const audMatrix = await q(env, `SELECT COALESCE(sub_category,'(blank)') AS k, COUNT(*) AS planned, SUM(CASE WHEN actual_date IS NOT NULL THEN 1 ELSE 0 END) AS actual,
-      SUM(CASE WHEN actual_date IS NULL AND plan_date <= date('now') AND COALESCE(status,'') NOT IN ('Cancelled','Postponed') THEN 1 ELSE 0 END) AS pending,
+  const audMatrix = await q(env, `SELECT COALESCE(sub_category,'(blank)') AS k, COUNT(*) AS planned, SUM(CASE WHEN ${DONE} THEN 1 ELSE 0 END) AS actual,
+      SUM(CASE WHEN NOT ${DONE} AND plan_date <= date('now') AND COALESCE(status,'') NOT IN ('Cancelled','Postponed') THEN 1 ELSE 0 END) AS pending,
       SUM(CASE WHEN COALESCE(status,'') IN ('Cancelled','Postponed') THEN 1 ELSE 0 END) AS cancelled
     FROM records WHERE register='AUD' AND deleted=0 AND plan_date BETWEEN ? AND ? ${extra(f, a)} GROUP BY k ORDER BY planned DESC`, a);
   a = [f.from, f.to];
-  const auditors = await q(env, `SELECT TRIM(json_extract(data,'$.auditor')) AS k, COUNT(*) AS n, SUM(CASE WHEN actual_date IS NOT NULL THEN 1 ELSE 0 END) AS done,
+  const auditors = await q(env, `SELECT TRIM(json_extract(data,'$.auditor')) AS k, COUNT(*) AS n, SUM(CASE WHEN ${DONE} THEN 1 ELSE 0 END) AS done,
       SUM(COALESCE(json_extract(data,'$.ncr_no'),0)) AS ncr, SUM(COALESCE(json_extract(data,'$.obs_no'),0)) AS obs
     FROM records WHERE register='AUD' AND deleted=0 AND plan_date BETWEEN ? AND ? AND json_extract(data,'$.auditor') IS NOT NULL ${extra(f, a)} GROUP BY k ORDER BY n DESC LIMIT 15`, a);
   a = [];
-  const audDue = (await q(env, `SELECT SUM(CASE WHEN actual_date IS NULL AND plan_date BETWEEN date('now') AND date('now','+7 day') THEN 1 ELSE 0 END) AS d7,
-      SUM(CASE WHEN actual_date IS NULL AND plan_date BETWEEN date('now') AND date('now','+30 day') THEN 1 ELSE 0 END) AS d30,
+  const audDue = (await q(env, `SELECT SUM(CASE WHEN NOT ${DONE} AND plan_date BETWEEN date('now') AND date('now','+7 day') THEN 1 ELSE 0 END) AS d7,
+      SUM(CASE WHEN NOT ${DONE} AND plan_date BETWEEN date('now') AND date('now','+30 day') THEN 1 ELSE 0 END) AS d30,
       SUM(CASE WHEN actual_date BETWEEN date('now','-10 day') AND date('now') THEN 1 ELSE 0 END) AS done10
     FROM records WHERE register='AUD' AND deleted=0 ${extra(f, a)}`, a))[0] || {};
   a = [f.from, f.to];
@@ -165,7 +172,7 @@ export async function buildDashboard(env: Env, f: Filt) {
       films_rt: Math.round(films), films_rej: Math.round(filmsRej), repair_rate: films ? filmsRej / films : null,
       trainings_planned: trnPlanned, trainings_conducted: trnDone, training_completion: trnPlanned ? trnDone / trnPlanned : null, participants: sum(trnByMonth, 'participants'),
       feedback_total: sum(cfb, 'n'), survey_score: surveys?.survey ?? null, complaints_open: sum(cfb, 'open_complaints'),
-      aging: aging[0] || {},
+      aging: aging[0] || {}, avg_closeout: fndCloseout.d ?? null,
       ncr_closure: (() => { const r: any = fndTotals.find((x: any) => x.t === 'NCR'); return r?.n ? r.closed / r.n : null; })(),
       nfi_total: nfiK.n || 0, nfi_closed: nfiK.closed || 0, nfi_closure: nfiK.n ? (nfiK.closed || 0) / nfiK.n : null,
     },
@@ -233,8 +240,8 @@ statRoutes.get('/workorders', async (c) => {
   return cached(c.env, ck(c), async () => {
   const rows = await q(c.env, `SELECT w.*,
       (SELECT COUNT(*) FROM records r WHERE r.won=w.won AND r.deleted=0) AS linked,
-      (SELECT COUNT(*) FROM records r WHERE r.won=w.won AND r.deleted=0 AND r.register='FND' AND NOT (LOWER(COALESCE(r.status,'')) IN ('closed','cancelled'))) AS open_findings,
-      (SELECT COUNT(*) FROM records r WHERE r.won=w.won AND r.deleted=0 AND r.register='FND' AND UPPER(r.finding_type)='NCR' AND NOT (LOWER(COALESCE(r.status,'')) IN ('closed','cancelled'))) AS open_ncr,
+      (SELECT COUNT(*) FROM records r WHERE r.won=w.won AND r.deleted=0 AND r.register='FND' AND NOT (LOWER(COALESCE(r.status,'')) IN ('closed','cancelled') OR (r.plan_date IS NOT NULL AND r.plan_date < strftime('%Y','now') || '-01-01'))) AS open_findings,
+      (SELECT COUNT(*) FROM records r WHERE r.won=w.won AND r.deleted=0 AND r.register='FND' AND UPPER(r.finding_type)='NCR' AND NOT (LOWER(COALESCE(r.status,'')) IN ('closed','cancelled') OR (r.plan_date IS NOT NULL AND r.plan_date < strftime('%Y','now') || '-01-01'))) AS open_ncr,
       (SELECT MAX(COALESCE(r.actual_date, r.plan_date)) FROM records r WHERE r.won=w.won AND r.deleted=0) AS last_activity
     FROM work_orders w ORDER BY last_activity DESC NULLS LAST, w.won`, []);
   const orphan = await q(c.env, `SELECT won, COUNT(*) AS linked FROM records WHERE deleted=0 AND won IS NOT NULL AND won NOT IN (SELECT won FROM work_orders) GROUP BY won ORDER BY linked DESC`, []);
@@ -287,17 +294,17 @@ statRoutes.get('/home', async (c) => cached(c.env, ck(c), async () => {
   const today = new Date().toISOString().slice(0, 10);
   const plus = (d: number) => new Date(Date.now() + d * 86400000).toISOString().slice(0, 10);
   const minus = (d: number) => new Date(Date.now() - d * 86400000).toISOString().slice(0, 10);
-  const OPEN = "NOT (LOWER(COALESCE(status,'')) IN ('closed','cancelled','completed','done','verified','implemented','conducted','approved','awc','minutes issued','held'))";
+  const OPEN = `NOT (LOWER(COALESCE(status,'')) IN ('closed','cancelled','completed','done','verified','implemented','conducted','approved','awc','minutes issued','held')) AND NOT ${PAST}`;
   const S = (sql: string, ...a: unknown[]) => env.DB.prepare(sql).bind(...a);
   const res = await env.DB.batch([
-    S(`SELECT id, uid, won, client, sub_category, report_no, process, plan_date, status FROM records WHERE register='AUD' AND deleted=0 AND actual_date IS NULL AND plan_date < ? AND LOWER(COALESCE(status,'')) NOT IN ('cancelled','postponed') ORDER BY plan_date LIMIT 15`, today),
+    S(`SELECT id, uid, won, client, sub_category, report_no, process, plan_date, status FROM records WHERE register='AUD' AND deleted=0 AND NOT ${DONE} AND plan_date < ? AND LOWER(COALESCE(status,'')) NOT IN ('cancelled','postponed') ORDER BY plan_date LIMIT 15`, today),
     S(`SELECT COUNT(*) AS n, SUM(CASE WHEN UPPER(finding_type)='NCR' THEN 1 ELSE 0 END) AS ncr, SUM(CASE WHEN julianday(?) - julianday(plan_date) > 90 THEN 1 ELSE 0 END) AS over90 FROM records WHERE register='FND' AND deleted=0 AND NOT (${CLOSED})`, today),
     S(`SELECT id, uid, report_no, json_extract(data,'$.finding_no') AS finding_no, finding_type, won, client, plan_date, CAST(julianday(?) - julianday(plan_date) AS INTEGER) AS age, json_extract(data,'$.actionee') AS actionee, json_extract(data,'$.ca_target') AS ca_target
        FROM records WHERE register='FND' AND deleted=0 AND NOT (${CLOSED}) AND (julianday(?) - julianday(plan_date) > 90 OR (json_extract(data,'$.ca_target') IS NOT NULL AND json_extract(data,'$.ca_target') < ?)) ORDER BY plan_date LIMIT 15`, today, today, today),
-    S(`SELECT id, uid, won, plan_date, json_extract(data,'$.subject') AS subject, process FROM records WHERE register='TRN' AND deleted=0 AND actual_date IS NULL AND plan_date <= ? AND LOWER(COALESCE(status,'')) NOT IN ('cancelled') ORDER BY plan_date LIMIT 15`, today),
-    S(`SELECT COUNT(*) AS n FROM records WHERE register='TRN' AND deleted=0 AND actual_date IS NULL AND plan_date <= ? AND LOWER(COALESCE(status,'')) NOT IN ('cancelled')`, today),
+    S(`SELECT id, uid, won, plan_date, json_extract(data,'$.subject') AS subject, process FROM records WHERE register='TRN' AND deleted=0 AND NOT ${DONE} AND plan_date <= ? AND LOWER(COALESCE(status,'')) NOT IN ('cancelled') ORDER BY plan_date LIMIT 15`, today),
+    S(`SELECT COUNT(*) AS n FROM records WHERE register='TRN' AND deleted=0 AND NOT ${DONE} AND plan_date <= ? AND LOWER(COALESCE(status,'')) NOT IN ('cancelled')`, today),
     S(`SELECT id, report_no, json_extract(data,'$.action') AS action, json_extract(data,'$.owner') AS owner, due_date FROM records WHERE register='MRA' AND deleted=0 AND ${OPEN} AND due_date < ? ORDER BY due_date LIMIT 10`, today),
-    S(`SELECT id, uid, won, client, sub_category, ext_int, report_no, process, plan_date, status FROM records WHERE register='AUD' AND deleted=0 AND actual_date IS NULL AND plan_date BETWEEN ? AND ? AND LOWER(COALESCE(status,'')) NOT IN ('cancelled') ORDER BY plan_date LIMIT 12`, today, plus(60)),
+    S(`SELECT id, uid, won, client, sub_category, ext_int, report_no, process, plan_date, status FROM records WHERE register='AUD' AND deleted=0 AND NOT ${DONE} AND plan_date BETWEEN ? AND ? AND LOWER(COALESCE(status,'')) NOT IN ('cancelled') ORDER BY plan_date LIMIT 12`, today, plus(60)),
     S(`SELECT id, register, report_no, json_extract(data,'$.title') AS title, json_extract(data,'$.type') AS type, plan_date FROM records WHERE register IN ('EVT','MRM') AND deleted=0 AND plan_date BETWEEN ? AND ? AND ${OPEN} ORDER BY plan_date LIMIT 12`, today, plus(120)),
     S(`SELECT 'Company certificate' AS kind, d.title AS name, d.doc_no AS ref, d.expiry_date AS expiry FROM documents d WHERE d.expiry_date IS NOT NULL AND d.status <> 'Withdrawn' AND d.expiry_date <= ?
        UNION ALL SELECT 'Personnel certificate', json_extract(data,'$.name') || ' · ' || category, report_no, due_date FROM records WHERE register='PCR' AND deleted=0 AND due_date <= ?

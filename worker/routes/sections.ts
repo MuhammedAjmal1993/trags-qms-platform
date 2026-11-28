@@ -10,7 +10,11 @@ function extra(f: Filt, args: unknown[], noExt = false): string {
   if (f.extint && !noExt) { s += ' AND ext_int = ?'; args.push(f.extint); }
   return s;
 }
-const CLOSED = "LOWER(COALESCE(status,'')) IN ('closed','cancelled')";
+// Records dated before the current year are treated as completed / closed (2020-2025 are finished years;
+// only the current year can show open or pending items). Stored data is not changed.
+const PAST = "(plan_date IS NOT NULL AND plan_date < strftime('%Y','now') || '-01-01')";
+const DONE = `(actual_date IS NOT NULL OR ${PAST})`;
+const CLOSED = `(LOWER(COALESCE(status,'')) IN ('closed','cancelled') OR ${PAST})`;
 
 // Run a list of [name, sql, args] in one D1 batch and return { name: rows }.
 async function batch(env: Env, qs: [string, string, unknown[]][]) {
@@ -71,11 +75,11 @@ export async function buildSection(env: Env, name: string, f: Filt): Promise<unk
     case 'training': {
       const base = "FROM records WHERE register='TRN' AND deleted=0 AND plan_date BETWEEN ? AND ?";
       return batch(env, [
-        W('matrix', (w) => `SELECT COALESCE(sub_category,'(blank)') AS k, COALESCE(category,'') AS p, COUNT(*) AS planned, SUM(CASE WHEN actual_date IS NOT NULL THEN 1 ELSE 0 END) AS done,
-          SUM(CASE WHEN actual_date IS NULL AND plan_date <= date('now') AND LOWER(COALESCE(status,'')) <> 'cancelled' THEN 1 ELSE 0 END) AS pending, SUM(COALESCE(num1,0)) AS participants ${base} ${w} GROUP BY k, p`),
-        W('byLocation', (w) => `SELECT COALESCE(NULLIF(TRIM(json_extract(data,'$.location')),''),'(blank)') AS k, COUNT(*) AS n ${base} AND actual_date IS NOT NULL ${w} GROUP BY k ORDER BY n DESC LIMIT 12`),
-        W('byTrainer', (w) => `SELECT COALESCE(NULLIF(TRIM(json_extract(data,'$.conducted_by')),''),'(blank)') AS k, COUNT(*) AS n, SUM(COALESCE(num1,0)) AS p ${base} AND actual_date IS NOT NULL ${w} GROUP BY k ORDER BY n DESC LIMIT 12`),
-        W('pending', (w) => `SELECT id, uid, plan_date, sub_category, category, json_extract(data,'$.subject') AS subject, json_extract(data,'$.location') AS location ${base} AND actual_date IS NULL AND plan_date <= date('now') AND LOWER(COALESCE(status,'')) <> 'cancelled' ${w} ORDER BY plan_date LIMIT 40`),
+        W('matrix', (w) => `SELECT COALESCE(sub_category,'(blank)') AS k, COALESCE(category,'') AS p, COUNT(*) AS planned, SUM(CASE WHEN ${DONE} THEN 1 ELSE 0 END) AS done,
+          SUM(CASE WHEN NOT ${DONE} AND plan_date <= date('now') AND LOWER(COALESCE(status,'')) <> 'cancelled' THEN 1 ELSE 0 END) AS pending, SUM(COALESCE(num1,0)) AS participants ${base} ${w} GROUP BY k, p`),
+        W('byLocation', (w) => `SELECT COALESCE(NULLIF(TRIM(json_extract(data,'$.location')),''),'(blank)') AS k, COUNT(*) AS n ${base} AND ${DONE} ${w} GROUP BY k ORDER BY n DESC LIMIT 12`),
+        W('byTrainer', (w) => `SELECT COALESCE(NULLIF(TRIM(json_extract(data,'$.conducted_by')),''),'(blank)') AS k, COUNT(*) AS n, SUM(COALESCE(num1,0)) AS p ${base} AND ${DONE} ${w} GROUP BY k ORDER BY n DESC LIMIT 12`),
+        W('pending', (w) => `SELECT id, uid, plan_date, sub_category, category, json_extract(data,'$.subject') AS subject, json_extract(data,'$.location') AS location ${base} AND NOT ${DONE} AND plan_date <= date('now') AND LOWER(COALESCE(status,'')) <> 'cancelled' ${w} ORDER BY plan_date LIMIT 40`),
       ]);
     }
     case 'feedback': {

@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { cached } from '../cache';
 import { type AppEnv, type Env, HttpError, requirePerm, logAudit, getConfig, getConfigs, can } from '../lib';
 import { insertRecord, updateRecord, nextNumber, runSyncRules } from '../core';
 import { MODULE_OF_REGISTER, type RegisterConfig } from '../../shared/registers';
@@ -43,10 +44,14 @@ recordRoutes.get('/records/:code', async (c) => {
   if (q.to) { where.push('COALESCE(plan_date, actual_date) <= ?'); args.push(q.to); }
   if (q.q) { where.push('data LIKE ?'); args.push(`%${q.q}%`); }
   const limit = Math.min(Number(q.limit || 20000), 20000);
-  const r = await c.env.DB.prepare(`SELECT id, seq, data, updated_at, source FROM records WHERE ${where.join(' AND ')} ORDER BY seq LIMIT ?`).bind(...args, limit).all<any>();
-  // Stored data is already JSON: concatenate instead of parse + stringify (keeps CPU low on the free plan).
-  const body = '{"register":' + JSON.stringify(cfg.code) + ',"rows":[' + r.results.map((x) => `{"id":${x.id},"seq":${x.seq},"updated_at":"${x.updated_at}","source":${JSON.stringify(x.source)},"data":${x.data}}`).join(',') + ']}';
-  return new Response(body, { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
+  // Server-side cache keyed by the query and the data version: a year that was opened once (by anyone)
+  // is served from one row instead of re-reading the register, until a record changes.
+  const u = new URL(c.req.url);
+  return cached(c.env, u.pathname + u.search, async () => {
+    const r = await c.env.DB.prepare(`SELECT id, seq, data, updated_at, source FROM records WHERE ${where.join(' AND ')} ORDER BY seq LIMIT ?`).bind(...args, limit).all<any>();
+    // Stored data is already JSON: concatenate instead of parse + stringify (keeps CPU low on the free plan).
+    return '{"register":' + JSON.stringify(cfg.code) + ',"rows":[' + r.results.map((x) => `{"id":${x.id},"seq":${x.seq},"updated_at":"${x.updated_at}","source":${JSON.stringify(x.source)},"data":${x.data}}`).join(',') + ']}';
+  });
 });
 
 recordRoutes.post('/records/:code', async (c) => {
