@@ -266,6 +266,7 @@ function Settings() {
         <button className="primary" style={{ marginTop: 12 }} onClick={save}>Save targets</button>
       </div>
       <ImportStatus />
+      <SyncKey />
       <div className="card">
         <h2>Branding and public showcase page</h2>
         <div className="row" style={{ gap: 16, marginBottom: 12 }}>
@@ -288,6 +289,35 @@ function Settings() {
 const TARGET_DEFAULTS: Record<string, number> = { audit_completion: 0.9, ncr_closure: 0.9, repair_rate: 0.015, rfi_rejection: 0.02, training_completion: 0.95, customer_satisfaction: 0.95, nfi_closure: 0.9 };
 const TARGETS: [string, string][] = [['audit_completion', 'Audit completion ≥'], ['ncr_closure', 'NCR / finding closure ≥'], ['repair_rate', 'Weld repair rate ≤'], ['rfi_rejection', 'RFI rejection rate ≤'],
   ['training_completion', 'Training completion ≥'], ['customer_satisfaction', 'Customer satisfaction ≥'], ['nfi_closure', 'NFI closure ≥']];
+
+// Register auto-sync key for the QA/QC PC script (tools/sync). Shown once; only a hash is kept.
+function SyncKey() {
+  const { toast } = useApp();
+  const [st, setSt] = useState<{ enabled: boolean; last: any } | null>(null);
+  const [key, setKey] = useState('');
+  const [ask, setAsk] = useState<'' | 'new' | 'off'>('');
+  const load = () => api.get('/api/admin/sync-key').then(setSt).catch(() => {});
+  useEffect(() => { load(); }, []);
+  const create = async () => { setAsk(''); try { const r = await api.post('/api/admin/sync-key'); setKey(r.key); load(); } catch (e: any) { toast(e.message, 'err'); } };
+  const revoke = async () => { setAsk(''); try { await api.del('/api/admin/sync-key'); setKey(''); load(); toast('Register sync switched off.'); } catch (e: any) { toast(e.message, 'err'); } };
+  if (!st) return null;
+  const L = st.last;
+  return (
+    <div className="card">
+      <h2>Register auto-sync from the QA/QC PC</h2>
+      <div className="small">A script on the QA/QC PC uploads changed Excel registers every 30 minutes. It only adds new rows and updates changed ones; it never deletes or closes records, and every change shows in record history as "Register sync (PC)".</div>
+      <div className="small" style={{ margin: '8px 0' }}>Status: <b>{st.enabled ? 'On' : 'Off'}</b>{L && <> · last run {new Date(L.at).toLocaleString('en-GB')}: {L.register} ({L.inserted ?? 0} new, {L.updated ?? 0} updated, {L.unchanged ?? 0} unchanged)</>}</div>
+      {key && <div className="card" style={{ background: 'var(--sky)', marginBottom: 8 }}><b>Copy this key now; it is shown only once.</b> Paste it when the PC setup script asks for it.<div style={{ fontFamily: 'monospace', wordBreak: 'break-all', marginTop: 6, userSelect: 'all' }}>{key}</div>
+        <button className="sm" style={{ marginTop: 6 }} onClick={() => navigator.clipboard?.writeText(key).then(() => toast('Key copied.'))}>Copy key</button></div>}
+      <div className="row">
+        <button className="primary" onClick={() => setAsk('new')}>{st.enabled ? 'Replace sync key' : 'Create sync key'}</button>
+        {st.enabled && <button className="danger" onClick={() => setAsk('off')}>Switch sync off</button>}
+      </div>
+      {ask === 'new' && <Confirm text={st.enabled ? 'Create a new key? The old key stops working at once; enter the new one on the PC.' : 'Create a sync key for the QA/QC PC?'} yes="Create key" onNo={() => setAsk('')} onYes={create} />}
+      {ask === 'off' && <Confirm danger text="Switch register sync off? The PC script will be refused until a new key is created." yes="Switch off" onNo={() => setAsk('')} onYes={revoke} />}
+    </div>
+  );
+}
 
 function ImportStatus() {
   const [st, setSt] = useState<any>(null);

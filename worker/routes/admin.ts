@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import { type AppEnv, HttpError, hashPassword, passwordProblems, requirePerm, logAudit, invalidateConfig, getConfigs } from '../lib';
+import { type AppEnv, HttpError, hashPassword, passwordProblems, requirePerm, logAudit, invalidateConfig, getConfigs, randomToken, sha256 } from '../lib';
 import { nextNumber } from '../core';
 import { putFile } from '../storage';
 import { importStatus, importStep } from '../importer';
@@ -148,6 +148,26 @@ adminRoutes.put('/settings', async (c) => {
     await c.env.DB.prepare('INSERT INTO settings (key, value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').bind(k, String(v)).run();
   }
   await logAudit(c, 'settings.update', 'settings', null, Object.keys(b));
+  return c.json({ ok: true });
+});
+// Register auto-sync key: shown once when created; only its hash is stored. Creating a new key replaces the old one.
+adminRoutes.get('/sync-key', async (c) => {
+  requirePerm(c, 'admin', 'view');
+  const h = await c.env.DB.prepare("SELECT value FROM settings WHERE key = 'sync_key_hash'").first<any>();
+  const last = await c.env.DB.prepare("SELECT value FROM settings WHERE key = 'sync_last'").first<any>();
+  return c.json({ enabled: !!h?.value, last: last?.value ? JSON.parse(last.value) : null });
+});
+adminRoutes.post('/sync-key', async (c) => {
+  requirePerm(c, 'admin', 'edit');
+  const key = randomToken(32);
+  await c.env.DB.prepare("INSERT INTO settings (key, value) VALUES ('sync_key_hash', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(await sha256(key)).run();
+  await logAudit(c, 'sync.key.create', 'settings', null);
+  return c.json({ key });
+});
+adminRoutes.delete('/sync-key', async (c) => {
+  requirePerm(c, 'admin', 'edit');
+  await c.env.DB.prepare("DELETE FROM settings WHERE key = 'sync_key_hash'").run();
+  await logAudit(c, 'sync.key.revoke', 'settings', null);
   return c.json({ ok: true });
 });
 adminRoutes.post('/logo', async (c) => {

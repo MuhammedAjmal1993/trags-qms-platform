@@ -13,6 +13,7 @@ import { docRoutes } from './routes/docs';
 import { statRoutes } from './routes/stats';
 import { reviewRoutes } from './routes/review';
 import { assistantRoutes } from './routes/assistant';
+import { syncRoutes } from './routes/sync';
 
 const app = new Hono<AppEnv>();
 
@@ -42,6 +43,8 @@ app.route('/api/public', publicRoutes);
 app.route('/api/public', assistantRoutes);
 
 app.route('/api/auth', authRoutes);
+// Register auto-sync from the QA/QC PC: authenticated by the sync key, not a session (see routes/sync.ts).
+app.route('/api/sync', syncRoutes);
 
 // Everything below requires a signed-in user.
 app.use('/api/*', async (c, next) => {

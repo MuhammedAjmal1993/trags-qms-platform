@@ -55,7 +55,7 @@ export function readRows(wb: any, sheet: string, headerRow: number, mapping: (st
     mapping.forEach((key, i) => {
       if (!key) return;
       let v = cellValue(row.getCell(i + 1).value);
-      if (v instanceof Date) v = v.toISOString().slice(0, 10);
+      if (v instanceof Date) v = isNaN(v.getTime()) ? null : v.toISOString().slice(0, 10); // invalid Excel date → blank
       if (typeof v === 'string') { if (!v.trim()) v = null; }
       if (v !== null && v !== undefined) filled++;
       rec[key] = v;
