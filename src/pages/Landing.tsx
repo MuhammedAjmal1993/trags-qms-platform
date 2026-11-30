@@ -1,5 +1,5 @@
 // Public showcase page for the TRAGS QA/QC Department. Shows only approved, non-confidential content:
-// performance counts, company certifications, public news and photos marked public.
+// company certifications, public news and photos marked public. No performance figures.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ReelCarousel, type ReelCard } from '../components/ReelCarousel';
 import { Link } from 'react-router-dom';
@@ -7,17 +7,13 @@ import {
   ArrowRight, LogIn, Camera, ShieldCheck, ClipboardCheck, Flame, GraduationCap, FolderOpen, Sparkles, Briefcase, Search, Wrench, BadgeCheck,
   BookOpen, Award, Users, Trophy, Newspaper, X, ChevronDown, FlaskConical, Factory, Leaf, HardHat, MapPin, CalendarDays, Gauge, Target, Radiation,
 } from 'lucide-react';
+import { COMPANY_NAME, withCompanyName } from '../../shared/company';
 import { api } from '../api';
 import { Logo } from '../components/Brand';
-import { CountUp } from '../components/ui';
 import { fmtDate } from '../../shared/logic';
 
-interface Stats {
-  team: number; audits: number; findingsClosed: number; trainings: number; participants: number; projects: number; rfis: number; rfiRejection: number | null;
-  films: number; joints: number; inchDia: number; repairRate: number | null; welderAwards: number; findingsTracked: number; since: string | null; survey: number | null; nfis: number;
-}
 interface Summary {
-  tagline: string; year: number; stats: Stats | null;
+  tagline: string; year: number;
   certificates: { name: string; family: string; body: string; site: string; expiry: string | null }[];
   news: { title: string; date: string; category: string; location: string; summary: string }[];
   photos: { id: number; caption: string | null; type: string | null }[];
@@ -50,19 +46,15 @@ const FLOW = [
 ];
 const FAMILY_ICON: Record<string, any> = { 'ISO Management System': ShieldCheck, Laboratory: FlaskConical, 'ASME / National Board': Factory, 'National Programme': Award };
 const certIcon = (c: { name: string; family: string }) => (/14001|50001|14067/.test(c.name) ? Leaf : /45001/.test(c.name) ? HardHat : FAMILY_ICON[c.family] || ShieldCheck);
-const pct = (v: number | null | undefined, d = 1) => (v === null || v === undefined ? '–' : `${(v * 100).toFixed(d)}%`);
-
-function Meter({ value, target, lowerIsBetter }: { value: number | null; target: number; lowerIsBetter?: boolean }) {
-  if (value === null) return null;
-  const ok = lowerIsBetter ? value <= target : value >= target;
-  const w = lowerIsBetter ? Math.min(100, (value / (target * 2)) * 100) : Math.min(100, value * 100);
-  return (
-    <div className="lp-meter">
-      <div className="bar"><i style={{ width: `${w}%`, background: ok ? 'linear-gradient(90deg,#3b82f6,#93c5fd)' : 'linear-gradient(90deg,#f43f5e,#fb7185)' }} /><b style={{ left: `${lowerIsBetter ? 50 : target * 100}%` }} /></div>
-      <span className={ok ? 'ok' : 'bad'}>{ok ? 'Within' : 'Outside'} target {lowerIsBetter ? '≤' : '≥'} {pct(target, target < 0.1 ? 1 : 0)}</span>
-    </div>
-  );
-}
+// What the department monitors. Descriptions only: figures are for signed-in users.
+const MONITORED = [
+  { icon: ClipboardCheck, c: '#1f5fbf', t: 'Audit programme', d: 'Internal, project and supplier audits, tracked against the yearly plan.' },
+  { icon: BadgeCheck, c: '#3b82f6', t: 'Findings close-out', d: 'Non-conformances and observations followed up to verified close-out.' },
+  { icon: Search, c: '#0ea5e9', t: 'Inspection requests', d: 'Request for inspection results and rejections, by discipline and site.' },
+  { icon: Radiation, c: '#8b5cf6', t: 'Weld quality', d: 'Radiography results and weld repair performance, down to each welder.' },
+  { icon: GraduationCap, c: '#f59e0b', t: 'Training', d: 'The yearly training plan against the sessions actually held.' },
+  { icon: Users, c: '#38bdf8', t: 'Customer feedback', d: 'Satisfaction surveys, appreciations and complaints.' },
+];
 
 // Reelmark frame unit: the hero is laid out on a 1440×1080 frame scaled to fit; phones use a stacked layout.
 function useFrameUnit() {
@@ -104,14 +96,13 @@ export function Landing({ signedIn }: { signedIn?: boolean }) {
   const [qr, setQr] = useState('');
   const [img, setImg] = useState<{ id: number; caption: string | null } | null>(null);
   const [gf, setGf] = useState('All');
-  useEffect(() => { api.get<Summary>('/api/public/summary').then((x) => setS({ ...x, certificates: x.certificates || [], news: x.news || [], photos: x.photos || [] })).catch(() => setS({ tagline: '', year: new Date().getFullYear(), stats: null, certificates: [], news: [], photos: [] })); }, []);
+  useEffect(() => { api.get<Summary>('/api/public/summary').then((x) => setS({ ...x, certificates: x.certificates || [], news: x.news || [], photos: x.photos || [] })).catch(() => setS({ tagline: '', year: new Date().getFullYear(), certificates: [], news: [], photos: [] })); }, []);
   useEffect(() => { const f = () => setSolid(window.scrollY > 60); f(); window.addEventListener('scroll', f, { passive: true }); return () => window.removeEventListener('scroll', f); }, []);
   useEffect(() => { import('qrcode').then((Q) => Q.toDataURL(`${location.origin}/raise`, { margin: 1, width: 360, color: { dark: '#0b2545', light: '#ffffff' } }).then(setQr)).catch(() => {}); }, []);
   useReveal(s);
   const fu = useFrameUnit();
   const unitRef = useCallback(() => fuRef.current, []);
   const fuRef = useRef(fu.u); fuRef.current = fu.u;
-  const st = s?.stats;
   const y = s?.year || new Date().getFullYear();
   const photos = s?.photos || [];
   const find = (re: RegExp) => photos.find((p) => re.test(p.caption || ''));
@@ -125,21 +116,10 @@ export function Landing({ signedIn }: { signedIn?: boolean }) {
   const fams = useMemo(() => Array.from(new Set(certs.map((c) => c.family))), [certs]);
   const ticker = certs.map((c) => c.name);
   // Section links only point at sections that are actually rendered (no dead anchors when data is empty).
-  const kpis = st ? [
-    { icon: ClipboardCheck, c: '#1f5fbf', n: st.audits, l: 'Audits conducted', s: `Internal, project and supplier · ${y}` },
-    { icon: BadgeCheck, c: '#3b82f6', n: st.findingsClosed, l: 'Findings closed', s: `Raised in ${y} and verified closed` },
-    { icon: Search, c: '#0ea5e9', n: st.rfis, l: 'RFIs inspected', s: `Request for inspection · ${y}` },
-    { icon: Radiation, c: '#8b5cf6', n: st.films, l: 'Films radiographed', s: `${st.joints.toLocaleString()} joints · ${st.inchDia.toLocaleString()} inch-dia welded` },
-    { icon: GraduationCap, c: '#f59e0b', n: st.trainings, l: 'Training sessions', s: `${st.participants.toLocaleString()} participants trained` },
-    { icon: Trophy, c: '#ec4899', n: st.welderAwards, l: 'Welders recognised', s: 'Welder of the Month programme' },
-    { icon: Users, c: '#38bdf8', n: st.team, l: 'QA/QC professionals', s: 'Engineers, inspectors and coordinators' },
-    { icon: Briefcase, c: '#64748b', n: st.projects, l: 'Work orders covered', s: 'Active in the last 12 months' },
-  ].filter((k) => k.n > 0) : [];
-  const hasPerf = kpis.length > 0 || st?.rfiRejection != null || st?.repairRate != null;
   const hasRecognition = !!award || welderPics.length > 0;
   const hasNews = !!s?.news.length;
   const sections = [
-    hasPerf && { href: '#performance', l: 'Performance' },
+    { href: '#performance', l: 'Performance' },
     { href: '#certifications', l: 'Certifications' },
     { href: '#hubs', l: 'Platform' },
     hasRecognition && { href: '#recognition', l: 'Recognition' },
@@ -172,7 +152,7 @@ export function Landing({ signedIn }: { signedIn?: boolean }) {
     <div className="lp">
       <a className="skip-link" href="#main">Skip to content</a>
       {intro && (
-        <div className="lp-intro" aria-hidden="true"><div className="mark"><Logo size={150} white /><div className="line" /><div className="tag">Quality Assurance · Quality Control</div></div></div>
+        <div className="lp-intro" aria-hidden="true"><div className="mark"><Logo size={150} onDark /><div className="line" /><div className="tag">Quality Assurance · Quality Control</div></div></div>
       )}
       <nav className={`lp-nav rm-nav ${solid ? 'solid' : ''}`} aria-label="Main">
         <a href="#top" className="lbrand" aria-label="TRAGS QA/QC Department, back to top"><Logo size={52} /><span className="sep" /><span className="dept">QA/QC<br /><small>Department</small></span></a>
@@ -185,7 +165,7 @@ export function Landing({ signedIn }: { signedIn?: boolean }) {
 
       <header className="rm-hero" id="top" style={{ ['--u' as any]: `${fu.u}px`, height: fu.mobile ? undefined : 1080 * fu.u }}>
         <div className={`rm-stage ${fu.mobile ? 'm' : ''}`} style={fu.mobile ? undefined : { width: 1440 * fu.u, height: 1080 * fu.u }}>
-          <span className="rm-badge"><ShieldCheck size={15} aria-hidden /> {certs.length ? `${certs.length} active certifications · ISO & ASME` : 'Trading and Agency Services · Doha, Qatar'}</span>
+          <span className="rm-badge"><ShieldCheck size={15} aria-hidden /> {certs.length ? `${certs.length} active certifications · ISO & ASME` : `${COMPANY_NAME} · Doha, Qatar`}</span>
           <h1 className="rm-h1"><span>Quality you can verify,</span><span>on every work order.</span></h1>
           <p className="rm-sub">The TRAGS QA/QC Department runs audits, inspections, welding control, <br className="hide-sm" />training and certification for every project, with each record <br className="hide-sm" />traceable from site to management review.</p>
           {!fu.mobile && (
@@ -218,24 +198,17 @@ export function Landing({ signedIn }: { signedIn?: boolean }) {
       )}
 
       <main id="main" tabIndex={-1}>
-      {st && hasPerf && (
-        <section className="lp-sec" id="performance">
-          <div className="head reveal"><div className="eyebrow">Quality in numbers · {y}</div><h2>Measured every week, reviewed every month</h2>
-            <p>Figures below are calculated live from the department registers: audits, findings, RFIs, weld radiography and training.</p></div>
-          <div className="lp-kpis">
-            {kpis.map((k, i) => (
-              <div key={k.l} className="lp-kpi reveal" style={{ transitionDelay: `${i * 50}ms` }}>
-                <div className="ki" style={{ background: `${k.c}1a`, color: k.c }}><k.icon size={20} /></div>
-                <div className="n"><CountUp value={k.n} ms={1500} /></div><div className="l">{k.l}</div><div className="s">{k.s}</div>
-              </div>
-            ))}
-          </div>
-          <div className="lp-targets">
-            {st.rfiRejection != null && <div className="lp-target reveal"><Gauge size={20} color="#1f5fbf" /><div className="grow"><div className="row" style={{ justifyContent: 'space-between' }}><b>RFI rejection rate</b><span className="big2">{pct(st.rfiRejection, 2)}</span></div><Meter value={st.rfiRejection} target={0.02} lowerIsBetter /></div></div>}
-            {st.repairRate != null && <div className="lp-target reveal"><Target size={20} color="#8b5cf6" /><div className="grow"><div className="row" style={{ justifyContent: 'space-between' }}><b>Weld repair rate (film)</b><span className="big2">{pct(st.repairRate, 2)}</span></div><Meter value={st.repairRate} target={0.015} lowerIsBetter /></div></div>}
-          </div>
-        </section>
-      )}
+      <section className="lp-sec" id="performance">
+        <div className="head reveal"><div className="eyebrow">Performance · {y}</div><h2>Measured every week, reviewed every month</h2>
+          <p>The department monitors these areas in its registers and reviews them against its quality objectives. Detailed results are available to authorised users after sign-in.</p></div>
+        <div className="lp-hubs">
+          {MONITORED.map((m, i) => (
+            <div key={m.t} className="lp-hub reveal" style={{ transitionDelay: `${i * 50}ms`, ['--c' as any]: m.c }}>
+              <div className="hi"><m.icon size={22} /></div><h3>{m.t}</h3><p>{m.d}</p>
+            </div>
+          ))}
+        </div>
+      </section>
 
       <section className="lp-sec lp-dark" id="certifications">
         <div className="orb" style={{ width: 420, height: 420, right: -120, top: -120, background: 'radial-gradient(circle, rgba(50,124,255,.35), transparent 70%)' }} />
@@ -248,7 +221,7 @@ export function Landing({ signedIn }: { signedIn?: boolean }) {
                 <div className="fam">{f}</div>
                 <div className="lp-certlist">
                   {certs.filter((c) => c.family === f).map((c) => { const I = certIcon(c); return (
-                    <div key={c.name} className="lp-cert"><div className="ci"><I size={18} /></div><div><b>{c.name}</b><span>{[c.body, c.site].filter(Boolean).join(' · ')}{c.expiry && /^\d{4}/.test(c.expiry) ? ` · valid to ${fmtDate(c.expiry)}` : ''}</span></div></div>
+                    <div key={c.name} className="lp-cert"><div className="ci"><I size={18} /></div><div><b>{c.name}</b><span>{[c.body, withCompanyName(c.site)].filter(Boolean).join(' · ')}{c.expiry && /^\d{4}/.test(c.expiry) ? ` · valid to ${fmtDate(c.expiry)}` : ''}</span></div></div>
                   ); })}
                 </div>
               </div>
@@ -295,7 +268,7 @@ export function Landing({ signedIn }: { signedIn?: boolean }) {
             )}
             <div className="col reveal" style={{ gap: 14 }}>
               <div className="lp-awardcard"><Trophy size={28} color="#f5b83d" /><div><b>Quality Performer of the Year 2025</b><span>Presented by the General Manager, Mr. Ivan Morgan, to the Combined Project Team led by Jad Azar, Project Manager.</span></div></div>
-              <div className="lp-awardcard"><Award size={28} color="#f5b83d" /><div><b>Welder of the Month</b><span>{st?.welderAwards ? `${st.welderAwards} welders selected so far. ` : ''}Five welders a month are nominated by project leadership and reviewed by QA/QC.</span></div></div>
+              <div className="lp-awardcard"><Award size={28} color="#f5b83d" /><div><b>Welder of the Month</b><span>Welders are nominated each month by project and site leadership, reviewed by QA/QC and recognised by top management.</span></div></div>
               {!!welderPics.length && <div className="lp-mini">{welderPics.map((p) => <img key={p.id} src={`/api/public/photo/${p.id}`} alt={p.caption || ''} loading="lazy" {...zoom(p)} />)}</div>}
             </div>
           </div>
@@ -344,11 +317,11 @@ export function Landing({ signedIn }: { signedIn?: boolean }) {
 
       <footer className="lp-foot">
         <div className="cols">
-          <div><Logo size={70} white /><p>QA/QC Department<br />Trading and Agency Services Limited Company W.L.L.<br />Doha, State of Qatar</p></div>
-          <div><b>Group entities</b><span>Trading and Agency Services (TRAGS)</span><span>Qatar Factory for Gas and Petroleum Equipment</span><span>TRAGS Security Services</span></div>
+          <div><Logo size={70} onDark /><p>QA/QC Department<br />{COMPANY_NAME}<br />Doha, State of Qatar</p></div>
+          <div className="lp-divisions"><span>{COMPANY_NAME}</span><span>Qatar Factory for Gas and Petroleum Equipment</span><span>TRAGS Security Services</span></div>
           <div><b>Platform</b><Link to={signedIn ? '/' : '/login'}>Sign in</Link><Link to="/raise">Raise an observation</Link><a href="#certifications">Certifications</a>{hasNews && <a href="#news">News</a>}</div>
         </div>
-        <div className="base"><span>© {new Date().getFullYear()} TRAGS · QA/QC Department</span><span><Newspaper size={13} /> Internal platform · accounts issued by QA/QC</span></div>
+        <div className="base"><span>© {new Date().getFullYear()} {COMPANY_NAME} · QA/QC Department</span><span><Newspaper size={13} /> Internal platform · accounts issued by QA/QC</span></div>
       </footer>
 
       {img && <div className="overlay center" onClick={() => setImg(null)}><div className="lightbox" role="dialog" aria-modal="true" aria-label={img.caption || 'Photo'}><button className="ghost icon lb-close" aria-label="Close photo" autoFocus onClick={() => setImg(null)}><X size={18} /></button><img src={`/api/public/photo/${img.id}`} alt={img.caption || ''} />{img.caption && <div className="small">{img.caption}</div>}</div></div>}

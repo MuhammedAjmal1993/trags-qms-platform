@@ -243,7 +243,7 @@ function Settings() {
   try { tg = { ...TARGET_DEFAULTS, ...JSON.parse(s.kpi_targets || '{}') }; } catch { tg = { ...TARGET_DEFAULTS }; }
   const setTarget = (k: string, pctText: string) => setS({ ...s, kpi_targets: JSON.stringify({ ...tg, [k]: Number(pctText) / 100 }) });
   const save = async () => {
-    const keys = [...F.map((x) => x[0]), 'public_tagline', 'public_show_stats'];
+    const keys = [...F.map((x) => x[0]), 'public_tagline'];
     await api.put('/api/admin/settings', { ...Object.fromEntries(keys.map((k) => [k, s[k] ?? ''])), kpi_targets: JSON.stringify(tg), wrr_target: String(tg.repair_rate) });
     toast('Settings saved.');
   };
@@ -277,9 +277,8 @@ function Settings() {
         </div>
         <div className="form-grid">
           <label className="f full">Landing page headline<input value={s.public_tagline ?? ''} onChange={(e) => setS({ ...s, public_tagline: e.target.value })} placeholder="Quality you can verify, on every work order." /></label>
-          <label className="f">Show department counters on the public page<select value={s.public_show_stats ?? 'Yes'} onChange={(e) => setS({ ...s, public_show_stats: e.target.value })}><option>Yes</option><option>No</option></select></label>
         </div>
-        <div className="muted small" style={{ marginTop: 8 }}>The public page shows only counts, current company certificates and photos marked "Show on public landing page" in the Photo Library register. No client names, finding details or QMS text are shown.</div>
+        <div className="muted small" style={{ marginTop: 8 }}>The public page shows only current company certificates, news and photos marked "Show on public landing page". No performance figures, client names, finding details or QMS text are shown.</div>
         <div className="row" style={{ marginTop: 12 }}><button className="primary" onClick={save}>Save</button><a className="btn" href="/welcome" target="_blank" rel="noreferrer">Open showcase page</a><a className="btn" href="/qr">QR poster</a></div>
       </div>
     </div>

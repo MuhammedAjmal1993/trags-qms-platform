@@ -7,6 +7,7 @@ import type { RegisterConfig } from '../../shared/registers';
 import { RecordForm, missingRequired } from '../components/RecordForm';
 import { Drawer, Modal, PageSkeleton } from '../components/ui';
 import { Logo } from '../components/Brand';
+import { COMPANY_NAME } from '../../shared/company';
 import { fmtDate } from '../../shared/logic';
 
 interface Sub { id: number; ref: string; kind: string; status: string; data: Record<string, string>; photos: string[]; created_at: string; reviewer?: string; review_note?: string; record_id?: number }
@@ -83,7 +84,7 @@ export default function Review() {
             </div>
             <div style={{ whiteSpace: 'pre-wrap' }}>{s.data.description}</div>
             <div className="row small muted">
-              {s.data.site && <span className="row" style={{ gap: 4 }}><MapPin size={13} />{s.data.site}{s.data.location ? ` · ${s.data.location}` : ''}</span>}
+              {(s.data.site || s.data.location) && <span className="row" style={{ gap: 4 }}><MapPin size={13} />{[s.data.site, s.data.location].filter(Boolean).join(' · ')}</span>}
               {s.data.won && <span className="chip">WON {s.data.won}</span>}
               <span className="row" style={{ gap: 4 }}><User size={13} />{s.data.raised_by}{s.data.contact ? ` · ${s.data.contact}` : ''}</span>
               <span className="row" style={{ gap: 4 }}><Calendar size={13} />{fmtDate(s.data.date)}</span>
@@ -131,7 +132,7 @@ export function QrPosters() {
       </div>
       <div className="card qr-sheet" style={{ maxWidth: 560, margin: '0 auto', padding: 34, borderRadius: 22 }}>
         <div className="row" style={{ justifyContent: 'center', marginBottom: 10 }}><Logo size={52} /></div>
-        <div className="eyebrow">TRAGS QA/QC</div>
+        <div className="eyebrow">{COMPANY_NAME} · QA/QC</div>
         <h1 style={{ fontSize: 30, margin: '4px 0 6px' }}>Seen a quality issue?</h1>
         <div className="muted" style={{ fontSize: 15 }}>Scan to raise an observation with a photo. It takes under a minute.</div>
         {site && <div className="chip blue" style={{ marginTop: 10, fontSize: 13 }}><MapPin size={13} /> {site}</div>}

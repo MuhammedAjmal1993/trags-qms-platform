@@ -2,6 +2,7 @@ import { MONTHS } from '../../shared/registers';
 import { toIsoDate } from '../../shared/logic';
 import { fileUrl } from '../api';
 import { saveBlob } from './excel';
+import { COMPANY_NAME_UPPER } from '../../shared/company';
 
 // Field map entry: fills one PDF form field from a register value.
 export interface FieldMapEntry { field: string; source: string; type: 'text' | 'date' | 'check' | 'choice'; equals?: string; format?: string; values?: Record<string, string> }
@@ -128,7 +129,7 @@ export function printFindingForm(kind: 'NCR' | 'OBS', d: Record<string, any>) {
   body{font-family:Arial,sans-serif;font-size:11px;margin:18mm 14mm;color:#000} table{width:100%;border-collapse:collapse} td,th{border:1px solid #000;padding:5px;vertical-align:top}
   .h{background:#dfe7f1;font-weight:bold} .big{min-height:90px} h1{font-size:15px;text-align:center;margin:0 0 4px} .sub{text-align:center;font-size:10px;margin-bottom:10px}
   .sig td{height:42px}</style></head><body>
-  <h1>TRADING AND AGENCY SERVICES LIMITED COMPANY W.L.L. (TRAGS)</h1><h1>${title}</h1>
+  <h1>${COMPANY_NAME_UPPER}</h1><h1>${title}</h1>
   <div class="sub">Generated from the TRAGS Quality Management Platform. Replace with the controlled format when the template is uploaded.</div>
   <table><tr><td class="h">${kind === 'NCR' ? 'NCR No.' : 'Observation No.'}</td><td>${esc(d.finding_no)}</td><td class="h">Date</td><td>${esc(fmt(toIsoDate(d.issue_date)))}</td><td class="h">Ref</td><td>${esc(d.report_no)}</td></tr>
   <tr><td class="h">UID</td><td>${esc(d.uid)}</td><td class="h">WON</td><td>${esc(d.won)}</td><td class="h">Client</td><td>${esc(d.client)}</td></tr>

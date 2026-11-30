@@ -5,6 +5,7 @@ import { AppProvider } from './ctx';
 import './styles.css';
 import './reelmark.css';
 import './theme.css';
+import './quality.css';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

@@ -1,5 +1,6 @@
 import type { RegisterConfig } from '../../shared/registers';
 import { computeColumn, mapHeaders, normHeader, toIsoDate } from '../../shared/logic';
+import { COMPANY_NAME } from '../../shared/company';
 
 async function ExcelJS() {
   const m: any = await import('exceljs');
@@ -96,7 +97,7 @@ const NAVY = 'FF1E4F86';
 export async function exportRegister(cfg: RegisterConfig, rows: { data: Record<string, any> }[], filename?: string) {
   const X = await ExcelJS();
   const wb = new X.Workbook();
-  wb.creator = 'TRAGS Quality Management Platform';
+  wb.creator = `${COMPANY_NAME} · TRAGS Quality Management Platform`;
   const ws = wb.addWorksheet(cfg.name.slice(0, 31).replace(/[\\/?*[\]:]/g, ''), { views: [{ state: 'frozen', ySplit: 1, xSplit: 1 }] });
   ws.columns = cfg.columns.map((c) => ({ header: c.label, key: c.key, width: c.type === 'textarea' ? 50 : c.type === 'date' ? 12 : Math.min(Math.max(c.label.length + 2, 10), 28) }));
   const head = ws.getRow(1);

@@ -97,13 +97,13 @@ button.primary, .btn.primary { border-radius: 999px; }
 
 /* ================= QA/QC Assistant ================= */
 .toasts { bottom: 86px; }
-.ai-fab { position: fixed; right: 20px; bottom: 20px; z-index: 70; display: inline-flex; align-items: center; gap: 10px; height: 52px; padding: 0 18px 0 8px; border-radius: 999px; border: none; background: var(--forest); color: #fff; font-weight: 650; font-size: 14px; box-shadow: 0 14px 34px rgba(11,58,117, .35); animation: rmPop .5s var(--ease) both; }
+.ai-fab { position: fixed; right: 36px; bottom: 20px; z-index: 45; display: inline-flex; align-items: center; gap: 10px; height: 52px; padding: 0 18px 0 8px; border-radius: 999px; border: none; background: var(--forest); color: #fff; font-weight: 650; font-size: 14px; box-shadow: 0 14px 34px rgba(11,58,117, .35); animation: rmPop .5s var(--ease) both; }
 .ai-fab:hover { background: #1a4f9c; color: #fff; transform: translateY(-2px); }
 .ai-orb { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; color: #0a2a55; flex: none; background: conic-gradient(from 0deg, #dbe9fa, #7cc0ff, #f4f8fd, #a8cdf5, #dbe9fa); animation: aiSpin 6s linear infinite; }
 .ai-orb svg { animation: aiSpin 6s linear infinite reverse; }
 .ai-orb.sm { width: 30px; height: 30px; }
 @keyframes aiSpin { to { rotate: 360deg; } }
-.ai-panel { position: fixed; right: 20px; bottom: 20px; z-index: 80; width: min(410px, calc(100vw - 24px)); height: min(640px, calc(100vh - 40px)); display: flex; flex-direction: column; background: #fff; border: 1px solid var(--line); border-radius: 22px; box-shadow: 0 24px 70px rgba(8,34,72, .25); overflow: hidden; animation: rmPop .25s var(--ease) both; transform-origin: bottom right; }
+.ai-panel { position: fixed; right: 36px; bottom: 20px; z-index: 48; width: min(410px, calc(100vw - 24px)); height: min(640px, calc(100vh - 40px)); display: flex; flex-direction: column; background: #fff; border: 1px solid var(--line); border-radius: 22px; box-shadow: 0 24px 70px rgba(8,34,72, .25); overflow: hidden; animation: rmPop .25s var(--ease) both; transform-origin: bottom right; }
 .ai-head { display: flex; align-items: center; gap: 10px; padding: 12px 10px 12px 14px; border-bottom: 1px solid var(--line); background: linear-gradient(180deg, #fff, var(--mint-2)); }
 .ai-head .grow { flex: 1; min-width: 0; }
 .ai-head b { display: block; font-family: var(--font-display); font-size: 15.5px; color: var(--ink); }
@@ -138,10 +138,14 @@ button.primary, .btn.primary { border-radius: 999px; }
 .btn.ai-ask { background: var(--mint); color: var(--forest); border-color: transparent; border-radius: 999px; font-weight: 650; }
 .btn.ai-ask:hover { background: #c9dbf0; color: var(--forest); }
 @media (max-width: 600px) {
-  .ai-fab { height: 50px; padding: 0 8px; right: 14px; bottom: 14px; } .ai-fab-l { display: none; }
+  .ai-fab { height: 50px; padding: 0 8px; right: 22px; bottom: 14px; } .ai-fab-l { display: none; }
   .ai-panel { inset: 0; width: 100%; height: 100dvh; border-radius: 0; border: none; }
   .toasts { bottom: 76px; left: 12px; right: 12px; }
 }
+/* Room under the last button of a page, so it can always be scrolled clear of the floating assistant. */
+.content { padding-bottom: 96px; }
+.raise { padding-bottom: 96px; }
+.lp-foot { padding-bottom: 96px; }
 @media print { .ai-fab, .ai-panel { display: none !important; } }
 @media (prefers-reduced-motion: reduce) { .ai-orb, .ai-orb svg { animation: none !important; } }
 

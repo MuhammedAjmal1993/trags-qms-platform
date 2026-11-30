@@ -133,6 +133,9 @@ export function OrgChart() {
   const ref = useRef<HTMLDivElement>(null);
   const { rows, error, reload } = useRows('PPL');
   const [site, setSite] = useState('');
+  const [issuedOpen, setIssuedOpen] = useState(false);
+  // The signed-off chart image from the Document Library, shown beside the live chart (hidden without access).
+  const { data: docs } = useSWR<any[]>('/api/documents');
   if (!rows) return error ? <ErrorState message={error} onRetry={reload} /> : <Spinner />;
   const active = rows.filter((r) => !/resigned|terminated|transferred|^left|not on current/i.test(r.data.status || '') && (!site || r.data.site === site));
   // "Reports to" may hold the manager's employee number or name; both resolve to the manager's record.
@@ -142,13 +145,31 @@ export function OrgChart() {
   for (const r of active) { if (r.data.emp_no) byRef.set(norm(r.data.emp_no), r); if (r.data.name) byRef.set(norm(r.data.name), r); }
   const kids = new Map<string, any[]>();
   const roots: any[] = [];
+  const add = (m: any, r: any) => (kids.get(key(m)) || kids.set(key(m), []).get(key(m))!).push(r);
+  // A "Reports to" value that is not a person on the list (the General Manager, or a team such as
+  // "TRAGS Fab Shop (QA/QC)") becomes its own box, so the chart keeps the issued structure.
+  const boxes = new Map<string, any>();
   for (const r of active) {
     const m = byRef.get(norm(r.data.reports_to));
-    if (m && m.id !== r.id) (kids.get(key(m)) || kids.set(key(m), []).get(key(m))!).push(r);
-    else roots.push(r);
+    if (m && m.id !== r.id) { add(m, r); continue; }
+    const label = String(r.data.reports_to || '').trim();
+    if (!label || m) { roots.push(r); continue; }
+    let box = boxes.get(norm(label));
+    if (!box) {
+      const gm = label.match(/^(.*?)\s*\(general manager\)$/i);
+      box = { id: `box:${norm(label)}`, box: true, team: !gm, data: { name: gm ? gm[1] : label.replace(/\s*\(QA\/QC\)$/i, ''), designation: gm ? 'General Manager' : 'QA/QC team' } };
+      boxes.set(norm(label), box);
+    }
+    add(box, r);
   }
+  const manager = active.find((r) => /^qa\/qc manager$/i.test(String(r.data.designation || '').trim()));
+  for (const box of boxes.values()) { if (box.team && manager) add(manager, box); else roots.push(box); }
   // Managers first, then people without a recorded line manager.
-  roots.sort((a, b) => (kids.get(key(b))?.length || 0) - (kids.get(key(a))?.length || 0));
+  const size = (r: any): number => (kids.get(key(r)) || []).reduce((n, k) => n + 1 + size(k), 0);
+  roots.sort((a, b) => size(b) - size(a));
+  for (const list of kids.values()) list.sort((a, b) => size(b) - size(a));
+  const unplaced = roots.filter((r) => !kids.has(key(r)));
+  const chartDoc = (docs || []).find((x: any) => /organi[sz]ation chart/i.test(x.title || '') && x.r2_key && x.status !== 'Withdrawn');
   const since = new Date(Date.now() - 90 * 86400000).toISOString().slice(0, 10);
   const joiners = rows.filter((r) => (r.data.join_date || '') >= since);
   const leavers = rows.filter((r) => (r.data.exit_date || '') >= since);
@@ -156,7 +177,7 @@ export function OrgChart() {
   const count = (k: string) => Object.entries(active.reduce((m: any, r) => { const v = r.data[k] || '(blank)'; m[v] = (m[v] || 0) + 1; return m; }, {})).sort((a: any, b: any) => b[1] - a[1]);
   const Node = ({ r, depth }: { r: any; depth: number }) => (
     <li>
-      <div className="onode" onClick={() => nav(`/r/PPL?id=${r.id}`)}>
+      <div className={`onode ${r.box ? 'obox' : ''}`} {...(r.box ? {} : pressable(() => nav(`/r/PPL?id=${r.id}&year=`)))}>
         <b>{r.data.name}</b><div className="small">{r.data.designation}</div><div className="muted small">{[r.data.discipline, r.data.site].filter(Boolean).join(' · ')}</div>
       </div>
       {(kids.get(key(r)) || []).length > 0 && depth < 6 && <ul>{kids.get(key(r))!.map((k) => <Node key={k.id} r={k} depth={depth + 1} />)}</ul>}
@@ -177,12 +198,22 @@ export function OrgChart() {
       {!active.length ? <div className="empty">Add people to the QA/QC Resource List (import the inspector master list in the Upload Center) to build the chart.</div> : (
         <>
           <div className="card org"><ul className="otree">{roots.filter((r) => kids.has(key(r))).map((r) => <Node key={r.id} r={r} depth={0} />)}</ul></div>
-          {roots.some((r) => !kids.has(key(r))) && (
+          {unplaced.length > 0 && (
             <div className="card" style={{ marginTop: 12 }}>
-              <h3>Site inspectors and staff without a recorded line manager ({roots.filter((r) => !kids.has(key(r))).length})</h3>
+              <h3>Site inspectors and staff without a recorded line manager ({unplaced.length})</h3>
               <div className="muted small" style={{ marginBottom: 8 }}>Fill "Reports to" in the Resource List to place them in the chart.</div>
-              <div className="chips-wrap">{roots.filter((r) => !kids.has(key(r))).map((r) => <span key={r.id} className="chip" style={{ cursor: 'pointer' }} onClick={() => nav(`/r/PPL?id=${r.id}`)}>{r.data.name} · {r.data.designation || '–'}</span>)}</div>
+              <div className="chips-wrap">{unplaced.map((r) => <span key={r.id} className="chip" style={{ cursor: 'pointer' }} {...pressable(() => nav(`/r/PPL?id=${r.id}&year=`))}>{r.data.name} · {r.data.designation || '–'}</span>)}</div>
             </div>
+          )}
+          {chartDoc && (
+            <details className="card org-issued" style={{ marginTop: 12 }} onToggle={(e) => setIssuedOpen((e.target as HTMLDetailsElement).open)}>
+              <summary><b>Issued chart: {chartDoc.title}</b></summary>
+              {issuedOpen && <>
+                <div className="muted small" style={{ margin: '8px 0' }}>The signed chart as issued. It can be older than the Resource List above; <a href={fileUrl(chartDoc.r2_key)} target="_blank" rel="noreferrer">open it full size</a>.</div>
+                {/^image\//.test(chartDoc.mime || '') || /\.(png|jpe?g|webp)$/i.test(chartDoc.filename || '')
+                  ? <img src={fileUrl(chartDoc.r2_key)} alt={chartDoc.title} style={{ width: '100%', borderRadius: 10, display: 'block' }} /> : null}
+              </>}
+            </details>
           )}
         </>
       )}

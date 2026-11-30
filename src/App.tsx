@@ -32,6 +32,9 @@ const OrgChart = L(() => import('./pages/Hubs'), 'OrgChart');
 const Library = L(() => import('./pages/Hubs'), 'Library');
 const Photos = L(() => import('./pages/Hubs'), 'Photos');
 const Showcase = L(() => import('./pages/Hubs'), 'Showcase');
+const AuditHub = L(() => import('./pages/AuditHub'));
+const Initiatives = L(() => import('./pages/Initiatives'));
+const Monitoring = L(() => import('./pages/Monitoring'));
 const Blank = () => <div style={{ minHeight: '100vh', background: '#061a33' }} />;
 import { NAV } from './nav';
 
@@ -47,7 +50,7 @@ function Side({ rail, onRail, onNavigate }: { rail: boolean; onRail: () => void;
   const active = (g: typeof NAV[number]) => g.items.some((i) => loc.pathname + loc.search === i.to || loc.pathname === i.to.split('?')[0]);
   return (
     <aside className="side" aria-label="Main navigation" onClick={(e) => { if ((e.target as HTMLElement).closest('a.nav')) onNavigate(); }}>
-      <div className="brand"><span className="full"><Logo size={60} white /></span><span className="mono"><Monogram size={40} /></span><div><b>QA/QC Department</b><span>Quality Management Platform</span></div></div>
+      <div className="brand"><span className="full"><Logo size={60} onDark /></span><span className="mono"><Monogram size={40} /></span><div><b>QA/QC Department</b><span>Quality Management Platform</span></div></div>
       <NavLink className="nav" to="/" end title="Home"><HomeIcon size={17} /><span className="lbl">Home</span></NavLink>
       {NAV.map((g) => {
         const items = g.items.filter((i) => can(i.module));
@@ -141,7 +144,10 @@ function Shell() {
             <Route path="/wo" element={<WorkOrders />} />
             <Route path="/wo/:won" element={<WorkOrderDetail />} />
             <Route path="/r/:code" element={<RegisterPage />} />
+            <Route path="/hub/h2" element={<AuditHub />} />
             <Route path="/hub/:hub" element={<Hub />} />
+            <Route path="/initiatives" element={<Initiatives />} />
+            <Route path="/monitoring" element={<Monitoring />} />
             <Route path="/disposition" element={<Disposition />} />
             <Route path="/review" element={<Review />} />
             <Route path="/qr" element={<QrPosters />} />
@@ -191,7 +197,7 @@ export default function App() {
   const path = location.pathname;
   // Public pages render without waiting for the session check.
   if (path === '/raise') return <BrowserRouter><Suspense fallback={<Blank />}><Routes><Route path="*" element={<QuickRaise />} /></Routes></Suspense></BrowserRouter>;
-  if (loading) return <div className="auth"><div className="col" style={{ alignItems: 'center', gap: 16 }}><Logo size={90} white /><span className="spinner" /></div></div>;
+  if (loading) return <div className="auth"><div className="col" style={{ alignItems: 'center', gap: 16 }}><Logo size={90} onDark /><span className="spinner" /></div></div>;
   return (
     <BrowserRouter>
       {needsSetup ? <Setup />

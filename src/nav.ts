@@ -3,7 +3,7 @@ import type { LucideIcon } from 'lucide-react';
 import {
   LayoutDashboard, Lightbulb, FileBarChart, Briefcase, ClipboardCheck, AlertTriangle, Wrench, MessageSquareHeart, BookOpen,
   Search, FileCheck2, FileSearch, HardHat, Flame, BadgeCheck, Users, Network, GraduationCap, Library, IdCard, FolderOpen, Award,
-  Target, RefreshCw, Sparkles, Presentation, ListChecks, Rocket, CalendarDays, Trophy, Star, Images, Upload, Inbox, QrCode, LayoutGrid, ShieldAlert, TrendingUp, Newspaper,
+  Target, RefreshCw, Sparkles, Presentation, ListChecks, Rocket, CalendarDays, Trophy, Star, Images, Upload, Inbox, QrCode, LayoutGrid, ShieldAlert, TrendingUp, Newspaper, Gauge, Megaphone,
 } from 'lucide-react';
 
 export interface NavItem { label: string; to: string; module: string; register?: string; icon: LucideIcon; badge?: string }
@@ -57,9 +57,12 @@ export const NAV: NavGroup[] = [
   ] },
   { id: 'h6', label: 'Quality Culture & Showcase', color: '#f472b6', items: [
     { label: 'Department Showcase', to: '/showcase', module: 'culture', icon: Sparkles },
+    { label: 'Performance Monitoring', to: '/monitoring', module: 'culture', icon: Gauge },
+    { label: 'Quality Initiatives', to: '/initiatives', module: 'culture', icon: Rocket },
     r('MRM', 'Management Review (MRM)', 'culture', Presentation),
     r('MRA', 'MRM Action Tracker', 'culture', ListChecks),
-    r('INI', 'Initiatives & Records', 'culture', Rocket),
+    r('INI', 'Initiative Records', 'culture', ListChecks),
+    r('QAM', 'Quality Alerts & Memos', 'culture', Megaphone),
     r('NWS', 'Quality News (TRAGS Times)', 'culture', Newspaper),
     r('EVT', 'Quality Events', 'culture', CalendarDays),
     r('AWD', 'Recognition & Awards', 'culture', Trophy),

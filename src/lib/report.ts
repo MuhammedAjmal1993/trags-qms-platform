@@ -1,6 +1,7 @@
 import { MONTHS } from '../../shared/registers';
 import { fmtDate } from '../../shared/logic';
 import { saveBlob } from './excel';
+import { COMPANY_NAME, COMPANY_NAME_UPPER } from '../../shared/company';
 
 const NAVY = '0B3A6E';
 const pctS = (v: any, d = 1) => (v === null || v === undefined || isNaN(v) ? '–' : (Number(v) * 100).toFixed(d) + '%');
@@ -42,7 +43,7 @@ export async function monthlyReportDocx(d: any, period: { from: string; to: stri
   const imgs = await imagesFrom(chartsRoot);
   const L = d.lists;
   const children: any[] = [
-    new Paragraph({ alignment: AlignmentType.LEFT, spacing: { after: 60 }, children: [new TextRun({ text: 'TRADING AND AGENCY SERVICES LIMITED COMPANY W.L.L. (TRAGS)', bold: true, size: 20, color: '5D6B7A' })] }),
+    new Paragraph({ alignment: AlignmentType.LEFT, spacing: { after: 60 }, children: [new TextRun({ text: COMPANY_NAME_UPPER, bold: true, size: 20, color: '5D6B7A' })] }),
     new Paragraph({ spacing: { after: 60 }, children: [new TextRun({ text: 'QA/QC Monthly Report', bold: true, size: 44, color: NAVY })] }),
     p(docx, `Reporting period: ${period.label}`, { bold: true, size: 24 }),
     p(docx, `Generated from the TRAGS Quality Management Platform on ${fmtDate(new Date().toISOString().slice(0, 10))}. Prepared by: ${prepared}.`, { color: '5D6B7A' }),
@@ -92,7 +93,7 @@ export async function monthlyReportDocx(d: any, period: { from: string; to: stri
     styles: { default: { document: { run: { font: 'Calibri', size: 20 } } } },
     sections: [{
       properties: { page: { margin: { top: 900, bottom: 900, left: 900, right: 900 } } },
-      footers: { default: new Footer({ children: [new Paragraph({ alignment: AlignmentType.RIGHT, children: [new TextRun({ text: `TRAGS QA/QC Monthly Report · ${period.label} · Page `, size: 16, color: '8A97A6' }), new TextRun({ children: [PageNumber.CURRENT], size: 16, color: '8A97A6' })] })] }) },
+      footers: { default: new Footer({ children: [new Paragraph({ alignment: AlignmentType.RIGHT, children: [new TextRun({ text: `${COMPANY_NAME} · QA/QC Monthly Report · ${period.label} · Page `, size: 16, color: '8A97A6' }), new TextRun({ children: [PageNumber.CURRENT], size: 16, color: '8A97A6' })] })] }) },
       children,
     }],
   });
@@ -131,7 +132,7 @@ export async function objectivesDocx(year: number, objectives: any[], signoffs: 
     sections: [{
       properties: { page: { size: { orientation: PageOrientation.LANDSCAPE }, margin: { top: 700, bottom: 700, left: 700, right: 700 } } },
       children: [
-        new Paragraph({ children: [new TextRun({ text: 'TRADING AND AGENCY SERVICES LIMITED COMPANY W.L.L. (TRAGS)', bold: true, size: 18, color: '5D6B7A' })] }),
+        new Paragraph({ children: [new TextRun({ text: COMPANY_NAME_UPPER, bold: true, size: 18, color: '5D6B7A' })] }),
         new Paragraph({ spacing: { after: 120 }, children: [new TextRun({ text: `Quality Objectives ${year}`, bold: true, size: 36, color: NAVY })] }),
         table(docx, ['Ref', 'Objective', 'KPI', 'Target', 'Owner', ...MONTHS, 'Status'], objectives.map((o) => [o.ref, o.objective, o.kpi, `${o.direction || ''} ${o.target || ''}${o.unit || ''}`, o.owner, ...MONTHS.map((m) => o.monthly?.[m] ?? ''), o.status])),
         new Paragraph({ spacing: { before: 400 }, children: [] }),

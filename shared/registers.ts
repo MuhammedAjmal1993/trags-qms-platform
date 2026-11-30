@@ -364,6 +364,9 @@ export const REGISTERS: RegisterConfig[] = [
       { key: 'action', label: 'Action / Recommendation', type: 'textarea' },
       { key: 'owner', label: 'Owner', type: 'text' },
       { key: 'status', label: 'Status', type: 'select', role: 'status', options: ['Open', 'Implemented', 'Closed', 'Ongoing'] },
+      { key: 'reviewed_by', label: 'Reviewed by', type: 'text' },
+      { key: 'review_date', label: 'Review date', type: 'date' },
+      { key: 'review_outcome', label: 'Review outcome / learning shared', type: 'textarea' },
       { key: 'remarks', label: 'Remarks', type: 'textarea' },
       { key: 'primary', label: 'Primary Category', type: 'text', hidden: true },
       { key: 'ext_int', label: 'External/Internal', type: 'text', role: 'ext_int', hidden: true },
@@ -699,6 +702,23 @@ export const REGISTERS: RegisterConfig[] = [
       { key: 'status', label: 'Status', type: 'select', role: 'status', options: ['Published', 'Draft'] },
     ],
   },
+  {
+    code: 'QAM', name: 'Quality Alerts & Memos', module: 'Quality Culture', sort: 27, keyFields: ['title', 'date'],
+    statusOptions: ['Draft', 'Issued', 'Withdrawn'], closedStatuses: ['Withdrawn'],
+    columns: [
+      { key: 'ref', label: 'Ref', type: 'text', role: 'report_no' },
+      { key: 'type', label: 'Type', type: 'select', role: 'category', required: true, options: ['Quality Alert', 'Quality Memo'] },
+      { key: 'title', label: 'Subject', type: 'text', role: 'description', required: true },
+      { key: 'date', label: 'Date issued', type: 'date', role: 'plan_date', required: true },
+      { key: 'issued_by', label: 'Issued by', type: 'text' },
+      { key: 'audience', label: 'Issued to', type: 'text', role: 'process' },
+      { key: 'won', label: 'WON', type: 'text', role: 'won' },
+      { key: 'summary', label: 'What happened / message', type: 'textarea' },
+      { key: 'action', label: 'Action required', type: 'textarea' },
+      { key: 'related_ref', label: 'Related finding / report', type: 'text' },
+      { key: 'status', label: 'Status', type: 'select', role: 'status', options: ['Draft', 'Issued', 'Withdrawn'], required: true },
+    ],
+  },
 ];
 
 export const NUMBERING_SEED = [
@@ -738,5 +758,5 @@ export const MODULE_OF_REGISTER: Record<string, string> = {
   WLD: 'welding', WRR: 'welding', TRN: 'training', CFB: 'feedback', ASM: 'inspections',
   PPL: 'people', PCR: 'people', TLB: 'training', ITT: 'plans',
   MRM: 'culture', MRA: 'culture', INI: 'culture', EVT: 'culture', AWD: 'culture', SPJ: 'culture', PHO: 'culture',
-  RSK: 'plans', OPP: 'plans', CRT: 'documents', NWS: 'culture',
+  RSK: 'plans', OPP: 'plans', CRT: 'documents', NWS: 'culture', QAM: 'culture',
 };

@@ -7,6 +7,7 @@ import { monthsBetween, mLabel } from './Dashboard';
 import { monthlyReportDocx, narrative } from '../lib/report';
 import { exportRegister, exportTable, saveBlob } from '../lib/excel';
 import { fmtDate } from '../../shared/logic';
+import { COMPANY_NAME_UPPER } from '../../shared/company';
 import type { RegisterConfig } from '../../shared/registers';
 
 function prevMonth() {
@@ -61,7 +62,7 @@ function Monthly() {
       </div>
       {!d ? <Spinner /> : (
         <div className="report">
-          <div className="muted small">TRADING AND AGENCY SERVICES LIMITED COMPANY W.L.L. (TRAGS)</div>
+          <div className="muted small">{COMPANY_NAME_UPPER}</div>
           <h1>QA/QC Monthly Report · {label}</h1>
           <div className="muted small">Generated {fmtDate(new Date().toISOString().slice(0, 10))} from platform data{f.client ? ` · ${f.client}` : ''}{f.won ? ` · WON ${f.won}` : ''}</div>
           <div className="card" style={{ marginTop: 12 }}><h2>Summary</h2>{narrative(d).map((t, i) => <p key={i} style={{ margin: '4px 0' }}>{t}</p>)}</div>
@@ -153,7 +154,7 @@ function AuditReport() {
     const kv = (rows: [string, any][]) => new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, rows: rows.map(([k, v]) => new TableRow({ children: [cell(k, true), cell(v)] })) });
     const d = a.data;
     const doc = new Document({ sections: [{ children: [
-      new Paragraph({ children: [new TextRun({ text: 'TRADING AND AGENCY SERVICES LIMITED COMPANY W.L.L. (TRAGS)', bold: true, size: 18, color: '5D6B7A' })] }),
+      new Paragraph({ children: [new TextRun({ text: COMPANY_NAME_UPPER, bold: true, size: 18, color: '5D6B7A' })] }),
       new Paragraph({ spacing: { after: 160 }, children: [new TextRun({ text: `${d.sub_category || 'Audit'} Report ${d.report_no}`, bold: true, size: 36, color: '0B3A6E' })] }),
       kv([['UID', d.uid], ['Type', `${d.primary || ''} · ${d.sub_category || ''} · ${d.ext_int || ''}`], ['Client / WON', `${d.client || ''} / ${d.won || ''}`], ['Project', d.project], ['Department / Process', d.process], ['Auditor', d.auditor], ['Auditee', d.auditee], ['Planned date', fmtDate(d.plan_date)], ['Actual date', fmtDate(d.actual_date)], ['Follow-up date', fmtDate(d.followup_date)], ['Findings', `NCR ${d.ncr_no || 0} · Observation ${d.obs_no || 0} · AFI/OFI ${d.ofi_no || 0}`], ['Status', d.status]]),
       new Paragraph({ spacing: { before: 240, after: 120 }, children: [new TextRun({ text: 'Findings', bold: true, size: 26, color: '0B3A6E' })] }),

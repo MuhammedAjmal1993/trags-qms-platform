@@ -241,6 +241,8 @@ pre.box { background: #f3f7fc; border: 1px solid var(--line); border-radius: 10p
 .kcard:hover { transform: translateY(-1px); box-shadow: var(--shadow); border-color: #cbdcf0; }
 .kcard .clip { -webkit-line-clamp: 2; }
 .org { overflow-x: auto; }
+.onode.obox { border-style: dashed; cursor: default; }
+.org-issued summary { cursor: pointer; }
 .otree, .otree ul { list-style: none; padding-left: 24px; margin: 0; position: relative; }
 .otree li { position: relative; padding: 7px 0 0 16px; }
 .otree li::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; border-left: 2px solid #d8e4f2; }
@@ -248,6 +250,11 @@ pre.box { background: #f3f7fc; border: 1px solid var(--line); border-radius: 10p
 .otree > li::before, .otree > li::after { display: none; }
 .onode { display: inline-flex; gap: 10px; align-items: center; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; min-width: 220px; cursor: pointer; box-shadow: var(--shadow); }
 .onode:hover { border-color: var(--brand-3); }
+/* Phones: name, role and site stack inside each box and the indent is tighter. */
+@media (max-width: 600px) {
+  .otree, .otree ul { padding-left: 4px; } .otree li { padding-left: 12px; }
+  .onode { flex-direction: column; align-items: flex-start; gap: 1px; min-width: 0; max-width: 100%; }
+}
 .gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
 .gallery figure { margin: 0; background: #fff; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; cursor: pointer; box-shadow: var(--shadow); transition: transform .2s; }
 .gallery figure:hover { transform: translateY(-3px); }
@@ -296,6 +303,10 @@ table.grid.heat td:first-child { text-align: left; }
 .raise .card { max-width: 660px; margin: 0 auto; border-radius: 20px; padding: 22px; }
 .raise .head { max-width: 660px; margin: 0 auto 18px; color: #fff; display: flex; align-items: center; gap: 12px; }
 .raise .head img { height: auto; }
+.raise .top { max-width: 660px; margin: 0 auto 14px; }
+.raise .top .back { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 6px 14px 6px 10px; border-radius: 999px; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.35); color: #fff; font-weight: 650; font-size: 13px; }
+.raise .top .back:hover { background: #fff; color: var(--navy); text-decoration: none; }
+.raise .top .back:focus-visible { outline-color: #a8cdf5; }
 .seg { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
 .seg button { justify-content: center; padding: 12px 8px; border-radius: 12px; flex-direction: column; gap: 6px; font-size: 12.5px; white-space: normal; text-align: center; }
 .seg button.on { background: var(--sky); border-color: var(--brand); color: var(--brand); box-shadow: 0 0 0 3px rgba(11,58,117, .12); }

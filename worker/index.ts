@@ -14,6 +14,7 @@ import { statRoutes } from './routes/stats';
 import { reviewRoutes } from './routes/review';
 import { assistantRoutes } from './routes/assistant';
 import { syncRoutes } from './routes/sync';
+import { qualityRoutes } from './routes/quality';
 
 const app = new Hono<AppEnv>();
 
@@ -58,6 +59,7 @@ app.use('/api/*', async (c, next) => {
 app.route('/api/admin', adminRoutes);
 app.route('/api/uploads', ingestRoutes);
 app.route('/api/stats', statRoutes);
+app.route('/api/quality', qualityRoutes);
 app.route('/api/review', reviewRoutes);
 app.route('/api', docRoutes);
 app.route('/api', recordRoutes);

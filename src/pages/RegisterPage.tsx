@@ -8,6 +8,7 @@ import { Grid, type Row } from '../components/Grid';
 import { RecordForm, missingRequired } from '../components/RecordForm';
 import { Drawer, Spinner, Confirm, Modal, PageSkeleton, Stat, Scorecard, ScoreRow, YearChips, CURRENT_YEAR, isPastYear, pct } from '../components/ui';
 import { exportRegister } from '../lib/excel';
+import { AWARD_FIRST_YEAR } from '../../shared/company';
 import { fillPdfForm, printFindingForm, F271_DEFAULT_MAP, F257_DEFAULT_MAP, F21_CELLS, fillXlsxForm, formData } from '../lib/forms';
 import { compressImage } from '../lib/images';
 
@@ -105,7 +106,11 @@ export default function RegisterPage() {
   useEffect(() => { const id = sp.get('id'); if (id && rows.length) { const r = rows.find((x) => String(x.id) === id); if (r) setOpen(r); } }, [rows, sp]);
   useEffect(() => { if (sp.get('new')) setOpen('new'); }, [sp]);
 
-  const view = useMemo(() => (cfg ? forDisplay(cfg, rows) : rows), [cfg, rows]);
+  const view = useMemo(() => {
+    const list = cfg ? forDisplay(cfg, rows) : rows;
+    // The award track starts in AWARD_FIRST_YEAR: earlier entries are not listed, counted or exported.
+    return cfg?.code === 'AWD' ? list.filter((r) => String(r.data.date || r.data.period || '').slice(0, 4) >= String(AWARD_FIRST_YEAR)) : list;
+  }, [cfg, rows]);
 
   const toggleCol = (k: string) => {
     const n = new Set(hidden);
@@ -134,7 +139,8 @@ export default function RegisterPage() {
         </div>
       </div>
       <div className="row" style={{ marginBottom: 10, gap: 10 }}>
-        <YearChips value={year} onChange={setYear} all />
+        <YearChips value={year} onChange={setYear} all from={code === 'AWD' ? AWARD_FIRST_YEAR : undefined} />
+        {code === 'AWD' && <span className="muted small">Award records from {AWARD_FIRST_YEAR}, when the award track started.</span>}
         {loading && <Spinner label={`Loading ${year || 'all years'}`} />}
       </div>
       {PAST_CLOSED.includes(cfg.code) && isPastYear(`${year}-01-01`) && <div className="past-note" style={{ marginBottom: 10 }}>{year} is a completed year: every item is shown as {cfg.code === 'FND' ? 'closed' : 'completed'}.</div>}

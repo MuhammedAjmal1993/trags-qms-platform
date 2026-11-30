@@ -205,10 +205,10 @@ export const YEARS = Array.from({ length: CURRENT_YEAR - FIRST_YEAR + 1 }, (_, i
 /** Records dated before the current year are treated as completed / closed for display. */
 export const isPastYear = (date: unknown) => typeof date === 'string' && /^\d{4}/.test(date) && Number(date.slice(0, 4)) < CURRENT_YEAR;
 
-export function YearChips({ value, onChange, all }: { value: string; onChange: (y: string) => void; all?: boolean }) {
+export function YearChips({ value, onChange, all, from = FIRST_YEAR }: { value: string; onChange: (y: string) => void; all?: boolean; from?: number }) {
   return (
     <div className="years" role="group" aria-label="Year">
-      {YEARS.map((y) => <button key={y} type="button" aria-pressed={value === y} onClick={() => onChange(y)}>{y}</button>)}
+      {YEARS.filter((y) => Number(y) >= from).map((y) => <button key={y} type="button" aria-pressed={value === y} onClick={() => onChange(y)}>{y}</button>)}
       {all && <button type="button" aria-pressed={value === ''} onClick={() => onChange('')}>All</button>}
     </div>
   );

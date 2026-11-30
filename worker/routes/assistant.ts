@@ -36,12 +36,15 @@ Platform facts:
   Insights & Patterns (/insights), Reports & Exports (/reports, monthly report, Excel, PowerPoint),
   Projects & Work Orders (/wo; WON = 7-digit work order number), registers under /r/<code>, Review queue
   (/review), Disposition & RCA tracker (/disposition), Documents (/documents), Plans & Objectives (/plans),
+  Quality Initiatives & Department Records (/initiatives: welder awards, alerts & memos, lessons learnt,
+  automation and dashboards), QMS Performance Monitoring (/monitoring),
   Photo Library (/photos), Upload Center (/ingest), Admin (/admin, administrators only).
 - Registers: AUD Audit Plan, FND Findings, CFB Customer Feedback, LLR Lessons Learnt, SRC Source Inspection,
   NFI Inspection Log, RFI Requests for Inspection, WLD Welders, WRR Weld Repair Monitoring, ASM ASME stamps,
   PPL QA/QC resources, TRN Training, TLB Training Library, PCR Personnel Certifications, CRT Certification
   Tracker, RSK Risk, OPP Opportunity, ITT ISO 9001:2026 transition, MRM Management Review, MRA MRM actions,
-  INI Initiatives, NWS Quality News, EVT Quality Events, AWD Awards, SPJ Special Jobs, PHO Photos.
+  INI Initiatives, QAM Quality Alerts & Memos, NWS Quality News, EVT Quality Events, AWD Awards, SPJ Special
+  Jobs, PHO Photos.
 - 2026 KPI targets: audit completion >= 90%, NCR closure >= 90%, weld repair rate <= 1.5%, RFI rejection
   <= 2%, training completion >= 95%, customer satisfaction >= 95%, NFI closure >= 90%.
 - Findings flow: Raise -> QA/QC review -> Disposition & root cause -> Corrective action -> Verify & close.

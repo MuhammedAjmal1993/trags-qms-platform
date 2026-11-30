@@ -4,6 +4,7 @@ import ChartDataLabels from 'chartjs-plugin-datalabels';
 import { Bar, Line, Doughnut } from 'react-chartjs-2';
 import { Download, BarChart3, Table2 } from 'lucide-react';
 import { saveBlob } from '../lib/excel';
+import { COMPANY_NAME } from '../../shared/company';
 
 ChartJS.register(CategoryScale, LinearScale, BarElement, LineElement, PointElement, ArcElement, Tooltip, Legend, Filler, Title, ChartDataLabels);
 ChartJS.defaults.font.family = '"Inter Variable", "Segoe UI", system-ui, Arial, sans-serif';
@@ -198,7 +199,7 @@ export async function exportChartsToPptx(root: HTMLElement, title: string, subti
     const ratio = card.offsetHeight / card.offsetWidth;
     const w = Math.min(12.3, 6.2 / ratio);
     s.addImage({ data: png, x: 0.5 + (12.3 - w) / 2, y: 1.05, w, h: w * ratio });
-    s.addText(`TRAGS QA/QC · ${subtitle}`, { x: 0.5, y: 7.05, w: 12.3, h: 0.3, fontSize: 9, color: '8A97A6' });
+    s.addText(`${COMPANY_NAME} · QA/QC · ${subtitle}`, { x: 0.5, y: 7.05, w: 12.3, h: 0.3, fontSize: 9, color: '8A97A6' });
   }
   await pptx.writeFile({ fileName: `${title} - ${subtitle}.pptx` });
 }

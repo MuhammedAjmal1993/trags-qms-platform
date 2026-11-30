@@ -4,10 +4,11 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight, LogIn, Camera, ShieldCheck, ClipboardCheck, Flame, GraduationCap, FolderOpen, Sparkles, Briefcase,
-  Send, CheckCircle2, Search, Wrench, BadgeCheck, BookOpen, Users, Award, X, MapPin, Lightbulb, ThumbsUp, AlertTriangle, MessageSquareHeart,
+  Send, CheckCircle2, Search, Wrench, BadgeCheck, BookOpen, Users, Award, X, Lightbulb, ThumbsUp, AlertTriangle, MessageSquareHeart, ArrowLeft, Home,
 } from 'lucide-react';
 import { api } from '../api';
 import { Logo, Monogram } from '../components/Brand';
+import { COMPANY_NAME } from '../../shared/company';
 import { CountUp } from '../components/ui';
 import { compressImage } from '../lib/images';
 import { fmtDate } from '../../shared/logic';
@@ -52,10 +53,9 @@ const KINDS = [
   { v: 'Improvement idea', icon: Lightbulb, d: 'Suggestion to do better' },
   { v: 'Customer feedback', icon: MessageSquareHeart, d: 'Comment from a client' },
 ];
-const SITES = ['Mesaieed', 'Ras Laffan', 'Doha', 'Workshop', 'Other'];
 
 export function QuickRaise() {
-  const [f, setF] = useState({ kind: 'Observation', site: '', won: '', location: '', client: '', description: '', raised_by: '', contact: '', date: new Date().toISOString().slice(0, 10), website: '' });
+  const [f, setF] = useState({ kind: 'Observation', won: '', location: '', client: '', description: '', raised_by: '', contact: '', website: '' });
   const [photos, setPhotos] = useState<{ file: File; url: string }[]>([]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -69,7 +69,7 @@ export function QuickRaise() {
   };
   const submit = async (e: React.FormEvent) => {
     e.preventDefault(); setErr('');
-    if (f.description.trim().length < 10) return setErr('Describe what you saw (at least 10 characters).');
+    if (f.description.trim().length < 10) return setErr('Enter the finding or observation description (at least 10 characters).');
     setBusy(true);
     try {
       const fd = new FormData();
@@ -84,16 +84,17 @@ export function QuickRaise() {
 
   return (
     <div className="raise">
+      <div className="top"><a className="back" href="/"><ArrowLeft size={16} aria-hidden /> Back to home</a></div>
       <div className="head">
-        <Link to="/"><Logo size={64} white /></Link>
-        <div><div style={{ fontWeight: 800, fontSize: 19 }}>Raise an observation</div><div style={{ color: '#b8cbeb', fontSize: 12.5 }}>TRAGS QA/QC · reviewed before it enters the Finding Register</div></div>
+        <a href="/" aria-label="Home"><Logo size={64} onDark /></a>
+        <div><div style={{ fontWeight: 800, fontSize: 19 }}>Raise an observation</div><div style={{ color: '#b8cbeb', fontSize: 12.5 }}>{COMPANY_NAME} · QA/QC · reviewed before it enters the Finding Register</div></div>
       </div>
       {done ? (
         <div className="card page" style={{ textAlign: 'center' }}>
           <div className="done-mark"><CheckCircle2 size={40} /></div>
           <h1>Thank you</h1>
           <p className="muted">Your submission reference is <b style={{ color: 'var(--navy)' }}>{done}</b>. QA/QC will review it.</p>
-          <div className="row" style={{ justifyContent: 'center', marginTop: 12 }}><button className="primary" onClick={again}><Send size={15} /> Raise another</button><Link className="btn" to="/">Done</Link></div>
+          <div className="row" style={{ justifyContent: 'center', marginTop: 12 }}><button className="primary" onClick={again}><Send size={15} /> Raise another</button><a className="btn" href="/"><Home size={15} /> Back to home</a></div>
         </div>
       ) : (
         <form className="card page col" onSubmit={submit} style={{ gap: 14 }}>
@@ -101,11 +102,7 @@ export function QuickRaise() {
             <div className="small muted" style={{ fontWeight: 600, marginBottom: 6 }}>What are you raising?</div>
             <div className="seg">{KINDS.map((k) => <button type="button" key={k.v} className={f.kind === k.v ? 'on' : ''} onClick={() => set('kind', k.v)}><k.icon size={20} /><b>{k.v}</b><span className="muted small">{k.d}</span></button>)}</div>
           </div>
-          <div>
-            <div className="small muted" style={{ fontWeight: 600, marginBottom: 6 }}><MapPin size={12} /> Site</div>
-            <div className="row">{SITES.map((x) => <button type="button" key={x} className={`sm ${f.site === x ? 'primary' : ''}`} onClick={() => set('site', f.site === x ? '' : x)}>{x}</button>)}</div>
-          </div>
-          <label className="f">What did you see?<textarea rows={5} value={f.description} onChange={(e) => set('description', e.target.value)} placeholder="Describe the observation: what, where, which equipment or activity." required /></label>
+          <label className="f">Finding or observation description<textarea rows={5} value={f.description} onChange={(e) => set('description', e.target.value)} placeholder="State what was found, where it was found, and the equipment or activity concerned." required /></label>
           <div>
             <div className="small muted" style={{ fontWeight: 600, marginBottom: 6 }}>Photos (up to 5)</div>
             <div className="thumbs">
@@ -117,13 +114,14 @@ export function QuickRaise() {
           <div className="form-grid">
             <label className="f">Exact location / area<input value={f.location} onChange={(e) => set('location', e.target.value)} placeholder="Unit, tank no., bay" /></label>
             <label className="f">Work order no. (if known)<input inputMode="numeric" value={f.won} onChange={(e) => set('won', e.target.value.replace(/\D/g, '').slice(0, 7))} placeholder="7 digits" /></label>
-            <label className="f">Date<input type="date" value={f.date} onChange={(e) => set('date', e.target.value)} /></label>
             <label className="f">Your name<input value={f.raised_by} onChange={(e) => set('raised_by', e.target.value)} required autoComplete="name" /></label>
             <label className="f">Phone or email (optional)<input value={f.contact} onChange={(e) => set('contact', e.target.value)} autoComplete="email" /></label>
           </div>
           <input tabIndex={-1} autoComplete="off" value={f.website} onChange={(e) => set('website', e.target.value)} style={{ position: 'absolute', left: -9999, width: 1, height: 1 }} aria-hidden />
           {err && <div className="red small">{err}</div>}
           <button className="primary" disabled={busy} style={{ justifyContent: 'center', padding: '12px 16px', fontSize: 15 }}>{busy ? 'Sending…' : <><Send size={16} /> Submit</>}</button>
+          <a className="btn" href="/" style={{ justifyContent: 'center', padding: '10px 16px' }}><Home size={15} /> Back to home</a>
+          <div className="muted small" style={{ textAlign: 'center' }}>The date of entry is recorded automatically.</div>
           <div className="muted small" style={{ textAlign: 'center' }}>Do not include personal or confidential client information beyond what is needed to describe the observation.</div>
         </form>
       )}

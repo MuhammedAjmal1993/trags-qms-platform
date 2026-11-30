@@ -1,0 +1,92 @@
+/* Audit & Findings hub overview, Quality Initiatives, Performance Monitoring and the award plaque. */
+
+/* ---------- Hub overview ---------- */
+.hub-scope { display: inline-flex; align-items: center; gap: 6px; margin: 6px 0 0; font-size: 12.5px; color: var(--brand-2); background: var(--sky); border-radius: 8px; padding: 5px 10px; }
+.hub-scope svg { flex: none; }
+.hub-ov .sc-band .sc { min-height: 132px; } .hub-ov .sc-band .sc-v { font-size: 34px; }
+.hub-ov .sc-band .sc-s, .hub-ov .sc-band .sc-t { white-space: normal; }
+.hub-cats { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.hub-cat-l { display: flex; justify-content: space-between; gap: var(--s3); font-size: 12.5px; color: var(--ink-2); margin-bottom: 4px; }
+.hub-cat-l span { min-width: 0; overflow-wrap: anywhere; } .hub-cat-l b { white-space: nowrap; color: var(--ink); } .hub-cat-l small { color: var(--muted); font-weight: 500; }
+.hub-cat-bar { display: flex; gap: 2px; height: 8px; }
+.hub-cat-bar i { display: block; height: 100%; border-radius: 4px; min-width: 3px; }
+.hub-cats i.closed, .hub-cat-bar i.closed, .hub-key i.closed { background: #64748b; } .hub-cat-bar i.open, .hub-key i.open { background: #d97706; }
+.hub-key { display: flex; gap: var(--s4); margin-top: var(--s3); font-size: 12px; color: var(--muted); }
+.hub-key span { display: inline-flex; align-items: center; gap: 6px; } .hub-key i { width: 10px; height: 10px; border-radius: 3px; }
+.hub-sec { margin-top: var(--s6); min-width: 0; }
+.hub-sec-h { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--s3); flex-wrap: wrap; margin-bottom: var(--s3); padding-bottom: var(--s2); border-bottom: 2px solid var(--line); }
+.hub-sec-h h2 { margin: 0; font-size: 19px; } .hub-sec-h p { margin: 2px 0 0; }
+.hub-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: var(--s3); align-items: start; }
+.hub-grid.even { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.hub-table { overflow-x: auto; } .hub-table table { width: 100%; } .hub-table .num { text-align: right; }
+.hub-open { list-style: none; margin: 0; padding: 0; }
+.hub-open li { display: flex; align-items: center; gap: var(--s3); padding: 10px 6px; border-top: 1px solid var(--line); cursor: pointer; border-radius: 8px; }
+.hub-open li:first-child { border-top: 0; } .hub-open li:hover { background: var(--mint-2); }
+.hub-open .grow { flex: 1; min-width: 0; } .hub-open .grow b, .hub-open .grow small { display: block; overflow-wrap: anywhere; }
+.hub-age { width: 52px; text-align: center; flex: none; } .hub-age b { display: block; font-size: 18px; font-family: var(--font-display); } .hub-age small { color: var(--muted); font-size: 11px; }
+@media (max-width: 900px) { .hub-grid, .hub-grid.even { grid-template-columns: minmax(0, 1fr); } }
+
+/* ---------- Quality initiatives ---------- */
+.qi-tabs { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: var(--s4); border-radius: 18px; }
+.qi-tabs button { display: inline-flex; align-items: center; gap: 6px; }
+.qi-mech { margin-bottom: var(--s3); } .qi-mech summary { cursor: pointer; }
+.qi-steps { margin: var(--s3) 0; padding-left: 20px; line-height: 1.6; }
+.qi-crit { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--s2); margin-bottom: var(--s2); }
+.qi-crit div { background: var(--mint-2); border-radius: 10px; padding: 10px 12px; } .qi-crit b { display: block; }
+.qi-month { margin-bottom: var(--s3); }
+.qi-month-h { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s2); flex-wrap: wrap; margin-bottom: var(--s2); } .qi-month-h h3 { margin: 0; }
+.qi-winners { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--s2); }
+.qi-winner { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid #f1deb0; background: #fffbf0; border-radius: 12px; cursor: pointer; min-width: 0; }
+.qi-winner:hover { border-color: #d9a53a; } .qi-winner svg { color: #a76a08; flex: none; margin-top: 2px; }
+.qi-winner span { min-width: 0; } .qi-winner b, .qi-winner small { display: block; overflow-wrap: anywhere; } .qi-winner small { color: var(--muted); font-size: 12px; }
+.qi-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: var(--s3); }
+.qi-item { cursor: pointer; } .qi-item h3 { margin: 10px 0 4px; } .qi-item p { margin: 8px 0 0; }
+.qi-flow { list-style: none; margin: 0 0 var(--s3); padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: var(--s3); }
+.qi-flow li { display: flex; flex-direction: column; gap: 6px; } .qi-flow svg { color: var(--brand); }
+.qi-board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s3); align-items: start; }
+.qi-board .kcol { min-width: 0; }
+@media (max-width: 900px) { .qi-board { grid-template-columns: minmax(0, 1fr); } }
+.qi-apps { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: var(--s3); }
+a.qi-app { display: flex; flex-direction: column; gap: 8px; color: var(--ink); text-decoration: none; }
+a.qi-app:hover { border-color: var(--brand-3); box-shadow: var(--shadow-lg); text-decoration: none; }
+.qi-app > svg { color: var(--brand); } .qi-app em { margin-top: auto; font-style: normal; font-weight: 650; font-size: 12.5px; color: var(--brand-2); display: inline-flex; gap: 4px; align-items: center; }
+
+/* ---------- Performance monitoring ---------- */
+.mon-flow { list-style: none; margin: 0 0 var(--s4); padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: var(--s3); }
+.mon-flow li { display: flex; flex-direction: column; gap: var(--s2); align-items: flex-start; min-width: 0; }
+.mon-flow table { width: 100%; } .mon-flow table th { text-align: left; font-weight: 600; } .mon-flow .num { text-align: right; white-space: nowrap; }
+.mon-h { display: flex; align-items: center; gap: 8px; } .mon-h svg { color: var(--brand); } .mon-h h2 { margin: 0; font-size: 16px; }
+.mon-flow p { margin: 0; line-height: 1.55; }
+.mon-elements { margin-bottom: var(--s5); } .mon-elements h2 { margin-top: 0; }
+.mon-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--s4); } .mon-cols ol { margin: 0 0 var(--s3); padding-left: 20px; line-height: 1.8; }
+
+/* ---------- Award plaque ---------- */
+.plaque { --gold: #e8c15a; --gold-2: #f8e3a1; max-width: 1000px; margin: 0 auto; padding: 32px clamp(14px, 3vw, 36px); color: #fff; text-align: center; border-radius: 28px;
+  background: radial-gradient(700px 320px at 50% 0%, rgba(59,125,221,.35), transparent 65%), linear-gradient(170deg, #081a36, #0d2a57 55%, #07152c);
+  border: 2px solid var(--gold); box-shadow: inset 0 0 0 5px rgba(8,26,54,1), inset 0 0 0 6px rgba(232,193,90,.55), 0 24px 60px rgba(8,26,54,.35); }
+.plaque-head { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.plaque-head img { align-self: center !important; }
+.plaque h2 { margin: 6px 0 0; font-family: Georgia, 'Times New Roman', serif; text-transform: uppercase; letter-spacing: .04em; color: var(--gold-2); font-size: clamp(22px, 3.6vw, 36px); line-height: 1.15; }
+.plaque-rule { display: flex; align-items: center; gap: 10px; color: var(--gold); width: min(420px, 80%); }
+.plaque-rule::before, .plaque-rule::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, transparent, var(--gold), transparent); }
+.plaque-sub { text-transform: uppercase; letter-spacing: .16em; font-size: 12px; color: var(--gold); font-weight: 700; }
+.plaque-years { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin-top: 24px; align-items: stretch; }
+.plaque-year { display: flex; flex-direction: column; gap: 12px; padding: 16px; border: 1px solid rgba(232,193,90,.6); border-radius: 18px; background: rgba(255,255,255,.04); min-width: 0; }
+.plaque-ed { font-size: 12.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #dbe9fa; }
+.plaque-ribbon { align-self: center; padding: 6px 22px; background: linear-gradient(180deg, var(--gold-2), var(--gold)); color: #14233f; font-family: Georgia, 'Times New Roman', serif; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; border-radius: 4px; }
+.plaque-photos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.plaque-photos button { padding: 0; border: 1px solid rgba(232,193,90,.5); border-radius: 10px; overflow: hidden; background: #fff; display: block; min-height: 0; cursor: zoom-in; }
+.plaque-photos button.main { grid-column: 1 / -1; }
+.plaque-photos img { width: 100%; height: 130px; object-fit: contain; display: block; } .plaque-photos .main img { height: 240px; background: #0a1c3a; }
+.plaque-nophoto { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 240px; padding: 16px; border: 1px dashed rgba(232,193,90,.6); border-radius: 12px; color: #b9cde6; font-size: 12.5px; }
+.plaque-nophoto b { color: #fff; font-size: 14px; } .plaque-nophoto svg { color: var(--gold); } .plaque-nophoto a { color: var(--gold-2); text-decoration: underline; }
+.plaque-winner { display: flex; flex-direction: column; gap: 2px; } .plaque-winner small { color: var(--gold); text-transform: uppercase; letter-spacing: .08em; font-size: 11px; font-weight: 700; }
+.plaque-winner b { font-family: Georgia, 'Times New Roman', serif; font-size: 19px; } .plaque-winner span { color: #dbe9fa; font-size: 13px; }
+.plaque-date { margin-top: auto; font-size: 12px; color: #b9cde6; }
+.plaque-foot { display: flex; flex-direction: column; align-items: center; gap: 3px; margin-top: 22px; }
+.plaque-foot small { color: var(--gold); text-transform: uppercase; letter-spacing: .14em; font-size: 11px; font-weight: 700; }
+.plaque-foot b { font-family: Georgia, 'Times New Roman', serif; font-size: 22px; } .plaque-foot span { font-size: 13px; color: #dbe9fa; }
+.plaque-foot em { margin-top: 8px; font-family: Georgia, 'Times New Roman', serif; color: var(--gold-2); }
+.plaque :focus-visible { outline-color: var(--gold-2); }
+@media (max-width: 720px) { .plaque-years { grid-template-columns: minmax(0, 1fr); } .plaque-photos .main img { height: 200px; } }
+@media print { .plaque { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }

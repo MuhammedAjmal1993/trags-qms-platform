@@ -5,6 +5,7 @@ import { useApp } from '../ctx';
 import { Drawer, FileDrop, Spinner, statusChip, PageSkeleton, ErrorState } from '../components/ui';
 import { fmtDate } from '../../shared/logic';
 import { exportTable } from '../lib/excel';
+import { COMPANY_NAME } from '../../shared/company';
 
 export const LEVELS: Record<number, string> = {
   1: 'Level 1 · Policy, Quality Manual & Certificates', 2: 'Level 2 · Procedures (QSP)', 3: 'Level 3 · Work Instructions & Guidelines', 4: 'Level 4 · Formats & Records',
@@ -45,7 +46,7 @@ export default function Documents() {
         <table className="grid"><thead><tr><th>Doc No.</th><th>Title</th><th>Category</th><th>Entity</th><th>Issue</th><th>Current Rev</th><th>Rev Date</th>{tab === 'cert' && <th>Expiry</th>}<th>Revisions</th><th>Status</th><th>File</th></tr></thead>
           <tbody>{view.map((d) => (
             <tr key={d.id} onClick={() => setOpen(d)}>
-              <td><b>{d.doc_no}</b></td><td>{d.title}</td><td>{d.category}</td><td>{d.entity}</td><td>{d.issue_no}</td><td>{d.rev}</td><td>{fmtDate(d.rev_date)}</td>
+              <td><b>{d.doc_no}</b></td><td>{d.title}</td><td>{d.category}</td><td>{d.entity === 'TRAGS' ? COMPANY_NAME : d.entity}</td><td>{d.issue_no}</td><td>{d.rev}</td><td>{fmtDate(d.rev_date)}</td>
               {tab === 'cert' && <td className={soon(d) ? 'flag' : ''}>{fmtDate(d.expiry_date)}</td>}
               <td className="num">{d.revisions}</td><td>{statusChip(d.status)}</td>
               <td>{d.r2_key && <a href={fileUrl(d.r2_key)} target="_blank" onClick={(e) => e.stopPropagation()}>View</a>}</td>
@@ -89,7 +90,7 @@ function NewDocs({ level, cert, onClose }: { level: number; cert: boolean; onClo
           <label className="f full">Title<input value={meta.title || ''} placeholder="Defaults to file name" onChange={(e) => setMeta({ ...meta, title: e.target.value })} /></label></>}
         <label className="f">Level<select value={meta.level} onChange={(e) => setMeta({ ...meta, level: Number(e.target.value) })}>{[1, 2, 3, 4].map((l) => <option key={l} value={l}>{LEVELS[l]}</option>)}</select></label>
         <label className="f">Category<select value={meta.category} onChange={(e) => setMeta({ ...meta, category: e.target.value })}>{CATEGORIES.map((c) => <option key={c}>{c}</option>)}</select></label>
-        <label className="f">Entity<select value={meta.entity} onChange={(e) => setMeta({ ...meta, entity: e.target.value })}><option>TRAGS</option><option>Qatar Factory for Gas and Petroleum Equipment</option><option>TRAGS Security Services</option></select></label>
+        <label className="f">Entity<select value={meta.entity} onChange={(e) => setMeta({ ...meta, entity: e.target.value })}><option value="TRAGS">{COMPANY_NAME}</option><option>Qatar Factory for Gas and Petroleum Equipment</option><option>TRAGS Security Services</option></select></label>
         <label className="f">Issue No.<input value={meta.issue_no || ''} onChange={(e) => setMeta({ ...meta, issue_no: e.target.value })} /></label>
         <label className="f">Revision<input value={meta.rev || ''} onChange={(e) => setMeta({ ...meta, rev: e.target.value })} /></label>
         <label className="f">Revision date<input type="date" value={meta.rev_date || ''} onChange={(e) => setMeta({ ...meta, rev_date: e.target.value })} /></label>

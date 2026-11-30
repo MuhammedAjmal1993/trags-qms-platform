@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { ArrowLeft, Camera } from 'lucide-react';
 import { Logo } from '../components/Brand';
+import { COMPANY_NAME } from '../../shared/company';
 import { api } from '../api';
 import { useApp } from '../ctx';
 
@@ -20,6 +21,7 @@ export function Login() {
       <Link className="back row" to="/"><ArrowLeft size={16} /> Back to showcase</Link>
       <form className="card col" onSubmit={submit} style={{ gap: 12 }}>
         <div className="row" style={{ gap: 12, marginBottom: 4 }}><Logo size={46} /><div><h1 style={{ margin: 0 }}>Welcome back</h1><div className="muted small">TRAGS Quality Management Platform</div></div></div>
+        <div className="muted small">{COMPANY_NAME}</div>
         <label className="f">Email<input type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required /></label>
         <label className="f">Password<input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required /></label>
         {err && <div className="red small">{err}</div>}
@@ -44,6 +46,7 @@ export function Setup() {
     <div className="auth">
       <form className="card col" onSubmit={submit} style={{ gap: 12 }}>
         <Logo size={46} />
+        <div className="muted small">{COMPANY_NAME}</div>
         <h1>First-time setup</h1>
         <div className="muted small">Create the administrator account. The one-time setup code was supplied with the deployment.</div>
         <label className="f">Setup code<input value={f.code} onChange={(e) => setF({ ...f, code: e.target.value })} required /></label>

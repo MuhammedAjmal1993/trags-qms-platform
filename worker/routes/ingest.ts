@@ -113,7 +113,7 @@ async function classify(env: Env, text: string): Promise<string> {
 
 async function extract(env: Env, kind: string, text: string): Promise<any> {
   const def = KINDS[kind];
-  const system = `You extract structured data from TRAGS (Trading and Agency Services, Doha) quality documents for the QA/QC registers.
+  const system = `You extract structured data from TRAGS (Trading and Agency Services Limited Company W.L.L., Doha) quality documents for the QA/QC registers.
 Rules: use only facts written in the document. Never invent numbers, dates, names or work order numbers. Leave a field empty when the document does not state it. Copy descriptions verbatim. Dates exactly as written. Return JSON matching the schema.`;
   const r = await runLLM(env, [
     { role: 'system', content: system + '\nReturn only JSON.' },

@@ -16,7 +16,7 @@ const PAGES: Record<string, string> = {
   '/insights': 'Insights & Patterns', '/reports': 'Reports & Exports', '/disposition': 'Disposition & RCA', '/review': 'Review queue',
   '/qr': 'Quick-raise QR codes', '/orgchart': 'Organization Chart', '/library': 'Training Library', '/photos': 'Photo Library',
   '/showcase': 'Department Showcase', '/ingest': 'Upload Center', '/documents': 'Document Library', '/plans': 'Plans & Objectives',
-  '/admin': 'Admin Panel', '/password': 'Change password',
+  '/admin': 'Admin Panel', '/password': 'Change password', '/initiatives': 'Quality Initiatives & Department Records', '/monitoring': 'QMS Performance Monitoring',
 };
 const groupOf = (pred: (to: string, reg?: string) => boolean) => NAV.find((g) => g.items.some((i) => pred(i.to, i.register)));
 const groupCrumb = (g?: typeof NAV[number]): Crumb[] => (g ? [{ label: g.label, to: HUBS[g.id] ? `/hub/${g.id}` : undefined }] : []);
