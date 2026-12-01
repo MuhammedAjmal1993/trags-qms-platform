@@ -39,7 +39,10 @@ Platform facts:
   (/review), Disposition & RCA tracker (/disposition), Documents (/documents), Plans & Objectives (/plans),
   Quality Initiatives & Department Records (/initiatives: welder awards, alerts & memos, lessons learnt,
   automation and dashboards), QMS Performance Monitoring (/monitoring),
-  Photo Library (/photos), Upload Center (/ingest), Admin (/admin, administrators only).
+  Photo Library (/photos), Upload Center (/ingest), Admin (/admin, administrators only: users, settings and
+  register Sync Status).
+- Who reports to whom is shown on the Organization Chart (/orgchart, People & Training). Training topics are in
+  the Training Library (/library). Manual, procedures, forms and certificates are in the QMS Document Library.
 - Registers: AUD Audit Plan, FND Findings, CFB Customer Feedback, LLR Lessons Learnt, SRC Source Inspection,
   NFI Inspection Log, RFI Requests for Inspection, WLD Welders, WRR Weld Repair Monitoring, ASM ASME stamps,
   PPL QA/QC resources, TRN Training, TLB Training Library, PCR Personnel Certifications, CRT Certification
@@ -195,11 +198,13 @@ assistantRoutes.post('/assistant', async (c) => {
     : [`The user is signed in as ${user!.name} (${user!.role}).`,
       found.length ? `Passages from the ISO QMS documents (cite the document number and page when you use one):\n${found.slice(0, 4).map((p) => `[${p.docNo || p.title}, page ${p.page}] ${p.text.slice(0, 900)}`).join('\n---\n')}` : '',
       records.length ? `${total} matching record(s) in the registers; some of them:\n${records.map((r, i) => `${i + 1}. [${r.name}] ${r.title} — ${r.sub}`).join('\n')}\nGive the total when the question is about records.` : 'No register record matched.',
-      'Answer only from these facts. If they do not answer the question, say so. Do not write web addresses: the links are shown under your answer.'].filter(Boolean).join('\n\n');
+      links.length ? `Pages linked under your answer: ${links.map((l) => l.label).join(', ')}.` : '',
+      'Answer only from the platform facts and what is given here. If they do not answer the question, say so. Do not write web addresses: the links are shown under your answer.'].filter(Boolean).join('\n\n');
 
   try {
     const text = await runLLM(c.env, [{ role: 'system', content: `${GUIDE}\n\n${context}` }, ...history], undefined, 500);
-    const answer = String(text || '').trim();
+    // Page paths mean nothing to the reader: the buttons under the answer open the pages.
+    const answer = String(text || '').replace(/\s*\(\/[a-z][\w\-/?=&<>]*\)/gi, '').trim();
     if (!answer) throw new Error('empty');
     return c.json({ answer, links, results, source: results.length ? 'search' : 'ai' } satisfies Reply);
   } catch (e) {
