@@ -155,7 +155,7 @@ export function Landing({ signedIn }: { signedIn?: boolean }) {
         <div className="lp-intro" aria-hidden="true"><div className="mark"><Logo size={150} onDark /><div className="line" /><div className="tag">Quality Assurance · Quality Control</div></div></div>
       )}
       <nav className={`lp-nav rm-nav ${solid ? 'solid' : ''}`} aria-label="Main">
-        <a href="#top" className="lbrand" aria-label="TRAGS QA/QC Department, back to top"><Logo size={52} /><span className="sep" /><span className="dept">QA/QC<br /><small>Department</small></span></a>
+        <a href="#top" className="lbrand" aria-label={`${COMPANY_NAME} QA/QC Department, back to top`}><Logo size={52} /><span className="sep" /><span className="dept">QA/QC<br /><small>Department</small></span></a>
         <div className="links">{sections.map((x) => <a key={x.href} className="lk" href={x.href}>{x.l}</a>)}</div>
         <div className="rm-actions">
           <Link className="btn rm-pill light hide-xs" to="/raise"><Camera size={15} />Raise</Link>
@@ -167,7 +167,7 @@ export function Landing({ signedIn }: { signedIn?: boolean }) {
         <div className={`rm-stage ${fu.mobile ? 'm' : ''}`} style={fu.mobile ? undefined : { width: 1440 * fu.u, height: 1080 * fu.u }}>
           <span className="rm-badge"><ShieldCheck size={15} aria-hidden /> {certs.length ? `${certs.length} active certifications · ISO & ASME` : `${COMPANY_NAME} · Doha, Qatar`}</span>
           <h1 className="rm-h1"><span>Quality you can verify,</span><span>on every work order.</span></h1>
-          <p className="rm-sub">The TRAGS QA/QC Department runs audits, inspections, welding control, <br className="hide-sm" />training and certification for every project, with each record <br className="hide-sm" />traceable from site to management review.</p>
+          <p className="rm-sub">The QA/QC Department of {COMPANY_NAME} <br className="hide-sm" />runs audits, inspections, welding control, training and certification for <br className="hide-sm" />every project, with each record traceable from site to management review.</p>
           {!fu.mobile && (
             <svg className="rm-doodle" viewBox="0 0 60 40" aria-hidden><path d="M8 34 L26 6 M30 34 L48 6" /></svg>
           )}
@@ -227,7 +227,7 @@ export function Landing({ signedIn }: { signedIn?: boolean }) {
               </div>
             ))}
           </div>
-          {scope && <figure className="lp-scope reveal" {...zoom(scope)}><img src={`/api/public/photo/${scope.id}`} alt="TRAGS certification scope" loading="lazy" /><figcaption>Certification scope</figcaption></figure>}
+          {scope && <figure className="lp-scope reveal" {...zoom(scope)}><img src={`/api/public/photo/${scope.id}`} alt={`${COMPANY_NAME} certification scope`} loading="lazy" /><figcaption>Certification scope</figcaption></figure>}
         </div>
       </section>
 
@@ -296,7 +296,7 @@ export function Landing({ signedIn }: { signedIn?: boolean }) {
           <div className="lp-filters" role="group" aria-label="Filter photos">{types.map((t) => <button key={t} className={gf === t ? 'on' : ''} aria-pressed={gf === t} onClick={() => setGf(t)}>{t}</button>)}</div>
           <div className="lp-masonry">
             {shown.map((p) => (
-              <figure key={p.id} {...zoom(p)}><img src={`/api/public/photo/${p.id}`} alt={p.caption || 'TRAGS QA/QC'} loading="lazy" />{p.caption && <figcaption>{p.caption}</figcaption>}</figure>
+              <figure key={p.id} {...zoom(p)}><img src={`/api/public/photo/${p.id}`} alt={p.caption || `${COMPANY_NAME} QA/QC`} loading="lazy" />{p.caption && <figcaption>{p.caption}</figcaption>}</figure>
             ))}
           </div>
         </section>

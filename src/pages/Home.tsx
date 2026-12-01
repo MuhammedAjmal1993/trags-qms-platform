@@ -7,6 +7,7 @@ import { statusChip, pct, Stat, CountUp, PageSkeleton, ErrorState, pressable, Sc
 import { fmtDate } from '../../shared/logic';
 import { exportRegister } from '../lib/excel';
 import type { RegisterConfig } from '../../shared/registers';
+import { COMPANY_NAME } from '../../shared/company';
 
 const days = (d: string) => Math.round((new Date(d + 'T00:00:00Z').getTime() - Date.now()) / 86400000);
 
@@ -40,7 +41,7 @@ export default function Home() {
       <div className="hero">
         <div className="hero-k">{today.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</div>
         <h1>{hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'}, {user?.name?.split(' ')[0]}</h1>
-        <p>Here is what needs attention across TRAGS QA/QC today.</p>
+        <p>Here is what needs attention in QA/QC at {COMPANY_NAME} today.</p>
         <div className="row" style={{ marginTop: 14, gap: 10, flexWrap: 'wrap', position: 'relative', zIndex: 1 }}>
           {can('dashboard') && <button className="primary" onClick={go('/dashboard')}><LayoutDashboard size={15} /> Master dashboard</button>}
           {can('insights') && <button className="btn glass" onClick={go('/insights')}>Insights & patterns <ArrowRight size={15} /></button>}

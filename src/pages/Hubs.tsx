@@ -8,6 +8,7 @@ import { HUBS } from '../nav';
 import { fmtDate } from '../../shared/logic';
 import { compressImage } from '../lib/images';
 import { Search } from 'lucide-react';
+import { COMPANY_NAME } from '../../shared/company';
 
 // Loads one register's rows with error and retry state (read-only views).
 function useRows(code: string) {
@@ -384,7 +385,7 @@ export function Showcase() {
       </div>
       <div ref={ref}>
         <div className="hero">
-          <div><div className="hero-k">TRAGS · Quality Assurance &amp; Quality Control</div><h1>Quality you can verify, on every work order.</h1>
+          <div><div className="hero-k">{COMPANY_NAME} · Quality Assurance &amp; Quality Control</div><h1>Quality you can verify, on every work order.</h1>
             <div>Trading and Agency Services Limited Company W.L.L. · Doha, Mesaieed, Ras Laffan</div></div>
         </div>
         <div className="kpis chart-card" data-title={`QA/QC at a glance ${y}`}>

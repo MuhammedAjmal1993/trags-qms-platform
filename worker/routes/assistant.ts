@@ -73,7 +73,7 @@ const FAQ: { re: RegExp; answer: (signedIn: boolean) => string; links: Link[] }[
   },
   {
     re: /\b(contact|coordinator|ajmal|help ?desk|who (do|should) i (ask|contact|call))\b/i,
-    answer: () => `For accounts, access and anything about this platform, contact **${COORDINATOR}**, TRAGS QA/QC Department, Doha.`,
+    answer: () => `For accounts, access and anything about this platform, contact **${COORDINATOR}**, QA/QC Department, Trading and Agency Services Limited Company W.L.L., Doha.`,
     links: [],
   },
   {

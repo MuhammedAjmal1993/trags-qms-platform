@@ -79,7 +79,7 @@ const MECHANISM = {
       { t: 'Eligibility control', d: 'The same welder cannot receive the award again. QA/QC keeps a Trade Award Register to prevent repeat selection.' },
       { t: 'Recognition', d: 'Each selected welder receives a Certificate of Appreciation and a cash voucher from Top Management.' },
     ],
-    communication: ['Nominations are received from multiple TRAGS project sites and workshops.', 'Award recipients and award details are communicated through TRAGS Times and site notice boards.'],
+    communication: ['Nominations are received from multiple project sites and workshops of Trading and Agency Services Limited Company W.L.L.', 'Award recipients and award details are communicated through TRAGS Times and site notice boards.'],
   },
   review: {
     source: 'MRM 26/02 (13-Oct-2026), closing slides',
@@ -96,7 +96,7 @@ const MECHANISM = {
 // titled "Quality Performer of the Year <year> …" appears automatically under that year.
 const PERFORMER = {
   source: 'Award plaque and 2024 award presentation supplied by QA/QC; 2025 presentation date from the October 2026 quality input',
-  presentedBy: { name: 'Mr. Ivan Morgan', role: 'General Manager, TRAGS' },
+  presentedBy: { name: 'Mr. Ivan Morgan', role: 'General Manager, Trading and Agency Services Limited Company W.L.L.' },
   editions: [
     { year: '2024', edition: 'First edition', presented: '2025-02-21', winners: [
       { category: 'Project category', name: 'Mr. M. S. Rao', detail: 'PM – Tank Project, Mesaieed' },

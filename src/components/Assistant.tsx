@@ -10,7 +10,7 @@ type Hit = { register: string; name: string; id: number; title: string; sub: str
 type Msg = { role: 'user' | 'assistant'; content: string; links?: Link[]; results?: Hit[]; error?: boolean };
 
 const KEY = 'qa-assistant';
-const PUBLIC_SUGGEST = ['How do I get a login?', 'How do I raise an observation?', 'What does the QA/QC Department do?', 'Which certifications does TRAGS hold?'];
+const PUBLIC_SUGGEST = ['How do I get a login?', 'How do I raise an observation?', 'What does the QA/QC Department do?', 'Which certifications does the company hold?'];
 const APP_SUGGEST = ['Show open NCRs', 'What are the 2026 KPI targets?', 'How do I export the monthly report?', 'How does a finding get closed?'];
 
 // Opens the assistant from anywhere (e.g. the top bar), optionally asking a question straight away.

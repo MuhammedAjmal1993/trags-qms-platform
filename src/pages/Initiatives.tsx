@@ -222,7 +222,7 @@ function Automation() {
   const auto = [
     { to: '/ingest', m: 'ingest', icon: Upload, t: 'Upload Center', d: 'Excel registers are mapped by header name; documents and scans are read by AI and reviewed before saving.' },
     { to: '/qr', m: 'findings', icon: QrCode, t: 'Quick raise by QR code', d: 'Observations raised from a phone go to the QA/QC review queue before entering a register.' },
-    { to: '/admin', m: 'admin', icon: RefreshCw, t: 'Register auto-sync', d: 'The QA/QC PC uploads the Excel registers to the website on a daily schedule.' },
+    { to: '/admin', m: 'admin', icon: RefreshCw, t: 'Register auto-sync', d: 'The QA/QC PC uploads the Excel registers to the website daily. RFI and Welding are uploaded monthly, from the 15th.' },
     { to: '/r/FND', m: 'findings', icon: FileCheck2, t: 'Controlled forms from a finding', d: 'NCR (F21) and Observation Report (F257) filled from the record; signature sections stay blank.' },
   ].filter((x) => can(x.m));
   const Card = ({ x }: { x: (typeof dash)[number] }) => (
