@@ -371,7 +371,8 @@ export function Showcase() {
   if (!d) return err ? <ErrorState message={err} onRetry={() => setTries((n) => n + 1)} /> : <Spinner />;
   const k = d.dash.kpi;
   const y = new Date().getFullYear();
-  const certs = d.docs.filter((x: any) => /certificate/i.test(x.category) && x.status !== 'Withdrawn');
+  // As on the public page, only the primary ISO 9001:2015 is shown; the site copies stay in the document library.
+  const certs = d.docs.filter((x: any) => /certificate/i.test(x.category) && x.status !== 'Withdrawn' && !/^ISO 9001.*\(Site/i.test(x.title));
   const client = d.docs.filter((x: any) => /client|capabilit|presentation/i.test(x.category + ' ' + x.title));
   const highlights = d.ini.filter((r: any) => r.data.showcase !== 'No' && /achievement|appreciation|zero|initiative|improvement|contingency/i.test(r.data.type || '')).slice(-8).reverse();
   const awards = [...d.awd].sort((a: any, b: any) => String(b.data.date).localeCompare(String(a.data.date))).slice(0, 8);
