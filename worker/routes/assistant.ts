@@ -1,13 +1,15 @@
-// QA/QC Assistant: answers questions about the platform and, for signed-in users, searches the
-// registers they are allowed to view. Three layers so it always answers:
+// QA/QC Assistant: answers questions about the platform and, for signed-in users, from the registers and
+// ISO QMS documents they are allowed to view:
 //   1. fixed answers for common questions (login, password, raising, contact): no AI needed;
-//   2. record search in D1 (signed-in only, filtered by module permission);
-//   3. Workers AI writes the reply from the platform guide + search results, with model fallback.
-// Public visitors never receive register data: search runs only with a valid session.
+//   2. Workers AI turns the question into a search plan (what is meant, synonyms, register, section);
+//   3. records, document register and document passages are retrieved (see worker/search.ts);
+//   4. Workers AI writes the reply from the platform guide and what was retrieved only.
+// Links are chosen from fixed routes and retrieved ids. Public visitors never receive register data.
 import { Hono } from 'hono';
 import { getCookie } from 'hono/cookie';
-import { type AppEnv, type SessionUser, HttpError, can } from '../lib';
+import { type AppEnv, HttpError, can } from '../lib';
 import { MODULE_OF_REGISTER, REGISTERS } from '../../shared/registers';
+import { searchRecords, searchDocuments, type Hit, type Plan, type Passage } from '../search';
 import { loadSession, SESSION_COOKIE } from './auth';
 import { runLLM } from './ingest';
 
@@ -16,7 +18,6 @@ export const assistantRoutes = new Hono<AppEnv>();
 const COORDINATOR = 'Muhammed Ajmal, QA/QC Coordinator';
 
 type Link = { label: string; to: string };
-type Hit = { register: string; name: string; id: number; title: string; sub: string; to: string };
 type Reply = { answer: string; links: Link[]; results: Hit[]; source: 'guide' | 'ai' | 'search' };
 
 const GUIDE = `You are the QA/QC Assistant of the TRAGS Quality Management Platform, run by the QA/QC Department of
@@ -77,7 +78,7 @@ const FAQ: { re: RegExp; answer: (signedIn: boolean) => string; links: Link[] }[
     links: [],
   },
   {
-    re: /\b(raise|report|submit)\b.*\b(observation|issue|ncr|finding|problem|non.?conformance|concern)\b|\bquick ?raise\b|\bqr\b/i,
+    re: /(\bhow\b.*\b(raise|report|submit)\b|\bi (want|need) to (raise|report|submit)\b|^\s*(raise|report|submit)\b).*\b(observation|issue|ncr|finding|problem|non.?conformance|concern)\b|\bquick ?raise\b|\bqr code\b/i,
     answer: () => `Anyone can raise an observation in under a minute, no account needed:\n\n1. Open **Raise an observation** (or scan the QR poster on site).\n2. Choose the type, add a short description, the WON if known, and photos.\n3. Submit. QA/QC reviews it before it enters the Finding Register and follows it up.`,
     links: [{ label: 'Raise an observation', to: '/raise' }],
   },
@@ -88,62 +89,68 @@ function guideAnswer(q: string, signedIn: boolean): Reply | null {
   return null;
 }
 
-// ---------- layer 2: record search ----------
+// ---------- search plan ----------
+// Platform sections the assistant can open. The model picks keys; the addresses are fixed here.
+const SECTIONS: Record<string, { label: string; to: string; module?: string; about: string }> = {
+  home: { label: 'Home', to: '/', about: 'pending and overdue items' },
+  dashboard: { label: 'Master Dashboard', to: '/dashboard', module: 'dashboard', about: 'KPI charts, targets and results' },
+  insights: { label: 'Insights & Patterns', to: '/insights', module: 'insights', about: 'recurring issues' },
+  reports: { label: 'Reports & Exports', to: '/reports', module: 'reports', about: 'monthly report, Excel and PowerPoint export' },
+  workorders: { label: 'Projects & Work Orders', to: '/wo', module: 'workorders', about: 'projects and work order health' },
+  auditHub: { label: 'Audit & Findings overview', to: '/hub/h2', module: 'audits', about: 'audit and finding status this year' },
+  review: { label: 'Review queue', to: '/review', module: 'findings', about: 'raised observations waiting for review' },
+  disposition: { label: 'Disposition & RCA', to: '/disposition', module: 'findings', about: 'corrective action and root cause tracking' },
+  orgchart: { label: 'Organization Chart', to: '/orgchart', module: 'people', about: 'reporting lines, who reports to whom' },
+  trainingLibrary: { label: 'Training Library', to: '/library', module: 'training', about: 'training materials and topics' },
+  documents: { label: 'QMS Document Library', to: '/documents?tab=all', module: 'documents', about: 'quality manual, policy, procedures, forms' },
+  certificates: { label: 'ISO & ASME certificates', to: '/documents?tab=cert', module: 'documents', about: 'certificates and expiry' },
+  plans: { label: 'Plans & Objectives', to: '/plans', module: 'plans', about: 'quality objectives and plans' },
+  monitoring: { label: 'QMS Performance Monitoring', to: '/monitoring', module: 'culture', about: 'Quality Performer of the Year, seven elements, scoring' },
+  welderAwards: { label: 'Monthly Welder Awards', to: '/initiatives?tab=awards', module: 'culture', about: 'welder of the month' },
+  alerts: { label: 'Quality Alerts & Memos', to: '/initiatives?tab=alerts', module: 'culture', about: 'issued alerts and memos' },
+  photos: { label: 'Photo Library', to: '/photos', module: 'culture', about: 'event photos' },
+  upload: { label: 'Upload Center', to: '/ingest', module: 'ingest', about: 'import Excel registers and documents' },
+  admin: { label: 'Admin Panel', to: '/admin', module: 'admin', about: 'users, settings, sync status' },
+};
 const NAME = new Map(REGISTERS.map((r) => [r.code, r.name]));
-const STOP = new Set(['the', 'a', 'an', 'of', 'for', 'to', 'in', 'on', 'and', 'or', 'is', 'are', 'show', 'find', 'search', 'me', 'all', 'list', 'open', 'what', 'which', 'any', 'with', 'about', 'please', 'record', 'records', 'there', 'do', 'we', 'have', 'get', 'give', 'how', 'many', 'much', 'who', 'when', 'where', 'why', 'can', 'could', 'would', 'tell', 'need', 'want', 'see', 'our', 'my', 'this', 'that', 'these', 'those', 'has', 'been', 'was', 'were', 'did', 'does', 'currently', 'now', 'today', 'still', 'total', 'number', 'count']);
+const STOP = new Set('the a an of for to in on and or is are show find search me all list open closed overdue what which any with about please record records there do we have get give how many much who when where why can could would tell need want see our my this that these those has been was were did does currently now today still total number count latest recent status pending'.split(' '));
 
-function searchTerms(q: string) {
-  const won = q.match(/\b\d{7}\b/)?.[0] || null;
-  const ref = q.match(/\b[A-Z]{2,6}[-/ ]?\d{1,4}[-/]\d{2,4}(?:[-/]\d{2,4})?\b/i)?.[0] || null;
-  const words = q.toLowerCase().replace(/[^a-z0-9\s-]/g, ' ').split(/\s+/).filter((w) => w.length > 2 && !STOP.has(w) && w !== won).slice(0, 4);
-  return { won, ref, words };
+// Used when the model cannot be reached or returns nothing usable.
+function basicPlan(q: string): Plan {
+  const won = q.match(/\b\d{7}\b/)?.[0] || '';
+  const ref = q.match(/\b(?:[A-Z]{1,6}[-. ]?\d{1,4}(?:[-/.]\d{1,4}){0,3})\b/i)?.[0] || '';
+  const TYPES: [RegExp, string, string?][] = [[/\bncrs?\b|non.?conformanc/i, 'FND', 'NCR'], [/\bobservations?\b/i, 'FND', 'OBSERVATION'], [/\bfindings?\b/i, 'FND'], [/\baudits?\b/i, 'AUD'],
+    [/\brfis?\b/i, 'RFI'], [/\bnfis?\b/i, 'NFI'], [/\btrainings?\b/i, 'TRN'], [/\bweld(er|ing)? repair/i, 'WRR'], [/\bwelders?\b/i, 'WLD'], [/\bcomplaints?\b|\bfeedback\b/i, 'CFB'], [/\brisks?\b/i, 'RSK'], [/\blessons?\b/i, 'LLR'], [/\bcertificat/i, 'CRT']];
+  const t = TYPES.find((x) => x[0].test(q));
+  const status = /\boverdue\b|\blate\b/i.test(q) ? 'overdue' : /\bclosed\b/i.test(q) ? 'closed' : /\bopen\b|\bpending\b|\boutstanding\b/i.test(q) ? 'open' : '';
+  const terms = q.toLowerCase().replace(/[^a-z0-9\s-]/g, ' ').split(/\s+/).filter((w) => w.length > 2 && !STOP.has(w) && w !== won && !(t && t[0].test(w))).slice(0, 5);
+  return { registers: t ? [t[1]] : [], findingType: t?.[2] || '', status, won, ref, year: q.match(/\b20[12]\d\b/)?.[0] || '', terms };
 }
 
-// Record types and statuses people ask about in plain words.
-const TYPES: { re: RegExp; reg: string; ft?: string }[] = [
-  { re: /\bncrs?\b|non.?conformanc/i, reg: 'FND', ft: 'NCR' }, { re: /\bobservations?\b|\bobs\b/i, reg: 'FND', ft: 'OBSERVATION' },
-  { re: /\bafis?\b/i, reg: 'FND', ft: 'AFI' }, { re: /\bfindings?\b|\bcars?\b/i, reg: 'FND' }, { re: /\baudits?\b/i, reg: 'AUD' },
-  { re: /\brfis?\b/i, reg: 'RFI' }, { re: /\bnfis?\b/i, reg: 'NFI' }, { re: /\btrainings?\b/i, reg: 'TRN' }, { re: /\bwelders?\b/i, reg: 'WLD' },
-  { re: /\bcomplaints?\b|\bfeedback\b/i, reg: 'CFB' }, { re: /\brisks?\b/i, reg: 'RSK' }, { re: /\bcertificat/i, reg: 'CRT' },
-];
-const CLOSED = "('closed','cancelled','completed','done','verified','implemented','conducted','approved','inactive')";
-const TYPE_WORDS = /^(ncrs?|observations?|obs|afis?|findings?|cars?|audits?|rfis?|nfis?|trainings?|welders?|complaints?|feedback|risks?|certificates?|certifications?|open|closed|overdue|pending|late|status|many|count|latest|recent)$/;
-
-async function search(env: AppEnv['Bindings'], user: SessionUser, q: string): Promise<{ hits: Hit[]; total: number }> {
-  const allowed = new Set(Object.entries(MODULE_OF_REGISTER).filter(([, m]) => can(user, m, 'view')).map(([r]) => r));
-  if (!allowed.size) return { hits: [], total: 0 };
-  const { won, ref, words } = searchTerms(q);
-  const type = TYPES.find((t) => t.re.test(q) && allowed.has(t.reg));
-  const status = /\boverdue\b|\blate\b/i.test(q) ? 'overdue' : /\bclosed\b/i.test(q) ? 'closed' : /\bopen\b|\bpending\b|\boutstanding\b/i.test(q) ? 'open' : null;
-  const text = words.filter((w) => !TYPE_WORDS.test(w));
-  if (!won && !ref && !type && !text.length) return { hits: [], total: 0 };
-  const regs = type ? [type.reg] : [...allowed];
-  const where: string[] = ['deleted = 0', `register IN (${regs.map(() => '?').join(',')})`];
-  const args: unknown[] = [...regs];
-  if (type?.ft) { where.push('UPPER(finding_type) = ?'); args.push(type.ft); }
-  if (status === 'open') where.push(`LOWER(COALESCE(status,'')) NOT IN ${CLOSED}`);
-  if (status === 'closed') where.push(`LOWER(COALESCE(status,'')) IN ${CLOSED}`);
-  if (status === 'overdue') { where.push(`LOWER(COALESCE(status,'')) NOT IN ${CLOSED} AND due_date IS NOT NULL AND due_date < ?`); args.push(new Date().toISOString().slice(0, 10)); }
-  if (won) { where.push('won = ?'); args.push(won); }
-  if (ref) { where.push('(report_no LIKE ? OR uid LIKE ?)'); args.push(`%${ref}%`, `%${ref}%`); }
-  if (!won && !ref) for (const w of text.slice(0, 3)) { where.push('LOWER(data) LIKE ?'); args.push(`%${w}%`); }
-  const W = where.join(' AND ');
-  const [cnt, rows] = await env.DB.batch([
-    env.DB.prepare(`SELECT COUNT(*) AS n FROM records WHERE ${W}`).bind(...args),
-    env.DB.prepare(`SELECT id, register, uid, won, client, status, report_no, finding_type, plan_date,
-      COALESCE(json_extract(data,'$.description'), json_extract(data,'$.title'), json_extract(data,'$.subject'), json_extract(data,'$.name'), '') AS text
-      FROM records WHERE ${W} ORDER BY COALESCE(plan_date, updated_at) DESC LIMIT 8`).bind(...args),
-  ]);
-  const hits = (rows.results as any[]).map((r) => ({
-    register: r.register, name: NAME.get(r.register) || r.register, id: r.id,
-    title: [r.finding_type, r.report_no || r.uid].filter(Boolean).join(' ') || `${NAME.get(r.register) || r.register} #${r.id}`,
-    sub: [r.won && `WON ${r.won}`, r.client, r.status, r.plan_date, String(r.text || '').slice(0, 140)].filter(Boolean).join(' · '),
-    to: `/r/${r.register}?id=${r.id}&year=`,
-  }));
-  return { hits, total: Number((cnt.results[0] as any)?.n ?? hits.length) };
+async function makePlan(env: AppEnv['Bindings'], q: string, before: string): Promise<{ plan: Plan; sections: string[] }> {
+  const basic = basicPlan(q);
+  try {
+    const out: any = await runLLM(env, [
+      { role: 'system', content: `Turn the user's question about a quality management platform into a search plan. Reply with JSON only:
+{"registers":[codes],"findingType":"NCR|OBSERVATION|AFI|","status":"open|closed|overdue|","terms":[up to 5 lower-case search words or short synonyms likely written in the records or documents],"sections":[up to 2 section keys]}
+Register codes: ${[...NAME].map(([c, n]) => `${c}=${n}`).join('; ')}.
+Section keys: ${Object.entries(SECTIONS).map(([k, v]) => `${k} (${v.about})`).join('; ')}.
+Leave registers empty unless the question clearly concerns them. Do not repeat status or register names in terms.` },
+      { role: 'user', content: `${before ? `Earlier question: ${before}\n` : ''}Question: ${q}` },
+    ], { type: 'object' }, 250);
+    const list = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
+    const terms = list(out.terms).map((w) => w.toLowerCase().replace(/[%_]/g, '').trim()).filter((w) => w.length > 2 && !STOP.has(w)).slice(0, 5);
+    const status = ['open', 'closed', 'overdue'].includes(out.status) ? out.status : basic.status;
+    return {
+      plan: { ...basic, status, registers: [...new Set([...basic.registers, ...list(out.registers).filter((r) => NAME.has(r))])].slice(0, 4),
+        findingType: basic.findingType || (['NCR', 'OBSERVATION', 'AFI'].includes(out.findingType) ? out.findingType : ''), terms: terms.length ? terms : basic.terms },
+      sections: list(out.sections).filter((k) => k in SECTIONS).slice(0, 2),
+    };
+  } catch (e) {
+    console.error('assistant plan', e);
+    return { plan: basic, sections: [] };
+  }
 }
-
-const looksLikeSearch = (q: string) => /\b\d{7}\b/.test(q) || /\b(find|search|show|list|open|which|how many|status of|records?|findings?|ncrs?|audits?|rfis?|welders?|trainings?)\b/i.test(q);
 
 // ---------- route ----------
 assistantRoutes.post('/assistant', async (c) => {
@@ -165,30 +172,44 @@ assistantRoutes.post('/assistant', async (c) => {
   const fixed = guideAnswer(q, signedIn);
   if (fixed) return c.json(fixed);
 
-  let results: Hit[] = []; let total = 0;
-  if (signedIn && looksLikeSearch(q)) {
-    try { ({ hits: results, total } = await search(c.env, user!, q)); } catch (e) { console.error('assistant search', e); }
+  let results: Hit[] = []; let total = 0; let found: Passage[] = [];
+  const links: Link[] = [];
+  if (signedIn) {
+    const earlier = history.filter((m) => m.role === 'user').slice(-2, -1)[0]?.content.slice(0, 300) || '';
+    const { plan, sections } = await makePlan(c.env, q, earlier);
+    const may = (m?: string) => !m || can(user!, m, 'view');
+    try {
+      const [rec, doc] = await Promise.all([searchRecords(c.env, user!, plan), searchDocuments(c.env, user!, q, plan.terms, plan.ref)]);
+      total = rec.total; found = doc.passages;
+      results = [...doc.hits.slice(0, 3), ...rec.hits.slice(0, 6)];
+    } catch (e) { console.error('assistant search', e); }
+    // Deep links: the sections the question is about, then the register that holds the matches.
+    for (const k of sections) { const x = SECTIONS[k]; if (may(x.module)) links.push({ label: x.label, to: x.to }); }
+    const reg = plan.registers.find((r) => MODULE_OF_REGISTER[r] && may(MODULE_OF_REGISTER[r]));
+    if (reg) links.push({ label: `${NAME.get(reg)}`, to: `/r/${reg}?year=${plan.year}${plan.won ? `&won=${plan.won}` : ''}` });
   }
 
-  const context = signedIn
-    ? `The user is signed in as ${user!.name} (${user!.role}).` + (results.length
-      ? `\n${total} matching record(s) in total in the registers; the ${results.length} most recent:\n${results.map((r, i) => `${i + 1}. [${r.name}] ${r.title} — ${r.sub}`).join('\n')}\nStart with the total, then summarise what was found; the user can open each result from the list shown under your answer.`
-      : looksLikeSearch(q) ? '\nA register search for this question found no matching records.' : '')
-    : 'The user is a visitor who is not signed in. Do not discuss register contents; point to sign-in or Quick raise where relevant.';
+  const records = results.filter((r) => r.register !== 'DOC');
+  const context = !signedIn
+    ? 'The user is a visitor who is not signed in. Do not discuss register contents; point to sign-in or Quick raise where relevant.'
+    : [`The user is signed in as ${user!.name} (${user!.role}).`,
+      found.length ? `Passages from the ISO QMS documents (cite the document number and page when you use one):\n${found.slice(0, 4).map((p) => `[${p.docNo || p.title}, page ${p.page}] ${p.text.slice(0, 900)}`).join('\n---\n')}` : '',
+      records.length ? `${total} matching record(s) in the registers; some of them:\n${records.map((r, i) => `${i + 1}. [${r.name}] ${r.title} — ${r.sub}`).join('\n')}\nGive the total when the question is about records.` : 'No register record matched.',
+      'Answer only from these facts. If they do not answer the question, say so. Do not write web addresses: the links are shown under your answer.'].filter(Boolean).join('\n\n');
 
   try {
     const text = await runLLM(c.env, [{ role: 'system', content: `${GUIDE}\n\n${context}` }, ...history], undefined, 500);
     const answer = String(text || '').trim();
     if (!answer) throw new Error('empty');
-    return c.json({ answer, links: [], results, source: results.length ? 'search' : 'ai' } satisfies Reply);
+    return c.json({ answer, links, results, source: results.length ? 'search' : 'ai' } satisfies Reply);
   } catch (e) {
     console.error('assistant ai', e);
     // AI unavailable: still give a useful answer.
     const answer = results.length
-      ? `I found ${total} matching record${total > 1 ? 's' : ''}${total > results.length ? `; the ${results.length} most recent are below` : ''}. Open one for the details.`
+      ? `I found ${results.length} matching item${results.length > 1 ? 's' : ''}${total > records.length ? ` (${total} records in total)` : ''}. Open one for the details.`
       : signedIn
         ? `I could not reach the AI service just now. Try the search bar at the top (WON, report number or text), or ask again in a moment. For help, contact ${COORDINATOR}.`
         : `I could not reach the AI service just now. For a login or help with the platform, contact **${COORDINATOR}**. To report something, use **Raise an observation**.`;
-    return c.json({ answer, links: signedIn ? [] : [{ label: 'Raise an observation', to: '/raise' }], results, source: results.length ? 'search' : 'guide' } satisfies Reply);
+    return c.json({ answer, links: signedIn ? links : [{ label: 'Raise an observation', to: '/raise' }], results, source: results.length ? 'search' : 'guide' } satisfies Reply);
   }
 });

@@ -8,7 +8,7 @@ import { exportTable } from '../lib/excel';
 import { COMPANY_NAME } from '../../shared/company';
 
 export const LEVELS: Record<number, string> = {
-  1: 'Level 1 · Policy, Quality Manual & Certificates', 2: 'Level 2 · Procedures (QSP)', 3: 'Level 3 · Work Instructions & Guidelines', 4: 'Level 4 · Formats & Records',
+  1: 'Level 1 · Quality Manual, Policy & Plans', 2: 'Level 2 · Procedures (QSP)', 3: 'Level 3 · Work Instructions, Procedures & Guidelines', 4: 'Level 4 · Forms & Records',
 };
 const CATEGORIES = ['Quality Manual', 'Policy', 'ISO Certificate', 'Quality Certificate', 'ASME Certificate', 'Procedure', 'Work Instruction', 'Guideline', 'Format', 'Plan', 'Manual', 'Quality Memo', 'Client Presentation', 'Capability Statement', 'ASME Structure', 'Other'];
 
@@ -24,7 +24,9 @@ export default function Documents() {
   const [err, setErr] = useState('');
   const load = () => { setErr(''); return api.get('/api/documents').then(setDocs).catch((e) => setErr(e.message || 'Failed to load')); };
   useEffect(() => { load(); }, []);
-  const view = useMemo(() => (docs || []).filter((d) => (tab === 'cert' ? /certificate/i.test(d.category) : String(d.level) === tab && !/certificate/i.test(d.category)) && (!q || JSON.stringify(d).toLowerCase().includes(q.toLowerCase()))), [docs, tab, q]);
+  // Deep link to one document (used by the assistant): ?doc=<id> opens it.
+  useEffect(() => { const id = Number(sp.get('doc')); const d = id && docs?.find((x) => x.id === id); if (d) setOpen(d); }, [sp, !!docs]); // eslint-disable-line react-hooks/exhaustive-deps
+  const view = useMemo(() => (docs || []).filter((d) => (tab === 'all' || (tab === 'cert' ? /certificate/i.test(d.category) : String(d.level) === tab && !/certificate/i.test(d.category))) && (!q || JSON.stringify(d).toLowerCase().includes(q.toLowerCase()))), [docs, tab, q]);
   const soon = (d: any) => d.expiry_date && d.expiry_date < new Date(Date.now() + 90 * 86400000).toISOString().slice(0, 10);
 
   if (!docs) return err ? <ErrorState message={err} onRetry={load} /> : <PageSkeleton />;
@@ -38,23 +40,24 @@ export default function Documents() {
         </div>
       </div>
       <div className="tabs">
+        <button className={tab === 'all' ? 'on' : ''} onClick={() => setTab('all')}>Full register ({docs.length})</button>
         {[1, 2, 3, 4].map((l) => <button key={l} className={tab === String(l) ? 'on' : ''} onClick={() => setTab(String(l))}>{LEVELS[l]} ({docs.filter((d) => d.level === l && !/certificate/i.test(d.category)).length})</button>)}
         <button className={tab === 'cert' ? 'on' : ''} onClick={() => setTab('cert')}>ISO &amp; Quality Certificates ({docs.filter((d) => /certificate/i.test(d.category)).length})</button>
       </div>
       <input style={{ width: 300, marginBottom: 10 }} placeholder="Search documents" value={q} onChange={(e) => setQ(e.target.value)} />
       <div className="grid-wrap">
-        <table className="grid"><thead><tr><th>Doc No.</th><th>Title</th><th>Category</th><th>Entity</th><th>Issue</th><th>Current Rev</th><th>Rev Date</th>{tab === 'cert' && <th>Expiry</th>}<th>Revisions</th><th>Status</th><th>File</th></tr></thead>
+        <table className="grid"><thead><tr><th>Doc No.</th><th>Title</th><th>Level</th><th>Category</th><th>Entity</th><th>Issue</th><th>Current Rev</th><th>Rev Date</th>{tab === 'cert' && <th>Expiry</th>}<th>Revisions</th><th>Status</th><th>File</th></tr></thead>
           <tbody>{view.map((d) => (
             <tr key={d.id} onClick={() => setOpen(d)}>
-              <td><b>{d.doc_no}</b></td><td>{d.title}</td><td>{d.category}</td><td>{d.entity === 'TRAGS' ? COMPANY_NAME : d.entity}</td><td>{d.issue_no}</td><td>{d.rev}</td><td>{fmtDate(d.rev_date)}</td>
+              <td><b>{d.doc_no}</b></td><td>{d.title}</td><td className="num">{d.level}</td><td>{d.category}</td><td>{d.entity === 'TRAGS' ? COMPANY_NAME : d.entity}</td><td>{d.issue_no}</td><td>{d.rev}</td><td>{fmtDate(d.rev_date)}</td>
               {tab === 'cert' && <td className={soon(d) ? 'flag' : ''}>{fmtDate(d.expiry_date)}</td>}
               <td className="num">{d.revisions}</td><td>{statusChip(d.status)}</td>
               <td>{d.r2_key && <a href={fileUrl(d.r2_key)} target="_blank" onClick={(e) => e.stopPropagation()}>View</a>}</td>
             </tr>))}</tbody></table>
-        {!view.length && <div className="empty">No documents in this level yet.</div>}
+        {!view.length && <div className="empty">No documents match.</div>}
       </div>
       {open && <DocDrawer id={open.id} onClose={() => { setOpen(null); load(); }} />}
-      {newDoc && <NewDocs level={tab === 'cert' ? 1 : Number(tab)} cert={tab === 'cert'} onClose={() => { setNewDoc(false); load(); }} />}
+      {newDoc && <NewDocs level={Number(tab) || 1} cert={tab === 'cert'} onClose={() => { setNewDoc(false); load(); }} />}
     </div>
   );
 }

@@ -5,6 +5,7 @@ import { Drawer, Spinner, Confirm } from '../components/ui';
 import { MODULES, ACTIONS, type RegisterConfig, type Column } from '../../shared/registers';
 import { forgetLogo } from '../components/Brand';
 import { listPdfFields, F271_DEFAULT_MAP, type FieldMapEntry } from '../lib/forms';
+import SyncStatus from '../components/SyncStatus';
 
 const TABS = ['Users', 'Roles & permissions', 'Registers', 'Numbering', 'Form templates', 'Settings', 'Audit log'] as const;
 
@@ -266,6 +267,7 @@ function Settings() {
         <button className="primary" style={{ marginTop: 12 }} onClick={save}>Save targets</button>
       </div>
       <ImportStatus />
+      <SyncStatus />
       <SyncKey />
       <div className="card">
         <h2>Branding and public showcase page</h2>
@@ -304,7 +306,7 @@ function SyncKey() {
   return (
     <div className="card">
       <h2>Register auto-sync from the QA/QC PC</h2>
-      <div className="small">A script on the QA/QC PC uploads changed Excel registers every 30 minutes. It only adds new rows and updates changed ones; it never deletes or closes records, and every change shows in record history as "Register sync (PC)".</div>
+      <div className="small">A script on the QA/QC PC uploads changed Excel registers every day at 1:00 PM (RFI and Welding monthly, from the 15th). It only adds new rows and updates changed ones; it never deletes or closes records, and every change shows in record history as "Register sync (PC)".</div>
       <div className="small" style={{ margin: '8px 0' }}>Status: <b>{st.enabled ? 'On' : 'Off'}</b>{L && <> · last run {new Date(L.at).toLocaleString('en-GB')}: {L.register} ({L.inserted ?? 0} new, {L.updated ?? 0} updated, {L.unchanged ?? 0} unchanged)</>}</div>
       {key && <div className="card" style={{ background: 'var(--sky)', marginBottom: 8 }}><b>Copy this key now; it is shown only once.</b> Paste it when the PC setup script asks for it.<div style={{ fontFamily: 'monospace', wordBreak: 'break-all', marginTop: 6, userSelect: 'all' }}>{key}</div>
         <button className="sm" style={{ marginTop: 6 }} onClick={() => navigator.clipboard?.writeText(key).then(() => toast('Key copied.'))}>Copy key</button></div>}

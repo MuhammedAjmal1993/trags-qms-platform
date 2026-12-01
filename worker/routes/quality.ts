@@ -57,14 +57,58 @@ qualityRoutes.get('/audit-hub', async (c) => {
   });
 });
 
-// ---------- QMS performance monitoring mechanism ----------
+// Evaluation methodology for the Quality Performer of the Year, as supplied by QA/QC (sections A to F).
+// Keep the wording to that document; do not add criteria that are not in it.
+const ELEMENTS = [
+  { name: 'Objectives', expect: ['To be complied 100% as per assigned objective (if not specifically assigned, HOD/PM shall establish the objective at the start of the year to meet company goals).'] },
+  { name: 'Trainings', expect: ['To be carried out on time as per the approved training plan or to be identified by the HOD (if not specifically assigned, HOD/PM shall establish the training plan).'] },
+  { name: 'Providing the disposition to NCR/deviation of QMS', expect: ['Within 7 days of receipt.'] },
+  { name: 'Corrective Action Adherence', expect: ['Implementation of the action plan in the system within the agreed timeframe with the auditor.'] },
+  { name: 'Internal NCR raised within department/Projects', expect: ['Identifying non-compliance within the department or operation and getting it corrected internally.'] },
+  { name: 'Risk (Montecarlo)', expect: ['Complying with risk review cycles and closing the open mitigation action within the agreed time.'] },
+  { name: 'Significant Lesson Learnt Identification', expect: ['Identifying and recording lessons learnt within the department, and/or', 'Identifying and recording lessons learnt on completion of each project (WON).'] },
+];
+const lead = (department: string, name: string) => ({ department, lead: name });
+const METHODOLOGY = {
+  award: 'Quality Performer of the Year',
+  statement: 'The best complier (Department / Project) to the established elements will be honored as',
+  elements: ELEMENTS,
+  scoring: [
+    { outcome: 'Full Compliance', distribution: '100%', score: 4 },
+    { outcome: 'Near to Full Compliance', distribution: '80% to below 100%', score: 3 },
+    { outcome: 'Partial Compliance', distribution: '50% to below 80%', score: 2 },
+    { outcome: 'Minimal Compliance', distribution: 'Above 0% to below 50%', score: 1 },
+    { outcome: 'No Action Taken', distribution: '0%', score: 0 },
+  ],
+  measuring: 'At the end of each year the data is to be filled by the Department / Project Head and provided to the QA/QC Manager.',
+  evaluation: {
+    note: 'Summarized by the QA/QC Manager for GM review.',
+    year: '2024',
+    participants: [
+      lead('Estimation', 'Faheem Anjum'), lead('HR', 'Elie Azzi'), lead('Planning', 'Manoj Thoppil'), lead('Plant', 'Kishore Prakashan'),
+      lead('Procurement', 'Mohamed Aznaz'), lead('Proposals & Contracts', 'Anthony Philips & Muhammed Ibrahim'), lead('Quality', 'Rajesh Verma'),
+      lead('ROADS', 'Samir Sayed'), lead('SAFETY/HSE', 'Shaju Joseph'), lead('Store', 'Shekar A'), lead('TSS', 'Philip Jreije'),
+      lead('Fabrication Shop', 'A.K. Nayak'), lead('Projects', 'A.K. Nayak'), lead('Projects', 'Ahmad Abdallah'), lead('Projects', 'Ashok Kumar'),
+      lead('Projects', 'Devarajan Rajendran'), lead('Projects', 'Jad Azar'), lead('Projects', 'M.S. Rao'), lead('Projects', 'Naresh'), lead('Projects', 'Nshaat Hafez'),
+      lead('Projects', 'Romeo Dele Rosa'), lead('Projects', 'Sanoj Varghese'),
+      lead('Projects – NOC', 'Rohit Radhamohanan'),
+    ],
+  },
+  // Project-level roles added by QA/QC. They take part as project leads only, never as a department head.
+  projectManagers: [
+    { name: 'Rohit Radhamohanan', role: 'NOC Project Manager', scope: 'Project level' },
+    { name: 'Jad Azar', role: 'Project Manager', scope: 'Project level only' },
+  ],
+  nomination: 'By the General Manager.',
+  announcement: [
+    'Names of achievers and their Department / Project will be displayed in the Main Office on a plaque.',
+    'Names of achievers and their Department / Project will be circulated within the organization.',
+  ],
+};
+
+// ---------- Welder award and lessons wording (Quality Initiatives page) ----------
 // Wording is taken from the controlled source named in `source`; do not add steps that are not in it.
 const MECHANISM = {
-  performerElements: {
-    source: 'MRM 26/02 (13-Oct-2026), slide "TRAGS Quality Performer Award"',
-    system: ['Objectives', 'Training plan adherence', 'NCR disposition within 7 days', 'Corrective action adherence', 'Internal NCR raised', 'Risk management (Monte Carlo)', 'Lessons learnt identification'],
-    booster: ['Internal NCR raised', 'Trainings to workforce', 'Risk identification to prevent and enhance business operation'],
-  },
   welderAward: {
     source: 'MRM 26/02 (13-Oct-2026), slide "TRAGS Monthly Welder Award"',
     criteria: [
@@ -80,10 +124,6 @@ const MECHANISM = {
       { t: 'Recognition', d: 'Each selected welder receives a Certificate of Appreciation and a cash voucher from Top Management.' },
     ],
     communication: ['Nominations are received from multiple project sites and workshops of Trading and Agency Services Limited Company W.L.L.', 'Award recipients and award details are communicated through TRAGS Times and site notice boards.'],
-  },
-  review: {
-    source: 'MRM 26/02 (13-Oct-2026), closing slides',
-    next: 'MRM 27/01, full-year review January to December 2026, tentatively February 2027.',
   },
   lessons: {
     source: 'MRM 26/02 (13-Oct-2026), "Changes that could affect the QMS", item 04',
@@ -112,13 +152,11 @@ qualityRoutes.get('/monitoring', async (c) => {
   const res = await db.batch([
     db.prepare(`SELECT a.id, a.r2_key, json_extract(r.data,'$.title') AS title FROM attachments a JOIN records r ON r.id = a.record_id
       WHERE r.register='PHO' AND r.deleted=0 AND a.mime LIKE 'image/%' AND json_extract(r.data,'$.title') LIKE 'Quality Performer of the Year %' ORDER BY r.id, a.id`),
-    db.prepare("SELECT id, report_no AS no, plan_date AS planned, actual_date AS held, status FROM records WHERE register='MRM' AND deleted=0 ORDER BY plan_date DESC LIMIT 6"),
   ]);
   const photos = res[0].results as { id: number; r2_key: string; title: string }[];
   return c.json({
     mechanism: MECHANISM,
-    targets: await kpiTargets(db),
-    reviews: res[1].results,
+    methodology: METHODOLOGY,
     performer: { ...PERFORMER, editions: PERFORMER.editions.map((e) => ({ ...e, photos: photos.filter((p) => p.title.startsWith(`Quality Performer of the Year ${e.year}`)) })) },
   });
 });

@@ -186,4 +186,12 @@ export const MIGRATIONS: { id: number; sql: string[] }[] = [
       `CREATE INDEX IF NOT EXISTS ix_records_uid ON records(register, uid) WHERE uid IS NOT NULL`,
     ],
   },
+  {
+    // Text passages of the ISO QMS documents, for the assistant. vec is filled in by the background job.
+    id: 5,
+    sql: [
+      `CREATE TABLE IF NOT EXISTS doc_chunks (id INTEGER PRIMARY KEY AUTOINCREMENT, document_id INTEGER NOT NULL, page INTEGER NOT NULL, text TEXT NOT NULL, vec BLOB)`,
+      `CREATE INDEX IF NOT EXISTS ix_chunk_todo ON doc_chunks(id) WHERE vec IS NULL`,
+    ],
+  },
 ];

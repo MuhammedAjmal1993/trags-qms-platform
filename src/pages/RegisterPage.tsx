@@ -103,7 +103,14 @@ export default function RegisterPage() {
     if (y !== year) setYear0(y);
   }, [sp]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { api.get('/api/stats/filters').then((f) => setWos(f.workorders)).catch(() => {}); }, []);
-  useEffect(() => { const id = sp.get('id'); if (id && rows.length) { const r = rows.find((x) => String(x.id) === id); if (r) setOpen(r); } }, [rows, sp]);
+  // Deep link to one record: fetched by itself, so it opens even when it is outside the loaded year or list.
+  useEffect(() => {
+    const id = sp.get('id');
+    if (!id) return;
+    let live = true;
+    api.get(`/api/item/${Number(id)}`).then((r: any) => { if (live && r.register === code && !r.deleted) setOpen(r); }).catch((e) => toast(e.message, 'err'));
+    return () => { live = false; };
+  }, [sp, code]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (sp.get('new')) setOpen('new'); }, [sp]);
 
   const view = useMemo(() => {

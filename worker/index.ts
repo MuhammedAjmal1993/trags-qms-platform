@@ -14,6 +14,8 @@ import { statRoutes } from './routes/stats';
 import { reviewRoutes } from './routes/review';
 import { assistantRoutes } from './routes/assistant';
 import { syncRoutes } from './routes/sync';
+import { syncReportRoutes, syncAdminRoutes } from './routes/syncreport';
+import { embedPending } from './search';
 import { qualityRoutes } from './routes/quality';
 
 const app = new Hono<AppEnv>();
@@ -46,6 +48,7 @@ app.route('/api/public', assistantRoutes);
 app.route('/api/auth', authRoutes);
 // Register auto-sync from the QA/QC PC: authenticated by the sync key, not a session (see routes/sync.ts).
 app.route('/api/sync', syncRoutes);
+app.route('/api/sync-report', syncReportRoutes);
 
 // Everything below requires a signed-in user.
 app.use('/api/*', async (c, next) => {
@@ -57,6 +60,7 @@ app.use('/api/*', async (c, next) => {
 });
 
 app.route('/api/admin', adminRoutes);
+app.route('/api/admin', syncAdminRoutes);
 app.route('/api/uploads', ingestRoutes);
 app.route('/api/stats', statRoutes);
 app.route('/api/quality', qualityRoutes);
@@ -77,6 +81,7 @@ export default {
     ctx.waitUntil((async () => {
       await ensureSchema(env);
       await importStep(env, 2);
+      await embedPending(env);
     })());
   },
 };

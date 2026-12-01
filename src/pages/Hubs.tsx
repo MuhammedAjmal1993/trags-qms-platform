@@ -135,6 +135,7 @@ export function OrgChart() {
   const { rows, error, reload } = useRows('PPL');
   const [site, setSite] = useState('');
   const [issuedOpen, setIssuedOpen] = useState(false);
+  const [closed, setClosed] = useState<Set<string>>(new Set());
   // The signed-off chart image from the Document Library, shown beside the live chart (hidden without access).
   const { data: docs } = useSWR<any[]>('/api/documents');
   if (!rows) return error ? <ErrorState message={error} onRetry={reload} /> : <Spinner />;
@@ -176,14 +177,24 @@ export function OrgChart() {
   const leavers = rows.filter((r) => (r.data.exit_date || '') >= since);
   const sites = [...new Set(rows.map((r) => r.data.site).filter(Boolean))].sort();
   const count = (k: string) => Object.entries(active.reduce((m: any, r) => { const v = r.data[k] || '(blank)'; m[v] = (m[v] || 0) + 1; return m; }, {})).sort((a: any, b: any) => b[1] - a[1]);
-  const Node = ({ r, depth }: { r: any; depth: number }) => (
-    <li>
-      <div className={`onode ${r.box ? 'obox' : ''}`} {...(r.box ? {} : pressable(() => nav(`/r/PPL?id=${r.id}&year=`)))}>
-        <b>{r.data.name}</b><div className="small">{r.data.designation}</div><div className="muted small">{[r.data.discipline, r.data.site].filter(Boolean).join(' · ')}</div>
-      </div>
-      {(kids.get(key(r)) || []).length > 0 && depth < 6 && <ul>{kids.get(key(r))!.map((k) => <Node key={k.id} r={k} depth={depth + 1} />)}</ul>}
-    </li>
-  );
+  const toggle = (id: string) => setClosed((c) => { const n = new Set(c); if (!n.delete(id)) n.add(id); return n; });
+  // A plain function, not a component: expanding a branch must not remount the whole tree.
+  const node = (r: any, depth: number) => {
+    const under = depth < 6 ? kids.get(key(r)) || [] : [];
+    const open = !closed.has(key(r));
+    return (
+      <li key={r.id} className={`l${depth}`} role="treeitem" aria-expanded={under.length ? open : undefined}>
+        <div className="onode-row">
+          {under.length ? <button type="button" className="otoggle" onClick={() => toggle(key(r))} aria-label={`${open ? 'Collapse' : 'Expand'} ${r.data.name}`}>{open ? '−' : '+'}</button> : <span className="otoggle-gap" aria-hidden />}
+          <div className={`onode ${r.box ? 'obox' : ''}`} {...(r.box ? {} : pressable(() => nav(`/r/PPL?id=${r.id}&year=`)))}>
+            <b>{r.data.name}</b><div className="small">{r.data.designation}</div><div className="muted small">{[r.data.discipline, r.data.site].filter(Boolean).join(' · ')}</div>
+            {under.length > 0 && <span className="ocount">{under.length} direct · {size(r)} in team</span>}
+          </div>
+        </div>
+        {under.length > 0 && open && <ul role="group">{under.map((k) => node(k, depth + 1))}</ul>}
+      </li>
+    );
+  };
   return (
     <div ref={ref}>
       <div className="page-head">
@@ -198,7 +209,14 @@ export function OrgChart() {
       </div>
       {!active.length ? <div className="empty">Add people to the QA/QC Resource List (import the inspector master list in the Upload Center) to build the chart.</div> : (
         <>
-          <div className="card org"><ul className="otree">{roots.filter((r) => kids.has(key(r))).map((r) => <Node key={r.id} r={r} depth={0} />)}</ul></div>
+          <div className="card org">
+            <div className="org-tools no-print">
+              <button className="sm" onClick={() => setClosed(new Set())}>Expand all</button>
+              <button className="sm" onClick={() => setClosed(new Set([...kids.keys()].filter((k) => !roots.some((r) => key(r) === k))))}>Collapse to managers</button>
+              <span className="muted small">Colour shows the reporting level. Select a name to open the person's record.</span>
+            </div>
+            <ul className="otree" role="tree" aria-label="Reporting lines">{roots.filter((r) => kids.has(key(r))).map((r) => node(r, 0))}</ul>
+          </div>
           {unplaced.length > 0 && (
             <div className="card" style={{ marginTop: 12 }}>
               <h3>Site inspectors and staff without a recorded line manager ({unplaced.length})</h3>
@@ -227,12 +245,36 @@ export function OrgChart() {
 }
 
 // ---------- Training library ----------
+// The material register has no scope column: a topic that names a project (or project editions) is
+// project-specific, every other topic applies to its department process.
+const PROJECT_TOPIC = /project editions?|\bBMS\b|desalter|\bWWTP\b|\bboiler\b|\bproject (civil|quality plan)/i;
+function TopicSummary({ t, onClose }: { t: any; onClose: () => void }) {
+  const project = PROJECT_TOPIC.test(t.title || '');
+  const area = t.category || 'Other';
+  return (
+    <Modal title={t.title} onClose={onClose}>
+      <dl className="tm-meta">
+        <div><dt>Duration</dt><dd>{t.duration_hrs ? `${t.duration_hrs} h` : 'Not recorded'}</dd></div>
+        <div><dt>Scope</dt><dd>{project ? 'Project-specific' : 'Process-specific'}</dd></div>
+        <div><dt>Process / function</dt><dd>{area}</dd></div>
+        <div><dt>Reference</dt><dd>{t.ref || '–'}</dd></div>
+      </dl>
+      <h3>Overview</h3>
+      <p>{t.overview || `${t.title}. Training material of the ${area} process${t.audience ? `, intended for: ${t.audience}` : ''}.`}</p>
+      <p className="muted small">{[t.level && `Level: ${t.level}`, t.format && `Format: ${t.format}`, t.owner && `Owner: ${t.owner}`, t.status && `Status: ${t.status}`, t.tags].filter(Boolean).join(' · ')}</p>
+      <p className="muted small">Scope is read from the topic title; the material register does not record it.</p>
+      {/^https?:/.test(t.link || '') ? <a className="btn" href={t.link} target="_blank" rel="noreferrer">Open material</a> : t.link ? <p className="small">Location: {t.link}</p> : null}
+    </Modal>
+  );
+}
+
 export function Library() {
   const { can } = useApp();
   const nav = useNavigate();
   const { rows, error, reload } = useRows('TLB');
   const [q, setQ] = useState('');
   const [cat, setCat] = useState('');
+  const [topic, setTopic] = useState<any>(null);
   if (!rows) return error ? <ErrorState message={error} onRetry={reload} /> : <Spinner />;
   const cats = Object.entries(rows.reduce((m: any, r) => { const c = r.data.category || 'Other'; m[c] = (m[c] || 0) + 1; return m; }, {})).sort((a: any, b: any) => b[1] - a[1]);
   const view = rows.filter((r) => (!cat || (r.data.category || 'Other') === cat) && (!q || JSON.stringify(r.data).toLowerCase().includes(q.toLowerCase())) && r.data.status !== 'Archived');
@@ -249,7 +291,7 @@ export function Library() {
       </div>
       <div className="cards">
         {view.slice(0, 300).map((r) => (
-          <div key={r.id} className="card libcard" onClick={() => nav(`/r/TLB?id=${r.id}`)}>
+          <div key={r.id} className="card libcard" aria-haspopup="dialog" {...pressable(() => setTopic(r))}>
             <div className="row" style={{ justifyContent: 'space-between' }}><span className="chip">{r.data.category || 'Other'}</span><span className="muted small">{r.data.format} {r.data.duration_hrs ? `· ${r.data.duration_hrs} h` : ''}</span></div>
             <h3 style={{ margin: '8px 0 4px' }}>{r.data.title}</h3>
             <div className="muted small">{r.data.ref} {r.data.level ? `· ${r.data.level}` : ''} {r.data.audience ? `· ${r.data.audience}` : ''}</div>
@@ -258,6 +300,7 @@ export function Library() {
         ))}
       </div>
       {!view.length && <div className="empty">No materials match. Import the training library list in the Upload Center, or add materials one by one.</div>}
+      {topic && <TopicSummary t={topic.data} onClose={() => setTopic(null)} />}
     </div>
   );
 }
