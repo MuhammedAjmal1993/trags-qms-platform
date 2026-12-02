@@ -194,4 +194,16 @@ export const MIGRATIONS: { id: number; sql: string[] }[] = [
       `CREATE INDEX IF NOT EXISTS ix_chunk_todo ON doc_chunks(id) WHERE vec IS NULL`,
     ],
   },
+  {
+    // Meaning vectors of register records, for the assistant's semantic search (filled by the background job).
+    // One row per record. rec_redo lists records whose text changed after they were embedded.
+    id: 6,
+    sql: [
+      // h0..h11: the sign bits of the 384 dimensions (first-pass match in the worker, a few numbers per record); vec: the full vector, used only to re-rank the best few.
+      `CREATE TABLE IF NOT EXISTS rec_vec (register TEXT NOT NULL, record_id INTEGER NOT NULL, h0 INTEGER, h1 INTEGER, h2 INTEGER, h3 INTEGER, h4 INTEGER, h5 INTEGER, h6 INTEGER, h7 INTEGER, h8 INTEGER, h9 INTEGER, h10 INTEGER, h11 INTEGER, vec BLOB NOT NULL, PRIMARY KEY (register, record_id)) WITHOUT ROWID`,
+      `CREATE TABLE IF NOT EXISTS rec_redo (id INTEGER PRIMARY KEY)`,
+      `CREATE TRIGGER IF NOT EXISTS trg_rec_text_changed AFTER UPDATE OF data ON records WHEN OLD.data IS NOT NEW.data AND NEW.deleted = 0
+        BEGIN INSERT OR IGNORE INTO rec_redo (id) SELECT NEW.id WHERE EXISTS (SELECT 1 FROM rec_vec WHERE register = NEW.register AND record_id = NEW.id); END`,
+    ],
+  },
 ];

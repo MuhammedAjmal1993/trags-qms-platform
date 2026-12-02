@@ -68,7 +68,7 @@ const ELEMENTS = [
   { name: 'Risk (Montecarlo)', expect: ['Complying with risk review cycles and closing the open mitigation action within the agreed time.'] },
   { name: 'Significant Lesson Learnt Identification', expect: ['Identifying and recording lessons learnt within the department, and/or', 'Identifying and recording lessons learnt on completion of each project (WON).'] },
 ];
-const lead = (department: string, name: string) => ({ department, lead: name });
+const lead = (department: string, name: string, role = '') => ({ department, lead: name, role });
 const METHODOLOGY = {
   award: 'Quality Performer of the Year',
   statement: 'The best complier (Department / Project) to the established elements will be honored as',
@@ -89,16 +89,11 @@ const METHODOLOGY = {
       lead('Procurement', 'Mohamed Aznaz'), lead('Proposals & Contracts', 'Anthony Philips & Muhammed Ibrahim'), lead('Quality', 'Rajesh Verma'),
       lead('ROADS', 'Samir Sayed'), lead('SAFETY/HSE', 'Shaju Joseph'), lead('Store', 'Shekar A'), lead('TSS', 'Philip Jreije'),
       lead('Fabrication Shop', 'A.K. Nayak'), lead('Projects', 'A.K. Nayak'), lead('Projects', 'Ahmad Abdallah'), lead('Projects', 'Ashok Kumar'),
-      lead('Projects', 'Devarajan Rajendran'), lead('Projects', 'Jad Azar'), lead('Projects', 'M.S. Rao'), lead('Projects', 'Naresh'), lead('Projects', 'Nshaat Hafez'),
+      lead('Projects', 'Devarajan Rajendran'), lead('Projects', 'Jad Azar', 'Project Manager'), lead('Projects', 'M.S. Rao'), lead('Projects', 'Naresh'), lead('Projects', 'Nshaat Hafez'),
       lead('Projects', 'Romeo Dele Rosa'), lead('Projects', 'Sanoj Varghese'),
-      lead('Projects – NOC', 'Rohit Radhamohanan'),
+      lead('Projects – NOC', 'Rohit Radhamohanan', 'NOC Project Manager'),
     ],
   },
-  // Project-level roles added by QA/QC. They take part as project leads only, never as a department head.
-  projectManagers: [
-    { name: 'Rohit Radhamohanan', role: 'NOC Project Manager', scope: 'Project level' },
-    { name: 'Jad Azar', role: 'Project Manager', scope: 'Project level only' },
-  ],
   nomination: 'By the General Manager.',
   announcement: [
     'Names of achievers and their Department / Project will be displayed in the Main Office on a plaque.',

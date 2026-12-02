@@ -26,7 +26,7 @@ export const NAV: NavGroup[] = [
     r('FND', 'Findings (NCR / CAR / OBS)', 'findings', AlertTriangle),
     { label: 'Review queue (raised)', to: '/review', module: 'findings', icon: Inbox, badge: 'review' },
     { label: 'Disposition & RCA', to: '/disposition', module: 'findings', icon: Wrench },
-    r('CFB', 'Customer Feedback', 'feedback', MessageSquareHeart),
+    { ...r('CFB', 'Customer Feedback', 'feedback', MessageSquareHeart), to: '/feedback' },
     r('LLR', 'Lessons Learnt', 'findings', BookOpen),
   ] },
   { id: 'h3', label: 'Inspection & Welding', color: '#fbbf24', items: [

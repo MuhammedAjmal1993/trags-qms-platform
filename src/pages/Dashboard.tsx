@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Target, Camera, Presentation, ClipboardX, AlertTriangle, Clock4, MessageSquareWarning, Flame, CalendarRange, Filter, RotateCcw, ClipboardCheck, Search, GraduationCap, LayoutGrid, PackageCheck, MessageSquareHeart, Award, History } from 'lucide-react';
+import { Camera, Presentation, ClipboardX, AlertTriangle, Clock4, MessageSquareWarning, Flame, CalendarRange, RotateCcw, ClipboardCheck, Search, GraduationCap, LayoutGrid, PackageCheck, MessageSquareHeart, Award, History } from 'lucide-react';
 import { qs, useSWR } from '../api';
 import { useApp } from '../ctx';
 import { ChartCard, BarChart, LineChart, DonutChart, Ring, TYPE_COLORS, snapshot, exportChartsToPptx } from '../components/Charts';
 import { pct, Spinner, statusChip, Stat, CountUp, PageSkeleton, ErrorState, Scorecard, ScoreRow, YearChips, CURRENT_YEAR, isPastYear, useRemembered } from '../components/ui';
 import { MONTHS } from '../../shared/registers';
 import { fmtDate } from '../../shared/logic';
+import { Objectives, AuditBlock, FindingsBlock } from './ExecDash';
 import { WeldingTab, RfiTab, NfiTab, TrainingTab, FeedbackTab, AwardsTab, TrendTab, AuditSummary } from './DashSections';
 
 export function monthsBetween(from: string, to: string): string[] {
@@ -49,21 +50,18 @@ export function FilterBar({ f, setF, opts }: ReturnType<typeof useFilters>) {
   const reset = () => setF({ from: `${CURRENT_YEAR}-01-01`, to: `${CURRENT_YEAR}-12-31`, client: '', won: '', extint: '' });
   const y = f.from.slice(0, 4);
   return (
-    <div className="card no-print" style={{ padding: '10px 12px', marginBottom: 14 }}>
-      <div className="row" style={{ justifyContent: 'space-between', marginBottom: 8 }}>
+    <div className="card no-print dash-filters">
+      <div className="row" style={{ alignItems: 'flex-end', gap: 8 }}>
         <YearChips value={f.from.slice(0, 4) === f.to.slice(0, 4) ? y : ''} onChange={setYear} />
-        {isPastYear(f.from) && f.from.slice(0, 4) === f.to.slice(0, 4) && <span className="past-note">{y} is a completed year: all items are shown as completed or closed.</span>}
+        <label className="f">From<input type="date" value={f.from} onChange={(e) => setF({ ...f, from: e.target.value })} /></label>
+        <label className="f">To<input type="date" value={f.to} onChange={(e) => setF({ ...f, to: e.target.value })} /></label>
+        <label className="f">Client<select value={f.client} onChange={(e) => setF({ ...f, client: e.target.value })}><option value="">All clients</option>{opts.clients.map((c) => <option key={c}>{c}</option>)}</select></label>
+        <label className="f">Work order<input list="dash-won" value={f.won} placeholder="All" onChange={(e) => setF({ ...f, won: e.target.value.trim() })} style={{ width: 110 }} />
+          <datalist id="dash-won">{opts.workorders.map((w: any) => <option key={w.won} value={w.won}>{[w.client, w.title].filter(Boolean).join(' · ').slice(0, 80)}</option>)}</datalist></label>
+        <label className="f">Ext/Int<select value={f.extint} onChange={(e) => setF({ ...f, extint: e.target.value })}><option value="">All</option><option>EXTERNAL</option><option>INTERNAL</option></select></label>
+      <button className="ghost sm" onClick={reset} title="Reset filters" aria-label="Reset filters"><RotateCcw size={14} /></button>
       </div>
-    <div className="row" style={{ alignItems: 'flex-end' }}>
-      <span className="row muted small" style={{ alignSelf: 'center', gap: 4 }}><Filter size={14} /> Filters</span>
-      <label className="f">From<input type="date" value={f.from} onChange={(e) => setF({ ...f, from: e.target.value })} /></label>
-      <label className="f">To<input type="date" value={f.to} onChange={(e) => setF({ ...f, to: e.target.value })} /></label>
-      <label className="f">Client<select value={f.client} onChange={(e) => setF({ ...f, client: e.target.value })}><option value="">All clients</option>{opts.clients.map((c) => <option key={c}>{c}</option>)}</select></label>
-      <label className="f">Work order<input list="dash-won" value={f.won} placeholder="All" onChange={(e) => setF({ ...f, won: e.target.value.trim() })} style={{ width: 120 }} />
-        <datalist id="dash-won">{opts.workorders.map((w: any) => <option key={w.won} value={w.won}>{[w.client, w.title].filter(Boolean).join(' · ').slice(0, 80)}</option>)}</datalist></label>
-      <label className="f">Ext/Int<select value={f.extint} onChange={(e) => setF({ ...f, extint: e.target.value })}><option value="">All</option><option>EXTERNAL</option><option>INTERNAL</option></select></label>
-      <button className="ghost sm" onClick={reset} title="Reset filters"><RotateCcw size={14} /> Reset</button>
-    </div>
+      {isPastYear(f.from) && f.from.slice(0, 4) === f.to.slice(0, 4) && <div className="past-note" style={{ marginTop: 6 }}>{y} is a completed year: all items are shown as completed or closed.</div>}
     </div>
   );
 }
@@ -111,7 +109,6 @@ export default function Dashboard() {
   const fRow = (t: string) => d.findings.totals.find((r: any) => r.t === t) || { n: 0, closed: 0 };
   const fTot = (t: string) => Number(fRow(t).n || 0), fClosed = (t: string) => Number(fRow(t).closed || 0), fOpen = (t: string) => fTot(t) - fClosed(t);
   const crit = (c: string) => d.findings.heat.filter((r: any) => r.c === c).reduce((a: number, r: any) => a + r.n, 0);
-  const mx = (sub: string, key: 'planned' | 'actual' | 'pending') => d.audits.matrix.filter((r: any) => !sub || r.k === sub).reduce((a: number, r: any) => a + Number(r[key] || 0), 0);
 
   const auditPlanVsDone = <ChartCard title="Audits planned vs conducted" sub="By plan month · click a bar for the audit plan"><BarChart onPick={(l) => nav(`/r/AUD?year=${yearOf(l)}`)} labels={months.map(mLabel)} series={[{ label: 'Planned', data: months.map((m) => by(d.audits.byMonth, m, 'planned')), color: '#c7dcf5' }, { label: 'Conducted', data: months.map((m) => by(d.audits.byMonth, m, 'conducted')), color: '#1f5fbf' }]} /></ChartCard>;
   const findingsByMonth = <ChartCard title="Findings raised by month" sub="NCR / Observation · click to open"><BarChart stacked onPick={(l, t) => nav(`/r/FND?q=${encodeURIComponent(t)}&year=${yearOf(l)}`)} labels={months.map(mLabel)} series={['NCR', 'OBSERVATION'].map((t) => ({ label: t, data: fType(t), color: TYPE_COLORS[t] }))} /></ChartCard>;
@@ -134,14 +131,13 @@ export default function Dashboard() {
 
       {tab === 'overview' && (
         <div className="stagger" key="ov">
-          <KpiTargets k={k} t={d.targets} onOpen={(to) => nav(to)} />
-          <ScoreRow label="Status">
-            <Stat tone={k.audits_overdue ? 'red' : 'blue'} pulse={!!k.audits_overdue} n={<CountUp value={k.audits_overdue} />} t="Audits overdue" d={`${k.audits_conducted} of ${k.audits_planned} conducted`} onClick={go('/r/AUD')} />
-            <Stat tone="blue" n={<CountUp value={k.ncr} />} t="NCR count" d={`${fOpen('NCR')} open`} onClick={go(`/r/FND?q=NCR&year=${yr}`)} />
-            <Stat tone="blue" n={<CountUp value={k.obs} />} t="Observation count" d={`${fOpen('OBSERVATION')} open`} onClick={go(`/r/FND?q=OBSERVATION&year=${yr}`)} />
-            <Stat tone={k.aging?.over90 ? 'red' : 'blue'} pulse={!!k.aging?.over90} n={<CountUp value={k.aging?.over90 ?? 0} />} t="Open over 90 days" d={`${k.aging?.open ?? 0} open in total`} onClick={go('/disposition')} />
-            <Stat tone={k.complaints_open ? 'amber' : 'blue'} n={<CountUp value={k.complaints_open} />} t="Open complaints" d={`${k.feedback_total} feedback records`} onClick={go('/r/CFB')} />
-          </ScoreRow>
+          <div className="ex">
+            <Objectives k={k} t={d.targets} onOpen={(to) => nav(to)} />
+            <div className="ex-grid">
+              <AuditBlock d={d} k={k} onOpen={(to) => nav(to)} />
+              <FindingsBlock k={k} ncrOpen={fOpen('NCR')} obsOpen={fOpen('OBSERVATION')} onOpen={(to) => nav(to)} yr={yr} />
+            </div>
+          </div>
           <h2 className="sec-h">Trends</h2>
           <div className="cards wide">
             {findingsByMonth}
@@ -172,19 +168,7 @@ export default function Dashboard() {
 
       {tab === 'audits' && (
         <div className="stagger" key="au">
-          {(['planned', 'actual', 'pending'] as const).map((key) => (
-            <ScoreRow key={key} label={key === 'planned' ? 'Planned' : key === 'actual' ? 'Actual (conducted)' : 'Pending'}>
-              <Stat tone={key === 'pending' && mx('', key) ? 'amber' : key === 'actual' ? 'grey' : 'blue'} n={<CountUp value={mx('', key)} />} t="Total" onClick={go(`/r/AUD?year=${yr}`)} />
-              {['Audit', 'Surveillance', 'QWA'].map((s) => <Stat key={s} tone={key === 'pending' && mx(s, key) ? 'amber' : key === 'actual' ? 'grey' : 'blue'} n={<CountUp value={mx(s, key)} />} t={s} />)}
-            </ScoreRow>
-          ))}
-          <ScoreRow label="Schedule">
-            <Scorecard label="Audit completion" value={pct(k.audit_completion)} bar={k.audit_completion} target={tgt(k.audit_completion, d.targets.audit_completion, true)} />
-            <Stat tone={k.audits_overdue ? 'red' : 'blue'} n={<CountUp value={k.audits_overdue} />} t="Overdue" onClick={go('/r/AUD')} />
-            <Stat tone="amber" n={<CountUp value={d.audits.due?.d7 ?? 0} />} t="Due in next 7 days" onClick={go('/r/AUD')} />
-            <Stat tone="blue" n={<CountUp value={d.audits.due?.d30 ?? 0} />} t="Due in next 30 days" onClick={go('/r/AUD')} />
-            <Stat tone="grey" n={<CountUp value={d.audits.due?.done10 ?? 0} />} t="Done in last 10 days" onClick={go('/r/AUD')} />
-          </ScoreRow>
+          <div className="ex" style={{ marginBottom: 12 }}><AuditBlock d={d} k={k} onOpen={(to) => nav(to)} /></div>
           <div className="cards wide" style={{ marginBottom: 14 }}>
             <div className="card chart-card" data-title="Planned / Actual / Pending by audit type">
               <h3>Planned / Actual / Pending by audit type</h3>
@@ -295,34 +279,4 @@ export function tgt(v: number | null | undefined, t: number | undefined, hi: boo
   if (t === undefined || t === null) return undefined;
   const has = v !== null && v !== undefined && !Number.isNaN(v);
   return { text: `Target ${hi ? '≥' : '≤'} ${pct(t, dp)}`, met: has ? (hi ? v! >= t : v! <= t) : null, mark: hi ? t : 0.5 };
-}
-
-// ---------- Quality objectives: the 7 Looker Studio master scorecards, each against its target ----------
-function KpiTargets({ k, t, onOpen }: { k: any; t: any; onOpen: (to: string) => void }) {
-  const items = [
-    { l: 'Audit completion', v: k.audit_completion, t: t.audit_completion, hi: true, to: '/dashboard?tab=audits' },
-    { l: 'NCR closure rate', v: k.ncr_closure, t: t.ncr_closure, hi: true, to: '/dashboard?tab=findings' },
-    { l: 'Weld repair rate', v: k.repair_rate, t: t.repair_rate, hi: false, dp: 2, to: '/dashboard?tab=welding' },
-    { l: 'RFI rejection rate', v: k.rfi_rejection, t: t.rfi_rejection, hi: false, dp: 2, to: '/dashboard?tab=rfi' },
-    { l: 'Training completion', v: k.training_completion, t: t.training_completion, hi: true, to: '/dashboard?tab=training' },
-    { l: 'Customer satisfaction', v: k.survey_score, t: t.customer_satisfaction, hi: true, to: '/dashboard?tab=feedback' },
-    { l: 'NFI closure rate', v: k.nfi_closure, t: t.nfi_closure, hi: true, to: '/dashboard?tab=nfi' },
-  ];
-  const rated = items.filter((x) => x.v !== null && x.v !== undefined && !Number.isNaN(x.v));
-  const ok = rated.filter((x) => (x.hi ? x.v >= x.t : x.v <= x.t)).length;
-  return (
-    <ScoreRow label={rated.length ? `Quality objectives · ${ok} of ${rated.length} on target` : 'Quality objectives · no data in this period'}>
-      {items.map((x) => {
-        const has = x.v !== null && x.v !== undefined && !Number.isNaN(x.v);
-        const g = tgt(x.v, x.t, x.hi, x.dp ? 1 : 0)!;
-        // Lower-is-better KPIs are drawn on a 0 to 2x target scale so the target sits mid-bar.
-        const max = x.hi ? 1 : (x.t * 2 || 1);
-        return (
-          <Scorecard key={x.l} label={x.l} onClick={() => onOpen(x.to)} tone={g.met === false ? (x.hi ? 'amber' : 'red') : 'blue'}
-            value={has ? <CountUp value={x.v * 100} fmt={(n) => n.toFixed(x.dp || 0) + '%'} /> : '–'}
-            bar={has ? Math.min(1, x.v / max) : null} target={{ ...g, mark: x.t / max }} />
-        );
-      })}
-    </ScoreRow>
-  );
 }

@@ -8,6 +8,7 @@ import { ChartCard, BarChart, LineChart, DonutChart, TYPE_COLORS, PALETTE } from
 import { pct, Stat, Kpi, CountUp, Skeleton, statusChip, Spinner, Drawer, ScoreRow, Scorecard } from '../components/ui';
 import { fmtDate } from '../../shared/logic';
 import { mLabel } from './Dashboard';
+import { Tile, Section } from './ExecDash';
 
 type F = { from: string; to: string; client: string; won: string; extint: string };
 const n0 = (v: unknown) => Math.round(Number(v) || 0).toLocaleString();
@@ -250,33 +251,57 @@ export function TrainingTab({ f, d: main, months }: { f: F; d: any; months: stri
 const SAT = (v: number | null) => v === null ? '–' : v >= 0.9 ? 'Excellent' : v >= 0.8 ? 'Very good' : v >= 0.7 ? 'Good' : v >= 0.5 ? 'Fair' : 'Poor';
 export function FeedbackTab({ f, d: main, months }: { f: F; d: any; months: string[] }) {
   const { data: d } = useSection('feedback', f);
+  const nav = useNavigate();
   if (!d) return <Loading />;
   const s = (k: string) => Number(d.bySub.find((r: any) => r.k === k)?.n ?? 0);
   const total = d.bySub.reduce((a: number, r: any) => a + r.n, 0);
   const score = main.kpi.survey_score;
+  const goal = main.targets?.customer_satisfaction ?? 0.95;
   const subs = d.bySub.map((r: any) => r.k);
+  const kind = (t: string) => (/complaint/i.test(t) ? 'Complaint' : /achiev/i.test(t) ? 'Achievements' : /email/i.test(t) ? 'Email' : 'Survey');
+  const KCOL: Record<string, string> = { Complaint: '#b91c1c', Achievements: '#b45309', Email: '#6d28d9', Survey: '#0f766e' };
+  const col = (t: string) => KCOL[kind(t)];
+  const scored = d.byClient.filter((r: any) => r.score !== null).slice(0, 8);
+  const met = score === null ? null : score >= goal;
   return (
-    <div className="stagger" key="cf">
-      <div className="sc-row">
-        <Stat tone="blue" n={<CountUp value={total} />} t="Feedbacks" icon={bg(MessageSquareHeart)} />
-        <Stat tone="teal" n={<CountUp value={s('Customer Satisfaction Survey')} />} t="Surveys (CSF)" />
-        <Stat tone="violet" n={<CountUp value={s('Email Appreciation')} />} t="Email appreciation" />
-        <Stat tone="amber" n={<CountUp value={s('Achievements')} />} t="Achievements" />
-        <Stat tone={s('Complaint') ? 'red' : 'green'} n={<CountUp value={s('Complaint')} />} t="Complaints" d={`${main.kpi.complaints_open} open`} />
-        <Scorecard label="Score %" value={pct(score, 2)} bar={score} target={{ text: `Target ≥ ${pct(main.targets?.customer_satisfaction ?? 0.95, 0)}`, met: score === null ? null : score >= (main.targets?.customer_satisfaction ?? 0.95), mark: main.targets?.customer_satisfaction ?? 0.95 }} />
-        <Stat tone="blue" n={SAT(score)} t="Satisfaction level" d="From the average survey score" />
+    <div className="ex" key="cf">
+      <div className="ex-cf-top">
+        <Tile tone="blue" label="Feedback received" value={<CountUp value={total} />} sub="In the selected period" />
+        <Tile tone="teal" label="Surveys" value={<CountUp value={s('Customer Satisfaction Survey')} />} sub="Customer satisfaction forms" />
+        <Tile tone="purple" label="Email appreciation" value={<CountUp value={s('Email Appreciation')} />} />
+        <Tile tone="amber" label="Achievements" value={<CountUp value={s('Achievements')} />} />
+        <Tile tone={s('Complaint') ? 'red' : 'green'} label="Complaints" value={<CountUp value={s('Complaint')} />} sub={`${main.kpi.complaints_open} open`} />
+        <Tile tone={met === null ? 'slate' : met ? 'green' : 'red'} label="Satisfaction score" value={pct(score, 1)} bar={score} mark={goal} sub={`${SAT(score)} · target ≥ ${pct(goal, 0)}`} />
       </div>
-      <div className="cards wide">
-        <ChartCard title="Monthly feedback summary">
-          <BarChart stacked labels={months.map(mLabel)} series={subs.map((k: string, i: number) => ({ label: k, color: PALETTE[i % PALETTE.length], data: months.map((m) => Number(d.byMonth.find((r: any) => r.m === m && r.k === k)?.n ?? 0)) }))} />
-        </ChartCard>
-        <ChartCard title="Feedback by type">
-          <DonutChart labels={d.bySub.map((r: any) => r.k)} data={d.bySub.map((r: any) => r.n)} colors={['#64748b', '#1f5fbf', '#f59e0b', '#f43f5e', '#7c3aed']} center="Records" />
-        </ChartCard>
-        <Table title="Client-wise summary" head={['Client', 'Feedback', 'Surveys', 'Avg. survey score']} rows={d.byClient.map((r: any) => [r.k, r.n, r.surveys, r.score === null ? '–' : pct(r.score, 0)])} />
-        <Table title="Process / area summary" head={['Process / area', 'Feedback']} rows={d.byProcess.map((r: any) => [r.k, r.n])} />
-        <Table title="Feedback log" head={['Date', 'Type', 'Client', 'Status']} rows={d.list.map((r: any) => [fmtDate(r.plan_date), r.sub_category, r.client, statusChip(r.status)])} />
+      <div className="ex-cf-grid">
+        <ChartCard title="Feedback by type"><DonutChart labels={d.bySub.map((r: any) => r.k)} data={d.bySub.map((r: any) => r.n)} colors={d.bySub.map((r: any) => col(r.k))} center="Records" /></ChartCard>
+        <ChartCard title="Monthly feedback" sub="Stacked by type"><BarChart stacked labels={months.map(mLabel)} series={subs.map((k: string) => ({ label: k, color: col(k), data: months.map((m) => Number(d.byMonth.find((r: any) => r.m === m && r.k === k)?.n ?? 0)) }))} /></ChartCard>
+        <div className="card chart-card" data-title="Survey score by client">
+          <h3>Survey score by client</h3>
+          <div className="ex-cscore">
+            {scored.map((r: any) => <div key={r.k} className="ex-cs"><span className="n" title={r.k}>{r.k}</span><span className="m"><i style={{ width: `${Math.min(100, r.score * 100)}%`, background: r.score >= goal ? '#15803d' : '#b91c1c' }} /></span><span className="p">{pct(r.score, 0)}</span></div>)}
+            {!scored.length && <div className="empty">No survey scores in this period.</div>}
+          </div>
+        </div>
+        <ChartCard title="Process / area" sub="Where feedback is about"><BarChart horizontal labels={d.byProcess.map((r: any) => r.k)} series={[{ label: 'Feedback', data: d.byProcess.map((r: any) => r.n), color: '#1d4ed8' }]} /></ChartCard>
+        <Table title="Client-wise summary" head={['Client', 'Feedback', 'Surveys', 'Avg. score']} rows={d.byClient.map((r: any) => [r.k, r.n, r.surveys, r.score === null ? '–' : pct(r.score, 0)])} />
+        <div className="card chart-card" data-title="Complaints">
+          <h3>Complaints and open items</h3>
+          {d.list.filter((r: any) => kind(r.sub_category) === 'Complaint').slice(0, 6).map((r: any) => <button key={r.id} type="button" className="ex-vc Complaint" style={{ width: '100%', marginBottom: 6 }} onClick={() => nav(`/r/CFB?id=${r.id}&year=`)}><span className="t"><span>{r.status || 'Open'}</span><span>{fmtDate(r.plan_date)}</span></span><b>{r.client || '–'}</b><p>{r.text || r.uid}</p></button>)}
+          {!d.list.some((r: any) => kind(r.sub_category) === 'Complaint') && <div className="empty">No complaints in this period.</div>}
+        </div>
       </div>
+      <Section title="Latest feedback" note="Select a card to open the record" />
+      <div className="ex-voice">
+        {d.list.slice(0, 12).map((r: any) => (
+          <button key={r.id} type="button" className={`ex-vc ${kind(r.sub_category)}`} onClick={() => nav(`/r/CFB?id=${r.id}&year=`)}>
+            <span className="t"><span>{r.sub_category || 'Feedback'}</span><span>{fmtDate(r.plan_date)}</span></span>
+            <b>{r.client || '–'}{r.score !== null && r.score !== undefined ? ` · ${pct(r.score, 0)}` : ''}</b>
+            <p>{r.text || '–'}</p>
+          </button>
+        ))}
+      </div>
+      {!d.list.length && <div className="empty">No customer feedback in the selected period.</div>}
     </div>
   );
 }

@@ -16,6 +16,7 @@ import { assistantRoutes } from './routes/assistant';
 import { syncRoutes } from './routes/sync';
 import { syncReportRoutes, syncAdminRoutes } from './routes/syncreport';
 import { embedPending } from './search';
+import { embedRecords } from './recsearch';
 import { qualityRoutes } from './routes/quality';
 
 const app = new Hono<AppEnv>();
@@ -82,6 +83,7 @@ export default {
       await ensureSchema(env);
       await importStep(env, 2);
       await embedPending(env);
+      await embedRecords(env).catch((e) => console.error('embed records', e));
     })());
   },
 };

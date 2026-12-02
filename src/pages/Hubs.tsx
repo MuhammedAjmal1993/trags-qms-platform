@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { api, fileUrl, useSWR } from '../api';
 import { useApp } from '../ctx';
@@ -129,6 +129,21 @@ export function Disposition() {
 }
 
 // ---------- Organization chart ----------
+// Role colour of a card, from the designation (the register has no separate role field).
+const LEGEND: [string, string][] = [['r-mgr', 'QA/QC Manager'], ['r-pm', 'Project managers'], ['r-lead', 'Leads & engineers'], ['r-weld', 'Welding / mechanical'], ['r-ei', 'E&I'], ['r-civil', 'Civil'], ['r-coat', 'Painting / coating'], ['r-admin', 'Coordination & documents'], ['r-team', 'Team']];
+function roleClass(r: any): string {
+  const d = String(r.data.designation || '').toLowerCase();
+  if (r.box) return 'r-team';
+  if (/^qa\/qc manager$/.test(d.trim())) return 'r-mgr';
+  if (/manager/.test(d)) return 'r-pm';
+  if (/coordinator|assistant|controller|operator|secretary|admin/.test(d)) return 'r-admin';
+  if (/engineer|lead|superintendent|supervisor/.test(d)) return 'r-lead';
+  if (/e&i|electrical|instrument/.test(d)) return 'r-ei';
+  if (/civil/.test(d)) return 'r-civil';
+  if (/paint|coat/.test(d)) return 'r-coat';
+  return 'r-weld';
+}
+
 export function OrgChart() {
   const nav = useNavigate();
   const ref = useRef<HTMLDivElement>(null);
@@ -166,11 +181,16 @@ export function OrgChart() {
   }
   const manager = active.find((r) => /^qa\/qc manager$/i.test(String(r.data.designation || '').trim()));
   for (const box of boxes.values()) { if (box.team && manager) add(manager, box); else roots.push(box); }
-  // Managers first, then people without a recorded line manager.
+  // Chart root: the QA/QC Manager. Everyone placed under a manager, and the team boxes, hang below him.
   const size = (r: any): number => (kids.get(key(r)) || []).reduce((n, k) => n + 1 + size(k), 0);
-  roots.sort((a, b) => size(b) - size(a));
-  for (const list of kids.values()) list.sort((a, b) => size(b) - size(a));
-  const unplaced = roots.filter((r) => !kids.has(key(r)));
+  const rank = (r: any) => (r.box ? 1 : /manager/i.test(r.data.designation || '') ? 0 : kids.has(key(r)) ? 2 : 3);
+  for (const list of kids.values()) list.sort((a, b) => rank(a) - rank(b) || size(b) - size(a));
+  const others = roots.filter((r) => r !== manager);
+  const unplaced = others.filter((r) => !kids.has(key(r)) && !r.box);
+  const rootKids = [...(manager ? kids.get(key(manager)) || [] : []), ...others.filter((r) => kids.has(key(r)) || r.box)];
+  rootKids.sort((a, b) => rank(a) - rank(b) || size(b) - size(a));
+  const top = manager || { id: 'root', data: { name: 'Rajesh Verma', designation: 'QA/QC Manager' }, box: true, virtual: true };
+  kids.set(key(top), rootKids);
   const chartDoc = (docs || []).find((x: any) => /organi[sz]ation chart/i.test(x.title || '') && x.r2_key && x.status !== 'Withdrawn');
   const since = new Date(Date.now() - 90 * 86400000).toISOString().slice(0, 10);
   const joiners = rows.filter((r) => (r.data.join_date || '') >= since);
@@ -179,19 +199,22 @@ export function OrgChart() {
   const count = (k: string) => Object.entries(active.reduce((m: any, r) => { const v = r.data[k] || '(blank)'; m[v] = (m[v] || 0) + 1; return m; }, {})).sort((a: any, b: any) => b[1] - a[1]);
   const toggle = (id: string) => setClosed((c) => { const n = new Set(c); if (!n.delete(id)) n.add(id); return n; });
   // A plain function, not a component: expanding a branch must not remount the whole tree.
-  const node = (r: any, depth: number) => {
+  // Children that are all people without a team of their own (the inspectors) stack in one column;
+  // managers and leads sit side by side in a branch row.
+  const node = (r: any, depth: number): ReactNode => {
     const under = depth < 6 ? kids.get(key(r)) || [] : [];
     const open = !closed.has(key(r));
+    const stack = under.length > 0 && under.every((k) => !(kids.get(key(k)) || []).length);
     return (
-      <li key={r.id} className={`l${depth}`} role="treeitem" aria-expanded={under.length ? open : undefined}>
-        <div className="onode-row">
-          {under.length ? <button type="button" className="otoggle" onClick={() => toggle(key(r))} aria-label={`${open ? 'Collapse' : 'Expand'} ${r.data.name}`}>{open ? '−' : '+'}</button> : <span className="otoggle-gap" aria-hidden />}
-          <div className={`onode ${r.box ? 'obox' : ''}`} {...(r.box ? {} : pressable(() => nav(`/r/PPL?id=${r.id}&year=`)))}>
-            <b>{r.data.name}</b><div className="small">{r.data.designation}</div><div className="muted small">{[r.data.discipline, r.data.site].filter(Boolean).join(' · ')}</div>
-            {under.length > 0 && <span className="ocount">{under.length} direct · {size(r)} in team</span>}
+      <li key={r.id} className={`oc ${r.virtual ? '' : roleClass(r)}`}>
+        <div className="ocard-wrap">
+          <div className={`ocard ${r.box ? 'obox' : ''}`} {...(r.box ? {} : pressable(() => nav(`/r/PPL?id=${r.id}&year=`)))}>
+            <b>{r.data.name}</b><span className="orole">{r.data.designation}</span>
+            {(r.data.discipline || r.data.site) && <span className="osite">{[r.data.discipline, r.data.site].filter(Boolean).join(' · ')}</span>}
           </div>
+          {under.length > 0 && <button type="button" className="ocount" onClick={() => toggle(key(r))} aria-expanded={open} aria-label={`${open ? 'Collapse' : 'Expand'} the team of ${r.data.name}`}>{open ? '−' : '+'} {under.length}</button>}
         </div>
-        {under.length > 0 && open && <ul role="group">{under.map((k) => node(k, depth + 1))}</ul>}
+        {under.length > 0 && open && <ul className={stack ? 'ostack' : ''}>{under.map((k) => node(k, depth + 1))}</ul>}
       </li>
     );
   };
@@ -212,10 +235,11 @@ export function OrgChart() {
           <div className="card org">
             <div className="org-tools no-print">
               <button className="sm" onClick={() => setClosed(new Set())}>Expand all</button>
-              <button className="sm" onClick={() => setClosed(new Set([...kids.keys()].filter((k) => !roots.some((r) => key(r) === k))))}>Collapse to managers</button>
-              <span className="muted small">Colour shows the reporting level. Select a name to open the person's record.</span>
+              <button className="sm" onClick={() => setClosed(new Set([...kids.entries()].filter(([k, v]) => k !== key(top) && v.some((x) => !(kids.get(key(x)) || []).length)).map(([k]) => k)))}>Collapse to managers</button>
+              <span className="muted small">Colour shows the role. Select a card to open the person's record.</span>
             </div>
-            <ul className="otree" role="tree" aria-label="Reporting lines">{roots.filter((r) => kids.has(key(r))).map((r) => node(r, 0))}</ul>
+            <div className="olegend no-print" aria-label="Colour key">{LEGEND.map(([c, t]) => <span key={c} className={`oc ${c}`}><i />{t}</span>)}</div>
+            <div className="otree-scroll"><ul className="otree" aria-label="Reporting lines, top-down">{node(top, 0)}</ul></div>
           </div>
           {unplaced.length > 0 && (
             <div className="card" style={{ marginTop: 12 }}>

@@ -6,19 +6,24 @@ import { Sparkles, X, Send, RotateCcw, ArrowUpRight, FileSearch } from 'lucide-r
 import { api } from '../api';
 
 type Link = { label: string; to: string };
-type Hit = { register: string; name: string; id: number; title: string; sub: string; to: string };
+type Hit = { register: string; name: string; id: number; title: string; sub: string; to: string; n?: number };
 type Msg = { role: 'user' | 'assistant'; content: string; links?: Link[]; results?: Hit[]; error?: boolean };
 
 const KEY = 'qa-assistant';
 const PUBLIC_SUGGEST = ['How do I get a login?', 'How do I raise an observation?', 'What does the QA/QC Department do?', 'Which certifications does the company hold?'];
-const APP_SUGGEST = ['Show open NCRs', 'What are the 2026 KPI targets?', 'How do I export the monthly report?', 'How does a finding get closed?'];
+const APP_SUGGEST = ['Material control insights', 'Show open NCRs', 'Recurring welding issues in RFIs', 'What are the 2026 KPI targets?'];
 
 // Opens the assistant from anywhere (e.g. the top bar), optionally asking a question straight away.
 export const openAssistant = (prompt?: string) => window.dispatchEvent(new CustomEvent('assistant:open', { detail: prompt || '' }));
 
 // Minimal, safe formatting: **bold**, bullet and numbered lists, paragraphs. No HTML is injected.
-function Rich({ text }: { text: string }) {
-  const bold = (s: string, k: string): ReactNode[] => s.split(/(\*\*[^*]+\*\*)/g).map((p, i) => (p.startsWith('**') && p.endsWith('**') ? <b key={k + i}>{p.slice(2, -2)}</b> : p));
+// [n] marks a cited record: it opens that record (links come from the server, never from the model).
+function Rich({ text, cite }: { text: string; cite?: (n: number) => void }) {
+  const plain = (s: string, k: string): ReactNode[] => s.split(/(\[\d+\])/g).map((p, i) => {
+    const n = p.match(/^\[(\d+)\]$/);
+    return n && cite ? <button key={k + i} type="button" className="ai-cite" onClick={() => cite(Number(n[1]))} aria-label={`Open source ${n[1]}`}>{n[1]}</button> : p;
+  });
+  const bold = (s: string, k: string): ReactNode[] => s.split(/(\*\*[^*]+\*\*)/g).flatMap<ReactNode>((p, i) => (p.startsWith('**') && p.endsWith('**') ? [<b key={k + i}>{p.slice(2, -2)}</b>] : plain(p, k + i)));
   const blocks: ReactNode[] = [];
   let list: { ordered: boolean; items: string[] } | null = null;
   const flush = () => { if (list) { const L = list; blocks.push(L.ordered ? <ol key={blocks.length}>{L.items.map((t, i) => <li key={i}>{bold(t, 'o' + i)}</li>)}</ol> : <ul key={blocks.length}>{L.items.map((t, i) => <li key={i}>{bold(t, 'u' + i)}</li>)}</ul>); list = null; } };
@@ -86,7 +91,7 @@ export function Assistant({ signedIn }: { signedIn: boolean }) {
         <section className="ai-panel" role="dialog" aria-modal="false" aria-labelledby="ai-title">
           <header className="ai-head">
             <span className="ai-orb sm" aria-hidden><Sparkles size={15} /></span>
-            <div className="grow"><b id="ai-title">QA/QC Assistant</b><span>{signedIn ? 'Platform help and register search' : 'Help with the platform and access'}</span></div>
+            <div className="grow"><b id="ai-title">QA/QC Assistant</b><span>{signedIn ? 'Ask about issues, records and the platform' : 'Help with the platform and access'}</span></div>
             {msgs.length > 0 && <button className="ghost icon" onClick={() => setMsgs([])} aria-label="Start a new conversation" title="New conversation"><RotateCcw size={16} /></button>}
             <button className="ghost icon" onClick={() => { setOpen(false); setTimeout(() => btn.current?.focus(), 0); }} aria-label="Close the assistant"><X size={18} /></button>
           </header>
@@ -99,13 +104,13 @@ export function Assistant({ signedIn }: { signedIn: boolean }) {
             )}
             {msgs.map((m, i) => (
               <div key={i} className={`ai-msg ${m.role} ${m.error ? 'err' : ''}`}>
-                {m.role === 'assistant' ? <Rich text={m.content} /> : <p>{m.content}</p>}
+                {m.role === 'assistant' ? <Rich text={m.content} cite={(n) => { const h = m.results?.find((x) => x.n === n); if (h) go(h.to); }} /> : <p>{m.content}</p>}
                 {m.error && <button className="sm" onClick={retry}><RotateCcw size={13} /> Try again</button>}
                 {!!m.results?.length && (
                   <div className="ai-results">
                     {m.results.map((r) => (
-                      <button key={r.register + r.id} className="ai-hit" onClick={() => go(r.to)}>
-                        <FileSearch size={15} aria-hidden /><span><b>{r.title}</b><small>{r.name}{r.sub ? ` · ${r.sub}` : ''}</small></span><ArrowUpRight size={14} aria-hidden />
+                      <button key={r.register + r.id} className="ai-hit" aria-label={`Open ${r.name}: ${r.title}`} onClick={() => go(r.to)}>
+                        {r.n ? <i className="ai-n" aria-hidden>{r.n}</i> : <FileSearch size={15} aria-hidden />}<span><b>{r.title}</b><small>{r.name}{r.sub ? ` · ${r.sub}` : ''}</small></span><ArrowUpRight size={14} aria-hidden />
                       </button>
                     ))}
                   </div>

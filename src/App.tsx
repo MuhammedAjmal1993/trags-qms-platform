@@ -13,6 +13,7 @@ import { Crumbs } from './components/Crumbs';
 const L = <T extends Record<string, any>>(f: () => Promise<T>, k: keyof T = 'default') => lazy<React.ComponentType<any>>(() => f().then((m) => ({ default: m[k] as React.ComponentType<any> })));
 const Home = L(() => import('./pages/Home'));
 const Dashboard = L(() => import('./pages/Dashboard'));
+const FeedbackDashboard = L(() => import('./pages/FeedbackDashboard'));
 const Insights = L(() => import('./pages/Insights'));
 const RegisterPage = L(() => import('./pages/RegisterPage'));
 const WorkOrders = L(() => import('./pages/WorkOrders'), 'WorkOrders');
@@ -140,6 +141,7 @@ function Shell() {
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/dashboard" element={<Dashboard />} />
+            <Route path="/feedback" element={<FeedbackDashboard />} />
             <Route path="/insights" element={<Insights />} />
             <Route path="/wo" element={<WorkOrders />} />
             <Route path="/wo/:won" element={<WorkOrderDetail />} />
@@ -196,14 +198,14 @@ export default function App() {
   }, []);
   const path = location.pathname;
   // Public pages render without waiting for the session check.
-  if (path === '/raise') return <BrowserRouter><Suspense fallback={<Blank />}><Routes><Route path="*" element={<QuickRaise />} /></Routes></Suspense></BrowserRouter>;
+  if (path === '/raise') return <BrowserRouter><Suspense fallback={<Blank />}><Routes><Route path="*" element={<><QuickRaise /><Assistant signedIn={!!user} /></>} /></Routes></Suspense></BrowserRouter>;
   if (loading) return <div className="auth"><div className="col" style={{ alignItems: 'center', gap: 16 }}><Logo size={90} onDark /><span className="spinner" /></div></div>;
   return (
     <BrowserRouter>
       {needsSetup ? <Setup />
         : !user ? <Public />
         : user.must_change_pw || mustChange ? <ChangePassword forced />
-        : <Suspense fallback={<Blank />}><Routes><Route path="/welcome" element={<><Landing signedIn /><Assistant signedIn /></>} /><Route path="/raise" element={<QuickRaise />} /><Route path="*" element={<Shell />} /></Routes></Suspense>}
+        : <Suspense fallback={<Blank />}><Routes><Route path="/welcome" element={<><Landing signedIn /><Assistant signedIn /></>} /><Route path="/raise" element={<><QuickRaise /><Assistant signedIn /></>} /><Route path="*" element={<Shell />} /></Routes></Suspense>}
     </BrowserRouter>
   );
 }
