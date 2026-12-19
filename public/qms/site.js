@@ -120,7 +120,7 @@ function initSite(){
   const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{threshold:.12});
   $$('#site .reveal').forEach(el=>io.observe(el));
   const nav=$('#nav'),story=$('#nucleus');
-  const onS=()=>{nav.classList.toggle('solid',scrollY>30);const r=story.getBoundingClientRect();const dark=r.top<60&&r.bottom>60;nav.classList.toggle('dark',dark);$('#navLogo').src=dark?'/brand/trags-logo-white.png':'/brand/trags-logo.png'};
+  const onS=()=>{nav.classList.toggle('solid',scrollY>30);const r=story.getBoundingClientRect();const dark=r.top<60&&r.bottom>60;nav.classList.toggle('dark',dark);};
   addEventListener('scroll',onS,{passive:true});onS();
   $('#menuBtn').onclick=()=>{const l=$('#navLinks');l.classList.toggle('open');$('#menuBtn').setAttribute('aria-expanded',l.classList.contains('open'))};
   $('#navLinks').onclick=()=>$('#navLinks').classList.remove('open');

@@ -535,3 +535,13 @@ table.grid tbody tr[role="button"]:focus-visible td, table.plain tbody tr[role="
 }
 /* Touch devices: no hover lift that sticks after tap */
 @media (hover: none) { .card.hover:hover, .hubcard:hover, .libcard:hover, .kpi:hover, .stat:hover, .qbtn:hover, .lp-kpi:hover, .lp-hub:hover { transform: none; } }
+
+/* TRAGS logo badge: the blue logo on a pale glass plate with a brand-gradient ring */
+.lbadge{position:relative;display:inline-flex;align-items:center;justify-content:center;flex:none;padding:7px 13px;border-radius:15px;border:2px solid transparent;
+ background:linear-gradient(150deg,#ffffff 0%,#f2f8ff 45%,#dcebff 100%) padding-box,conic-gradient(from 210deg,#60a5fa,#22d3ee,#34d399,#a78bfa,#3b82f6,#60a5fa) border-box;
+ box-shadow:0 10px 26px -10px rgba(56,189,248,.7),0 0 0 4px rgba(96,165,250,.13),inset 0 1px 0 #fff;overflow:hidden;isolation:isolate}
+.lbadge::after{content:'';position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.8) 47%,transparent 62%);transform:translateX(-130%);animation:lbShine 7s ease-in-out 1.5s infinite}
+.lbadge img{display:block;position:relative;width:auto}
+.lbadge.mono{padding:4px;border-radius:12px}
+@keyframes lbShine{0%,72%{transform:translateX(-130%)}100%{transform:translateX(130%)}}
+@media (prefers-reduced-motion:reduce){.lbadge::after{display:none}}

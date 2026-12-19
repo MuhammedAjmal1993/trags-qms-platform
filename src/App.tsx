@@ -51,7 +51,7 @@ function Side({ rail, onRail, onNavigate }: { rail: boolean; onRail: () => void;
   return (
     <aside className="side" aria-label="Main navigation" onClick={(e) => { if ((e.target as HTMLElement).closest('a.nav')) onNavigate(); }}>
       <div className="brand"><span className="full"><Logo size={60} onDark /></span><span className="mono"><Monogram size={40} /></span><div><b>QA/QC Department</b><span>Quality Management Platform</span></div></div>
-      <a className="nav" href={QMS + 'home'} title="Command centre"><HomeIcon size={17} /><span className="lbl">Command centre</span></a>
+      <a className="nav" href={QMS + 'home'} title="Home"><HomeIcon size={17} /><span className="lbl">Home</span></a>
       {NAV.map((g) => {
         const items = g.items.filter((i) => can(i.module));
         if (!items.length) return null;

@@ -2,7 +2,7 @@
 /* ================= pages: every hub and tab, computed from the registers ================= */
 const PAGES={},PAGES_BIND={};
 // Internal content arrives with the signed-in data (see worker/routes/hub.ts), never in this public file.
-const QX=window.QX||{},TEAMS=QX.teams||[],AUD=QX.iar||{no:'',date:'',adate:'',dept:'',contract:'',auditor:'',obj:'',scope:'',dist:[],pos:[],agenda:[],open:'',close:'',locA:'',locB:'',summary:'',afi:''};
+const QX=window.QX||{},TEAMS=QX.teams||[],AUD=Object.assign({no:'',date:'',adate:'',dept:'',contract:'',auditor:'',obj:'',scope:'',dist:[],pos:[],agenda:[],open:'',close:'',locA:'',locB:'',summary:'',afi:''},QX.iar||{});
 const TG={ac:.9,nc:.9,rr:.015,rj:.02,tc:.95,cs:.95,nf:.9};
 const ALLY=Array.from({length:+CUR-2019},(_,i)=>String(2020+i));
 const daysB=(a,b)=>Math.round((new Date(b)-new Date(a))/864e5);
