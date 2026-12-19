@@ -18,6 +18,7 @@ import { syncReportRoutes, syncAdminRoutes } from './routes/syncreport';
 import { embedPending } from './search';
 import { embedRecords } from './recsearch';
 import { qualityRoutes } from './routes/quality';
+import { hubRoutes } from './routes/hub';
 
 const app = new Hono<AppEnv>();
 
@@ -65,6 +66,7 @@ app.route('/api/admin', syncAdminRoutes);
 app.route('/api/uploads', ingestRoutes);
 app.route('/api/stats', statRoutes);
 app.route('/api/quality', qualityRoutes);
+app.route('/api/hub', hubRoutes);
 app.route('/api/review', reviewRoutes);
 app.route('/api', docRoutes);
 app.route('/api', recordRoutes);
@@ -76,6 +78,8 @@ export default {
     const url = new URL(req.url);
     if (url.pathname.startsWith('/api/')) return app.fetch(req, env, ctx);
     if (url.pathname.startsWith('/import/')) return new Response('Not found', { status: 404 });
+    // The public landing and the redesigned dashboards are one static page under /qms/.
+    if (url.pathname === '/') return env.ASSETS.fetch(new Request(new URL('/qms/' + url.search, url), req));
     return env.ASSETS.fetch(req);
   },
   async scheduled(_ev: ScheduledController, env: AppEnv['Bindings'], ctx: ExecutionContext) {

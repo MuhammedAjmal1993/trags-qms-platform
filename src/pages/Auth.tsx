@@ -14,11 +14,17 @@ export function Login() {
   const [busy, setBusy] = useState(false);
   const submit = async (e: React.FormEvent) => {
     e.preventDefault(); setBusy(true); setErr('');
-    try { await api.post('/api/auth/login', { email, password }); await refresh(); } catch (x: any) { setErr(x.message); } finally { setBusy(false); }
+    try {
+      await api.post('/api/auth/login', { email, password });
+      // Back to the page that sent the user here (same-site paths only).
+      const next = new URLSearchParams(location.search).get('next') || '';
+      if (/^\/(?!\/)/.test(next)) { location.replace(next); return; }
+      await refresh();
+    } catch (x: any) { setErr(x.message); } finally { setBusy(false); }
   };
   return (
     <div className="auth">
-      <Link className="back row" to="/"><ArrowLeft size={16} /> Back to showcase</Link>
+      <a className="back row" href="/"><ArrowLeft size={16} /> Back to the public site</a>
       <form className="card col" onSubmit={submit} style={{ gap: 12 }}>
         <div className="row" style={{ gap: 12, marginBottom: 4 }}><Logo size={46} /><div><h1 style={{ margin: 0 }}>Welcome back</h1><div className="muted small">TRAGS Quality Management Platform</div></div></div>
         <div className="muted small">{COMPANY_NAME}</div>

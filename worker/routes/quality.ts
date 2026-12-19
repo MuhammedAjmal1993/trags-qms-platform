@@ -88,7 +88,7 @@ const METHODOLOGY = {
       lead('Estimation', 'Faheem Anjum'), lead('HR', 'Elie Azzi'), lead('Planning', 'Manoj Thoppil'), lead('Plant', 'Kishore Prakashan'),
       lead('Procurement', 'Mohamed Aznaz'), lead('Proposals & Contracts', 'Anthony Philips & Muhammed Ibrahim'), lead('Quality', 'Rajesh Verma'),
       lead('ROADS', 'Samir Sayed'), lead('SAFETY/HSE', 'Shaju Joseph'), lead('Store', 'Shekar A'), lead('TSS', 'Philip Jreije'),
-      lead('Fabrication Shop', 'A.K. Nayak'), lead('Projects', 'A.K. Nayak'), lead('Projects', 'Ahmad Abdallah'), lead('Projects', 'Ashok Kumar'),
+      lead('Fabrication Shop', 'A.K. Nayak'), lead('Projects', 'A.K. Nayak'), lead('Projects', 'Ashok Kumar'),
       lead('Projects', 'Devarajan Rajendran'), lead('Projects', 'Jad Azar', 'Project Manager'), lead('Projects', 'M.S. Rao'), lead('Projects', 'Naresh'), lead('Projects', 'Nshaat Hafez'),
       lead('Projects', 'Romeo Dele Rosa'), lead('Projects', 'Sanoj Varghese'),
       lead('Projects – NOC', 'Rohit Radhamohanan', 'NOC Project Manager'),

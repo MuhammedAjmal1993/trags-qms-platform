@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TRAGS QA/QC Department</title>
+<meta name="description" content="QA/QC Department of Trading and Agency Services Limited Company W.L.L.: quality management platform.">
+<link rel="icon" href="/brand/favicon.png">
+<link rel="stylesheet" href="/qms/style.css?v=20261219a">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<!-- ============ PUBLIC SITE ============ -->
+<div id="site">
+ <nav class="nav" id="nav" aria-label="Main">
+  <a class="brand" href="#home"><img id="navLogo" src="/brand/trags-logo.png" alt="TRAGS"><span>QA/QC Department<small>Quality Management Platform</small></span></a>
+  <div class="links" id="navLinks">
+   <a href="#nucleus">Our QMS</a><a href="#monitor">Performance</a><a href="#certs">Certifications</a><a href="#platform">Platform</a><a href="#recognition">Recognition</a><a href="#news">News</a><a href="#gallery">Gallery</a>
+  </div>
+  <a class="btn ghost sm" href="#raise">Raise</a>
+  <a class="btn sm" href="#app/home" id="signIn">Sign in</a>
+  <button class="menu" id="menuBtn" aria-label="Sections" aria-expanded="false"><svg class="i" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+ </nav>
+
+ <main id="main">
+  <header class="hero" id="top">
+   <div class="copy">
+    <span class="pillchip"><svg class="i" viewBox="0 0 24 24" style="width:16px;height:16px"><path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z"/></svg><span id="certCount">Certified · ISO &amp; ASME</span></span>
+    <h1>Quality you can verify, <span class="grad">on every work order.</span></h1>
+    <p class="lead">The QA/QC Department of Trading and Agency Services Limited Company W.L.L. runs audits, inspections, welding control, training and certification for every project, with each record traceable from site to management review.</p>
+   </div>
+   <div class="scribble">Zero defects<br>starts here</div>
+   <div class="reel" id="reel" tabindex="0" role="region" aria-roledescription="carousel" aria-label="QA/QC in action. Drag, scroll or use the arrow keys."></div>
+   <div class="cta"><a class="btn" href="#raise"><svg class="i" viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>Raise an observation</a><a class="btn ghost" href="#nucleus">Step inside our QMS ↓</a></div>
+   <div class="scribble l">No login needed</div>
+  </header>
+  <div class="ticker" aria-hidden="true"><div class="t" id="ticker"></div></div>
+
+  <!-- nucleus scroll story -->
+  <section class="story" id="nucleus" aria-label="The TRAGS QMS nucleus model">
+   <div class="stage">
+    <canvas class="stars" id="stars"></canvas>
+    <div class="txt" id="storyTxt"></div>
+    <div class="viz"><svg class="nuc" id="storySvg" viewBox="-560 -560 1120 1120" role="img" aria-label="Nucleus model: the Quality Manual at the centre with five orbits of procedures"></svg></div>
+    <div class="rail" id="rail"></div>
+    <div class="scrollhint" id="hint"><span></span>Scroll to travel inward</div>
+   </div>
+  </section>
+
+  <section class="sec" id="explore" style="background:linear-gradient(180deg,#030a22 0,#071a45 14%,#f4f7fd 14.1%)">
+   <div class="explore">
+    <div class="box reveal"><svg class="nuc" id="nuc2" viewBox="-560 -560 1120 1120" role="img" aria-label="Interactive nucleus model"></svg></div>
+    <div class="reveal">
+     <div class="eyebrow">Explore the model yourself</div>
+     <h2 style="font-size:clamp(28px,3vw,40px);margin-bottom:12px">One nucleus. Sixteen procedures. Every hand-off visible.</h2>
+     <div class="chips" id="orbChips"></div>
+     <div class="panel" id="nucPanel"></div>
+    </div>
+   </div>
+  </section>
+
+  <section class="sec" id="monitor">
+   <div class="head reveal"><div class="eyebrow">Performance · measured every week</div><h2>What we monitor</h2><p>The department reviews these areas in its registers against its quality objectives. Detailed results are available to authorised users after sign-in.</p></div>
+   <div class="grid3" id="monitorCards"></div>
+  </section>
+
+  <section class="sec dark" id="certs">
+   <div class="head reveal"><div class="eyebrow">Certifications &amp; accreditations</div><h2>Certified management systems and code stamps</h2><p id="certLead"></p></div>
+   <div class="certs"><div id="certList" class="reveal"></div><figure class="scope reveal" data-zoom="/api/public/photo/14" data-cap="TRAGS certification scope"><img src="/api/public/photo/14" alt="TRAGS certification scope" loading="lazy"><figcaption>Certification scope</figcaption></figure></div>
+  </section>
+
+  <section class="sec" id="platform">
+   <div class="head reveal"><div class="eyebrow">What the platform covers</div><h2>Six hubs, one quality picture</h2><p>Registers that used to live in separate spreadsheets now share one database, one numbering system and one dashboard.</p></div>
+   <div class="grid3" id="hubCards"></div>
+  </section>
+
+  <section class="sec" style="background:#f4f7fd" id="flow">
+   <div class="head reveal"><div class="eyebrow">How it works</div><h2>From a photo on site to a closed finding</h2><p>Every observation follows the same controlled route, so nothing is lost between the site, QA/QC and management.</p></div>
+   <div class="flow" id="flowSteps"></div>
+  </section>
+
+  <section class="sec gold" id="recognition">
+   <div class="head reveal"><div class="eyebrow" style="color:#b7791f">Recognition</div><h2>Celebrating quality performance</h2><p>The Quality Performer of the Year award recognises the team with the strongest quality record; the Welder of the Month programme recognises welders for productivity, quality and safe behaviour.</p></div>
+   <div class="award">
+    <figure class="poster reveal" data-zoom="/api/public/photo/3" data-cap="Quality Performer of the Year 2025 – award presentation" style="margin:0"><img src="/api/public/photo/3" alt="Quality Performer of the Year 2025 award presentation" loading="lazy"></figure>
+    <div class="reveal">
+     <div class="acard"><div class="ai"><svg class="i" viewBox="0 0 24 24"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6M18 9h1.5a2.5 2.5 0 0 0 0-5H18M4 22h16M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22M18 2H6v7a6 6 0 0 0 12 0V2z"/></svg></div><div><b>Quality Performer of the Year 2025</b><span>Presented by the General Manager, Mr. Ivan Morgan, to the Combined Project Team led by Jad Azar, Project Manager.</span></div></div>
+     <div class="acard"><div class="ai" style="background:linear-gradient(135deg,#7c3aed,#ec4899)"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="8" r="6"/><path d="M15.48 12.89 17 22l-5-3-5 3 1.52-9.11"/></svg></div><div><b>Welder of the Month</b><span>Welders are nominated each month by project and site leadership, reviewed by QA/QC and recognised by top management.</span></div></div>
+     <div class="mini" id="welderPics"></div>
+    </div>
+   </div>
+  </section>
+
+  <section class="sec" id="news">
+   <div class="head reveal"><div class="eyebrow">TRAGS Times · Quality news</div><h2>Latest from the department</h2></div>
+   <div class="news" id="newsList"></div>
+  </section>
+
+  <section class="sec dark" id="gallery">
+   <div class="head reveal"><div class="eyebrow">Gallery</div><h2>Quality in action</h2></div>
+   <div class="gf" id="gf" role="group" aria-label="Filter photos"></div>
+   <div class="masonry" id="masonry"></div>
+  </section>
+
+  <section class="sec" id="raise">
+   <div class="raise reveal">
+    <div><div class="eyebrow" style="color:#cfe0ff">Seen something?</div><h2>Raise an observation in under a minute</h2><p>Scan the code or open the form on your phone. Add a photo and a short description. QA/QC reviews it and follows it up.</p><a class="btn white" href="/raise">Open the quick form</a></div>
+    <img class="qr" src="/qms/brand/qr.svg" alt="QR code for the quick-raise form">
+   </div>
+  </section>
+ </main>
+
+ <footer class="foot">
+  <div class="cols">
+   <div><img src="/brand/trags-logo-white.png" alt="TRAGS" style="height:44px;margin-bottom:14px"><p>QA/QC Department<br>Trading and Agency Services Limited Company W.L.L.<br>Doha, State of Qatar</p></div>
+   <div class="div"><b>Divisions</b><span>Trading and Agency Services Limited Company W.L.L.</span><span>Qatar Factory for Gas and Petroleum Equipment</span><span>TRAGS Security Services</span></div>
+   <div><b>Platform</b><a href="#app/home">Sign in</a><a href="#raise">Raise an observation</a><a href="#certs">Certifications</a><a href="#news">News</a></div>
+  </div>
+  <div class="base"><span>© <span data-yr>2026</span> Trading and Agency Services Limited Company W.L.L. · QA/QC Department</span><span>Internal platform · accounts issued by QA/QC</span></div>
+ </footer>
+</div>
+
+<!-- ============ SIGNED-IN PLATFORM ============ -->
+<div id="app" class="app hide">
+ <aside class="side" id="side" aria-label="Platform sections">
+  <a class="brand" href="#home"><img src="/brand/trags-logo-white.png" alt="TRAGS" style="height:30px"><span>QA/QC<small>Quality platform</small></span></a>
+  <div id="sideNav"></div>
+  <div class="me" id="me"></div>
+ </aside>
+ <div class="main">
+  <div class="top">
+   <button class="ibtn menu" id="sideBtn" aria-label="Menu"><svg class="i" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+   <label class="sb"><svg class="i" viewBox="0 0 24 24" style="color:#1565d8"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><input id="topSearch" placeholder="Ask anything: open NCRs at Fabshop, who verifies a closed NCR…" autocomplete="off"><kbd>Enter</kbd></label>
+   <div class="r"><span class="live" id="liveTag">Live data</span><a class="ibtn" href="#app/review" title="Review queue"><svg class="i" viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 0 1-3.46 0"/></svg><span class="dot"></span></a><a class="btn sm ghost" href="#home" style="color:#0b1f4d">Public site</a></div>
+  </div>
+  <div class="view" id="view"></div>
+ </div>
+</div>
+<div id="drawer" class="drawer hide" role="dialog" aria-label="Details"></div>
+<div id="lb" class="lightbox hide" role="dialog" aria-modal="true"></div>
+<div id="tip" class="tip"></div>
+
+<script src="/qms/core.js?v=20261219a"></script>
+<script src="/qms/site.js?v=20261219a"></script>
+<script src="/qms/boot.js?v=20261219a"></script>
+</body>
+</html>
