@@ -431,3 +431,53 @@ table.t tfoot td{font-weight:800;background:#f6f8fd;position:sticky;bottom:0}
 .lbadge.mono{padding:4px;border-radius:12px}
 @keyframes lbShine{0%,72%{transform:translateX(-130%)}100%{transform:translateX(130%)}}
 @media (prefers-reduced-motion:reduce){.lbadge::after{display:none}}
+
+/* sidebar: dashboards, registers and working pages of the open hub */
+.side a.sub{padding:7px 12px 7px 56px;font-size:13px;font-weight:600;color:#c9d6f3;opacity:.95}
+.side a.sub.on{color:#fff;background:linear-gradient(90deg,color-mix(in srgb,var(--c) 26%,transparent),rgba(255,255,255,.03))}
+.side a.sub.on::before{left:-14px;background:var(--c)}
+.side a.sub small{background:rgba(255,255,255,.08);color:#aebfe2}
+.side .subh{font:700 9.5px var(--f);letter-spacing:.16em;text-transform:uppercase;color:#6f86b8;padding:10px 12px 3px 56px}
+
+/* floating Ask QA/QC button and panel (ask.js); the view keeps room so it never covers the last rows */
+.view{padding-bottom:120px}
+body:has(#app.hide) .askfab,body:has(#app.hide) .askpanel{display:none}
+.askfab{position:fixed;right:22px;bottom:22px;z-index:90;display:flex;align-items:center;gap:10px;padding:7px 18px 7px 7px;border:0;border-radius:99px;color:#fff;font:700 14.5px var(--f);
+ background:linear-gradient(120deg,#0b1f55,#1565d8 55%,#7c3aed);box-shadow:0 16px 34px -12px rgba(21,101,216,.75),0 0 0 4px rgba(124,58,237,.12);transition:padding .25s,gap .25s,transform .2s}
+.askfab:hover{transform:translateY(-2px)}
+.askfab .orb{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,#22c3ee,#a78bfa);box-shadow:inset 0 1px 0 rgba(255,255,255,.5)}
+.askfab .orb .i{width:18px;height:18px}
+.askfab .l{max-width:120px;overflow:hidden;white-space:nowrap;transition:max-width .25s,opacity .2s}
+.askfab.mini{padding-right:7px;gap:0}.askfab.mini .l{max-width:0;opacity:0}
+.askpanel{position:fixed;right:22px;bottom:22px;z-index:95;width:min(420px,calc(100vw - 28px));height:min(600px,calc(100vh - 110px));display:flex;flex-direction:column;background:#fff;border:1px solid var(--line);border-radius:22px;box-shadow:var(--sh2);overflow:hidden;animation:rise .25s both}
+.askpanel header{display:flex;align-items:center;gap:10px;padding:14px 16px;color:#fff;background:linear-gradient(120deg,#0b1f55,#1565d8 60%,#7c3aed)}
+.askpanel header b{display:block;font:800 15px var(--h)}.askpanel header small{opacity:.85;font-size:12px}
+.askpanel .orb.sm{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.2)}.askpanel .orb.sm .i{width:16px;height:16px}
+.askpanel .x{margin-left:auto;border:0;background:rgba(255,255,255,.18);color:#fff;width:30px;height:30px;border-radius:10px;font-size:20px;line-height:1}
+.askpanel .body{flex:1;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:10px;background:#f6f8fd}
+.askpanel .intro p{margin:0 0 10px;color:#33476f}.askpanel .chips{display:flex;flex-wrap:wrap;gap:6px}
+.askpanel .chips button{border:1px solid var(--line);background:#fff;border-radius:99px;padding:6px 11px;font-size:12.5px;font-weight:600;color:#1565d8}
+.askpanel .msg{max-width:92%;padding:10px 12px;border-radius:14px;font-size:13.5px;line-height:1.5;background:#fff;border:1px solid var(--line)}
+.askpanel .msg p{margin:0 0 6px}.askpanel .msg p:last-child{margin:0}.askpanel .msg ul,.askpanel .msg ol{margin:4px 0 6px;padding-left:18px}
+.askpanel .msg.user{align-self:flex-end;background:#1565d8;color:#fff;border-color:#1565d8}
+.askpanel .msg.err{border-color:#fecaca;background:#fff5f5;color:#991b1b}
+.askpanel .hits{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.askpanel .hits a{display:block;text-decoration:none;padding:8px 10px;border-radius:10px;background:#f2f6ff;border:1px solid #e0e9fb}
+.askpanel .hits a b{display:block;font-size:12.5px;color:#14254d}.askpanel .hits a small{color:#6b7c9e;font-size:11.5px}
+.askpanel .links{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.askpanel .typing{display:flex;gap:4px}.askpanel .typing i{width:7px;height:7px;border-radius:50%;background:#94a3b8;animation:ping 1s infinite}
+.askpanel form{display:flex;gap:8px;padding:10px;border-top:1px solid var(--line)}
+.askpanel textarea{flex:1;resize:none;border:1px solid var(--line);border-radius:12px;padding:9px 11px;font:inherit;font-size:13.5px}
+.askpanel .foot{font-size:11px;color:#8a99b8;padding:0 12px 10px}
+@media (max-width:700px){.askfab{right:14px;bottom:14px}.askpanel{right:8px;bottom:8px;height:calc(100vh - 80px)}}
+
+/* live cards (filled from the stats API), quick actions and section titles */
+.lv .skl{height:120px;border-radius:14px;background:linear-gradient(90deg,#eef2fa 25%,#f7f9fe 50%,#eef2fa 75%);background-size:200% 100%;animation:skl 1.2s infinite}
+@keyframes skl{to{background-position:-200% 0}}
+h2.sect{font-size:17px;color:#14254d;margin:4px 0 12px}
+.qacts{display:flex;flex-wrap:wrap;gap:10px;margin:-4px 0 18px}
+.qacts a{display:flex;align-items:center;gap:10px;padding:9px 14px 9px 9px;border-radius:14px;background:#fff;border:1px solid var(--line);box-shadow:var(--sh);text-decoration:none;font-weight:700;font-size:13.5px;color:#14254d;transition:transform .2s}
+.qacts a:hover{transform:translateY(-2px)}
+.qacts .d{width:30px;height:30px;border-radius:10px;display:grid;place-items:center;color:#fff;background:var(--c)}.qacts .d .i{width:16px;height:16px}
+.cols2{display:grid;grid-template-columns:1fr 1fr;gap:18px}@media (max-width:800px){.cols2{grid-template-columns:1fr}}
+h4.mini{font:800 13px var(--h);color:#14254d;margin:0 0 6px}

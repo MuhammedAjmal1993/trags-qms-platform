@@ -1,13 +1,12 @@
-import { BrowserRouter, Routes, Route, NavLink, Navigate, useNavigate, useLocation, useParams } from 'react-router-dom';
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import { Home as HomeIcon, Settings, Search, Menu, ChevronDown, ChevronRight, PanelLeftClose, PanelLeftOpen, LogOut, KeyRound, Globe, Camera, Sparkles } from 'lucide-react';
+import { BrowserRouter, Routes, Route, Navigate, useLocation, useParams } from 'react-router-dom';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { useApp } from './ctx';
-import { api, clearCache, useSWR } from './api';
 import { Login, Setup, ChangePassword } from './pages/Auth';
-import { Logo, Monogram } from './components/Brand';
+import { Logo } from './components/Brand';
 import { PageSkeleton } from './components/ui';
-import { Assistant, openAssistant } from './components/Assistant';
-import { Crumbs } from './components/Crumbs';
+import { Assistant } from './components/Assistant';
+import { QSide, QTop, QBanner, PageGuard, usePageTitle, useFabShrink } from './components/QShell';
+import './qshell.css';
 
 // Pages load on demand so the first screen arrives quickly.
 const L = <T extends Record<string, any>>(f: () => Promise<T>, k: keyof T = 'default') => lazy<React.ComponentType<any>>(() => f().then((m) => ({ default: m[k] as React.ComponentType<any> })));
@@ -36,107 +35,30 @@ function Go({ to }: { to: string | ((p: Record<string, string | undefined>, q: U
   useEffect(() => { window.location.replace(typeof to === 'string' ? to : to(params, new URLSearchParams(loc.search))); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return <Blank />;
 }
-import { NAV } from './nav';
-
-function Side({ rail, onRail, onNavigate }: { rail: boolean; onRail: () => void; onNavigate: () => void }) {
-  const { can, registers } = useApp();
-  const loc = useLocation();
-  const { data: home } = useSWR<any>('/api/stats/home');
-  const counts = Object.fromEntries(registers.map((r) => [r.code, r.count]));
-  const badges: Record<string, number> = { review: home?.review || 0 };
-  const [open, setOpen] = useState<Record<string, boolean>>(() => { try { return JSON.parse(localStorage.getItem('nav') || '{}'); } catch { return {}; } });
-  const isOpen = (id: string) => (open[id] === undefined ? id === 'insight' : open[id]);
-  const toggle = (id: string) => { const n = { ...open, [id]: !isOpen(id) }; setOpen(n); try { localStorage.setItem('nav', JSON.stringify(n)); } catch { /* ignore */ } };
-  const active = (g: typeof NAV[number]) => g.items.some((i) => loc.pathname + loc.search === i.to || loc.pathname === i.to.split('?')[0]);
-  return (
-    <aside className="side" aria-label="Main navigation" onClick={(e) => { if ((e.target as HTMLElement).closest('a.nav')) onNavigate(); }}>
-      <div className="brand"><span className="full"><Logo size={60} onDark /></span><span className="mono"><Monogram size={40} /></span><div><b>QA/QC Department</b><span>Quality Management Platform</span></div></div>
-      <a className="nav" href={QMS + 'home'} title="Home"><HomeIcon size={17} /><span className="lbl">Home</span></a>
-      {NAV.map((g) => {
-        const items = g.items.filter((i) => can(i.module));
-        if (!items.length) return null;
-        const o = rail || isOpen(g.id) || active(g);
-        return (
-          <div key={g.id} className="nav-sec">
-            <button className={`nav-head ${active(g) ? 'on' : ''}`} onClick={() => toggle(g.id)} aria-expanded={o}>
-              <span className="hl"><span className="hdot" style={{ background: g.color }} />{g.label}</span>{o ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
-            </button>
-            {o && items.map((i) => {
-              const b = i.badge ? badges[i.badge] : 0;
-              if (i.to.startsWith('/qms/')) return <a key={i.to} className="nav" href={i.to} title={i.label}><i.icon size={17} /><span className="lbl">{i.label}</span></a>;
-              return (
-                <NavLink key={i.to} className="nav" to={i.to} end={!i.to.includes('?')} title={i.label}>
-                  <i.icon size={17} /><span className="lbl">{i.label}</span>
-                  {b ? <span className="badge">{b}</span> : i.register && counts[i.register] !== undefined ? <span className="count">{counts[i.register]}</span> : null}
-                </NavLink>
-              );
-            })}
-          </div>
-        );
-      })}
-      {can('admin') && <div className="nav-sec"><NavLink className="nav" to="/admin" title="Admin panel"><Settings size={17} /><span className="lbl">Admin Panel</span></NavLink></div>}
-      <button className="sm rail-btn hide-sm" onClick={onRail} title={rail ? 'Expand menu' : 'Collapse menu'} aria-label={rail ? 'Expand menu' : 'Collapse menu'}>{rail ? <PanelLeftOpen size={15} /> : <><PanelLeftClose size={15} /><span className="lbl">Collapse</span></>}</button>
-    </aside>
-  );
-}
-
 function Shell() {
-  const { user, refresh } = useApp();
-  const nav = useNavigate();
+  const { registers } = useApp();
   const loc = useLocation();
-  const [q, setQ] = useState('');
-  const [rail, setRail] = useState(() => { try { return localStorage.getItem('rail') === '1'; } catch { return false; } });
   const [mob, setMob] = useState(false);
-  const [menu, setMenu] = useState(false);
-  useEffect(() => { setMob(false); setMenu(false); window.scrollTo(0, 0); }, [loc.pathname]);
-  // The account menu closes on outside click/tap and on Escape (it used to close only on mouse-leave, which never fires on touch screens).
-  const menuRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { setMob(false); window.scrollTo(0, 0); }, [loc.pathname]);
   useEffect(() => {
-    if (!menu && !mob) return;
-    const down = (e: PointerEvent) => { if (menu && menuRef.current && !menuRef.current.contains(e.target as Node)) setMenu(false); };
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { setMenu(false); setMob(false); } };
-    document.addEventListener('pointerdown', down);
+    if (!mob) return;
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') setMob(false); };
     window.addEventListener('keydown', key);
-    return () => { document.removeEventListener('pointerdown', down); window.removeEventListener('keydown', key); };
-  }, [menu, mob]);
-  const toggleRail = () => { setRail(!rail); try { localStorage.setItem('rail', rail ? '0' : '1'); } catch { /* ignore */ } };
-  const logout = async () => { await api.post('/api/auth/logout'); clearCache(); await refresh(); nav('/'); };
-  const search = (e: React.FormEvent) => {
-    e.preventDefault();
-    const v = q.trim();
-    if (/^\d{7}$/.test(v)) nav(`/wo/${v}`);
-    else if (v) nav(`/r/FND?q=${encodeURIComponent(v)}&year=`);
-  };
-  const initials = (user?.name || '?').split(/\s+/).map((x) => x[0]).slice(0, 2).join('').toUpperCase();
+    return () => window.removeEventListener('keydown', key);
+  }, [mob]);
+  useFabShrink();
+  const regName = (c: string) => (registers.find((r) => r.code === c)?.name || c).replace(/^\d+\s+/, '');
+  const head = usePageTitle(regName);
   return (
-    <div className={`shell ${rail ? 'rail' : ''} ${mob ? 'mobile-open' : ''}`}>
+    <div className={`qapp ${mob ? 'open' : ''}`}>
       <a className="skip-link" href="#content">Skip to content</a>
-      <Side rail={rail} onRail={toggleRail} onNavigate={() => setMob(false)} />
-      {mob && <div className="overlay only-sm" style={{ zIndex: 55 }} onClick={() => setMob(false)} />}
-      <div className="main">
-        <header className="topbar">
-          <button className="ghost icon only-sm" onClick={() => setMob(true)} aria-label="Open menu" aria-expanded={mob}><Menu size={20} /></button>
-          <form onSubmit={search} className="search" role="search"><Search size={15} aria-hidden /><input type="search" aria-label="Search by WON, report number or finding text" placeholder="Search WON, report no. or finding" value={q} onChange={(e) => setQ(e.target.value)} /></form>
-          <button className="btn sm ai-ask" onClick={() => openAssistant(q.trim() && !/^\d{7}$/.test(q.trim()) ? q.trim() : undefined)} title="Ask the QA/QC Assistant"><Sparkles size={14} /><span className="hide-sm">Ask AI</span></button>
-          <span className="grow" />
-          <a className="btn sm hide-sm" href="/raise" target="_blank" rel="noreferrer"><Camera size={14} /> Quick raise</a>
-          <div style={{ position: 'relative' }} ref={menuRef}>
-            <button className="ghost" onClick={() => setMenu(!menu)} style={{ padding: 2, gap: 8 }} aria-haspopup="menu" aria-expanded={menu} aria-label={`Account menu for ${user?.name || 'user'}`}>
-              <span className="avatar" aria-hidden>{initials}</span>
-              <span className="hide-sm" style={{ textAlign: 'left', lineHeight: 1.2 }}><b style={{ display: 'block', fontSize: 12.5, color: 'var(--navy)' }}>{user?.name}</b><span className="muted" style={{ fontSize: 11 }}>{user?.role}</span></span>
-              <ChevronDown size={14} aria-hidden />
-            </button>
-            {menu && (
-              <div className="card menu-pop" role="menu" style={{ position: 'absolute', right: 0, top: 46, width: 210, padding: 6, zIndex: 40 }}>
-                <a role="menuitem" className="btn ghost" style={{ width: '100%', justifyContent: 'flex-start' }} href="/"><Globe size={15} /> Public site</a>
-                <button role="menuitem" className="ghost" style={{ width: '100%' }} onClick={() => nav('/password')}><KeyRound size={15} /> Change password</button>
-                <button role="menuitem" className="ghost" style={{ width: '100%', color: 'var(--red)' }} onClick={logout}><LogOut size={15} /> Sign out</button>
-              </div>
-            )}
-          </div>
-        </header>
-        <main className="content" id="content" tabIndex={-1} key={loc.pathname}>
-          <Crumbs />
+      <QSide onNavigate={() => setMob(false)} />
+      {mob && <div className="overlay qonly-sm" style={{ zIndex: 55 }} onClick={() => setMob(false)} />}
+      <div className="qmain">
+        <QTop onMenu={() => setMob(true)} />
+        <main className="content qview" id="content" tabIndex={-1} key={loc.pathname}>
+          <QBanner title={head.title} sub={head.sub} />
+          <PageGuard k={loc.pathname + loc.search}>
           <Suspense fallback={<PageSkeleton />}>
           <Routes>
             <Route path="/" element={<Go to={QMS + 'home'} />} />
@@ -166,6 +88,7 @@ function Shell() {
             <Route path="*" element={<Navigate to="/" />} />
           </Routes>
           </Suspense>
+          </PageGuard>
         </main>
       </div>
       <Assistant signedIn />

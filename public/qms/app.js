@@ -132,22 +132,25 @@ function animateIn(){
 const toast=t=>{let e=$('#toast');if(!e){e=document.createElement('div');e.id='toast';e.style.cssText='position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#0b1f4d;color:#fff;padding:12px 18px;border-radius:14px;font-weight:600;z-index:400;box-shadow:0 20px 40px -20px #000';document.body.appendChild(e)}e.textContent=t;e.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>e.style.display='none',2800)};
 
 /* ---------- hubs, navigation, router ---------- */
-const HUBS={
- home:{t:'Command centre',c:'#1565d8',g:'linear-gradient(120deg,#061433,#1565d8 60%,#22c3ee)',i:'home',d:'Every quality objective, pending action and register in one view.'},
- audit:{t:'Audit & Findings',c:'#4f46e5',g:'linear-gradient(120deg,#312e81,#4f46e5 50%,#a855f7)',i:'audit',d:'Audit programme, NCR / observation lifecycle, root cause analysis and lessons learnt.',tabs:[['plan','Audit plan','audit'],['findings','Findings','find'],['five','5-year summary','trend'],['dispo','Disposition & RCA','bulb'],['lessons','Lessons learnt','book'],['review','Review queue','inbox']]},
- insp:{t:'Inspection & Welding',c:'#ea580c',g:'linear-gradient(120deg,#7c2d12,#ea580c 50%,#f59e0b)',i:'weld',d:'Request for inspection, source inspection (NFI), weld repair monitoring and welder performance.',tabs:[['rfi','RFI register','rfi'],['nfi','Source inspection · NFI','src'],['weld','Weld repair monitoring','weld'],['card','Welder performance card','film'],['welders','Welder register','people']]},
- cust:{t:'Customer Feedback',c:'#059669',g:'linear-gradient(120deg,#064e3b,#059669 50%,#34d399)',i:'fb',d:'Appreciations, satisfaction surveys, complaints and achievements from every client.'},
- people:{t:'People & Training',c:'#0284c7',g:'linear-gradient(120deg,#0c4a6e,#0284c7 50%,#2dd4bf)',i:'train',d:'Organization chart, QA/QC resources and the yearly training plan.',tabs:[['training','Training dashboard','train'],['org','Organization chart','org'],['team','QA/QC resources','people']]},
- plans:{t:'QMS Documents & Plans',c:'#1d4ed8',g:'linear-gradient(120deg,#172554,#1d4ed8 55%,#60a5fa)',i:'doc',d:'Quality objectives by year, risk and opportunity, management review actions, documents and certificates.',tabs:[['objectives','Quality objectives','chart'],['risk','Risk & opportunity','risk'],['mrm','Management review','check'],['docs','Procedures & forms','doc'],['certs','Certificate tracker','shield']]},
- culture:{t:'Quality Culture',c:'#db2777',g:'linear-gradient(120deg,#831843,#db2777 50%,#f59e0b)',i:'star',d:'Quality Performer of the Year, Welder of the Month, news, events and photos.',tabs:[['performer','Quality Performer','award'],['welder','Welder of the Month','star'],['news','TRAGS Times','news'],['photos','Photo library','cam']]},
- wo:{t:'Projects & Work Orders',c:'#0891b2',g:'linear-gradient(120deg,#164e63,#0891b2 50%,#22d3ee)',i:'brief',d:'Every register record linked to its work order, with a live quality health status.'},
- reports:{t:'Reports & Forms',c:'#334155',g:'linear-gradient(120deg,#0f172a,#334155 55%,#64748b)',i:'doc',d:'Controlled formats filled from register records, and a year-in-review report for any year.',tabs:[['year','Year in review','cal'],['forms','Controlled forms','doc']]},
- search:{t:'Ask the QMS',c:'#7c3aed',g:'linear-gradient(120deg,#2e1065,#7c3aed 50%,#ec4899)',i:'search',d:'Search by meaning across procedures, forms, people and 3,000+ register records.'}};
-const NAV=[['Overview',['home']],['Hubs',['audit','insp','cust','people','plans','culture']],['Projects',['wo']],['Outputs',['reports','search']]];
-// Links to the platform's working pages (registers, review, uploads, admin).
-const XNAV=()=>{const p=(window.QUSER||{}).permissions||{};const L=[['Upload center','#app/upload','up','#93c5fd'],['Registers','/r/FND','grid','#cbd5e1'],['Review queue','/review','inbox','#f9a8d4'],['Document library','/documents','doc','#93c5fd'],['Reports & exports','/reports','chart','#c4b5fd'],['Insights & patterns','/insights','bulb','#fcd34d'],['Quality initiatives','/initiatives','star','#f9a8d4']];if(p.admin&&p.admin.length)L.push(['Admin panel','/admin','shield','#cbd5e1']);return L};
-function sideNav(hub,tab){$('#sideNav').innerHTML=NAV.map(g=>`<h6>${g[0]}</h6>`+g[1].map(k=>{const h=HUBS[k];return `<a href="#app/${k}" class="${hub===k?'on':''}" style="--c:${h.c==='#334155'?'#94a3b8':h.c}"><span class="d" style="--c:${lighten(h.c)}">${ic(h.i)}</span>${esc(h.t)}${k==='audit'&&window.QPEND?'<small>'+window.QPEND+'</small>':''}</a>`+(hub===k&&h.tabs?h.tabs.map(t=>`<a href="#app/${k}/${t[0]}" class="${tab===t[0]?'on':''}" style="--c:${lighten(h.c)};padding-left:56px;font-size:13px;font-weight:600;opacity:.92">${esc(t[1])}</a>`).join(''):'')}).join('')).join('')+`<h6>Registers & tools</h6>`+XNAV().map(l=>`<a href="${l[1]}" class="${l[1]==='#app/upload'&&hub==='upload'?'on':''}" style="--c:${l[3]}"><span class="d" style="--c:${l[3]}">${ic(l[2])}</span>${esc(l[0])}</a>`).join('')+`<a href="#home" style="--c:#fff"><span class="d">${ic('home')}</span>Public site</a>`}
-const lighten=c=>({'#4f46e5':'#a5b4fc','#ea580c':'#fdba74','#059669':'#6ee7b7','#0284c7':'#7dd3fc','#1d4ed8':'#93c5fd','#db2777':'#f9a8d4','#0891b2':'#67e8f9','#334155':'#cbd5e1','#7c3aed':'#c4b5fd','#1565d8':'#93c5fd'})[c]||c;
+// Hubs, menu and icons come from menu.js, shared with the register pages.
+const HUBS=QMENU.HUBS,NAV=QMENU.NAV;
+const lighten=c=>QMENU.TINT[c]||c;
+const canM=m=>{const p=(window.QUSER||{}).permissions;return !m||!p||!!(p[m]&&p[m].includes('view'))};
+function sideNav(hub,tab){
+  const sub=(href,on,c,label,extra='')=>`<a href="${href}" class="sub${on?' on':''}" style="--c:${c}">${esc(label)}${extra}</a>`;
+  const cnt=code=>window.QREGC&&QREGC[code]!=null?`<small>${QREGC[code]}</small>`:'';
+  $('#sideNav').innerHTML=NAV.map(g=>{
+    const ks=g[1].filter(k=>canM(HUBS[k].m)||k==='tools');if(!ks.length)return '';
+    return `<h6>${g[0]}</h6>`+ks.map(k=>{const h=HUBS[k],c=lighten(h.c),open=hub===k;
+      const href=h.href||'#app/'+k;
+      let x=`<a href="${href}" class="${open?'on':''}" style="--c:${h.c==='#334155'||h.c==='#475569'?'#94a3b8':h.c}"><span class="d" style="--c:${c}">${ic(h.i)}</span>${esc(h.t)}${k==='audit'&&window.QPEND?'<small>'+window.QPEND+'</small>':''}</a>`;
+      if(open){
+        x+=(h.tabs||[]).map(t=>sub('#app/'+k+'/'+t[0],tab===t[0],c,t[1])).join('');
+        const regs=(h.regs||[]).filter(r=>canM(r[2])),pages=(h.pages||[]).filter(p=>canM(p[3])&&!(p[1]==='/qms/#app/upload'));
+        if(regs.length)x+=`<div class="subh">Registers</div>`+regs.map(r=>sub('/r/'+r[0],false,c,r[1],cnt(r[0]))).join('');
+        if(pages.length)x+=`<div class="subh">Working pages</div>`+pages.map(p=>sub(p[1],false,c,p[0])).join('');
+      }
+      return x}).join('')}).join('')+`<a href="#home" style="--c:#fff;margin-top:6px"><span class="d">${ic('globe')}</span>Public site</a>`}
 function hubHead(hub,tab){const h=HUBS[hub];return `<div class="hh" style="--g:${h.g};--c:${h.c}"><div class="row1"><div class="ico">${ic(h.i)}</div><div><div class="crumb">TRAGS QA/QC · ${esc(h.t)}</div><h1>${esc(tab&&h.tabs?h.tabs.find(t=>t[0]===tab)[1]:h.t)}</h1><p>${esc(h.d)}</p></div></div>${h.tabs?`<nav class="tabs">${h.tabs.map(t=>`<a href="#app/${hub}/${t[0]}" class="${t[0]===tab?'on':''}">${ic(t[2])}${esc(t[1])}</a>`).join('')}</nav>`:'<div style="height:22px"></div>'}</div>`}
 let CUR_ROUTE=['home'];
 function render(){
@@ -156,15 +159,15 @@ function render(){
   const fn=PAGES[hub+(tab?'/'+tab:'')]||PAGES[hub];
   view.style.setProperty('--c',h?h.c:'#1565d8');
   view.innerHTML=(h&&hub!=='home'?hubHead(hub,tab):'')+(fn?fn(arg):`<div class="card c12">This section is part of the live platform.</div>`);
-  bindF();animateIn();if(PAGES_BIND[hub+(tab?'/'+tab:'')])PAGES_BIND[hub+(tab?'/'+tab:'')](arg);else if(PAGES_BIND[hub])PAGES_BIND[hub](arg);
+  bindF();animateIn();if(window.runLive)runLive();if(PAGES_BIND[hub+(tab?'/'+tab:'')])PAGES_BIND[hub+(tab?'/'+tab:'')](arg);else if(PAGES_BIND[hub])PAGES_BIND[hub](arg);
 }
 function route(){
   const raw=(location.hash||'#home').slice(1);
   if(!raw.startsWith('app')){ $('#site').classList.remove('hide');$('#app').classList.add('hide');document.title='TRAGS QA/QC Department';return }
   $('#site').classList.add('hide');$('#app').classList.remove('hide');
-  let [,hub='home',tab,arg]=raw.split('/');if(hub==='review'){hub='audit';tab='review'}if(!HUBS[hub]&&hub!=='upload')hub='home';
+  let [,hub='home',tab,arg]=raw.split('/');if(hub==='review'){hub='audit';tab='review'}if(hub==='tools')hub='upload';if(!HUBS[hub]&&hub!=='upload')hub='home';
   if(HUBS[hub]&&HUBS[hub].tabs&&!HUBS[hub].tabs.some(t=>t[0]===tab)){tab=HUBS[hub].tabs[0][0]}
   if(HUBS[hub]&&!HUBS[hub].tabs&&tab){arg=decodeURIComponent(tab);tab=undefined}
-  CUR_ROUTE=[hub,tab,arg];sideNav(hub,tab);$('#side').classList.remove('open');document.title='TRAGS QA/QC · '+(HUBS[hub]?HUBS[hub].t:'Upload');
+  CUR_ROUTE=[hub,tab,arg];sideNav(hub==='upload'?'tools':hub,tab);$('#side').classList.remove('open');document.title='TRAGS QA/QC · '+(HUBS[hub]?HUBS[hub].t:'Upload');
   render();scrollTo(0,0);
 }

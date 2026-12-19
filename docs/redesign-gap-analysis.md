@@ -1,0 +1,59 @@
+# Revision 2 gap analysis (19-Dec-2026)
+
+This compares the previous platform (React pages, commit 7deb151) with revision 2 (`public/qms`, live since 19-Dec-2026).
+Rule from the QA/QC Coordinator: every element and all content of the previous site stays, in the revision 2 style, reorganized into hubs.
+
+## A. Pages that still opened in the previous design
+
+These pages kept the old sidebar, top bar, colours and tiles, so moving to them felt like another website.
+
+| Page | Address | Hub in revision 2 | Action |
+|---|---|---|---|
+| Every register (about 30: Findings, Audit plan, NFI, RFI, Weld repair, Welders, Training, Feedback, Lessons, Risk, Opportunity, ITT, MRM, MRA, INI, QAM, NWS, EVT, AWD, SPJ, PPL, PCR, CRT, ASM, SRC and others) | `/r/<code>` | Hub of the register | Revision 2 shell |
+| Review queue | `/review` | Audit & Findings | Revision 2 shell |
+| Upload center | `/ingest` | Registers & tools | Revision 2 shell |
+| Quick-raise QR posters | `/qr` | Registers & tools | Revision 2 shell |
+| Document library, Certificates & expiry | `/documents` | QMS Documents & Plans | Revision 2 shell |
+| Plans & objectives (sign-off) | `/plans` | QMS Documents & Plans | Revision 2 shell |
+| Training library | `/library` | People & Training | Revision 2 shell |
+| Reports & exports (monthly report, register exports) | `/reports` | Reports & Forms | Revision 2 shell |
+| Insights & patterns | `/insights` | Outputs | Revision 2 shell |
+| Quality initiatives & department records | `/initiatives` | Quality Culture | Revision 2 shell |
+| Admin panel, Change password | `/admin`, `/password` | Registers & tools | Revision 2 shell |
+
+"Revision 2 shell" means one menu shared by both parts of the platform (`public/qms/menu.js`), the same sidebar, top bar and gradient hub header, the revision 2 colours, fonts, cards, tiles and tables.
+
+## B. Content of the previous dashboards missing from revision 2
+
+| Previous page | Element | Revision 2 before | Action |
+|---|---|---|---|
+| Home | Pending and overdue tiles: audits overdue, open findings, findings over 90 days, raised awaiting review, trainings pending, MRM actions overdue, certificates expiring | Missing | Added to Command centre |
+| Home | Quick actions: Upload, New NCR, New Observation, Monthly report, Export a register | Missing | Added to Command centre |
+| Home | Pending actions list; upcoming events and certificate expiries | Audits and findings only | Added to Command centre |
+| Master dashboard · Findings | Findings by client (total vs open) | Filter only | Added to Findings |
+| Master dashboard · Findings | Issue categories (recurring themes) | Missing | Added to Findings |
+| Master dashboard · Overview | Open findings by actionee | All findings by actionee | Added "open" view |
+| Customer feedback | Complaints and open items | Missing | Added |
+| Source inspection | Location-wise summary; open NFIs list | Missing | Added |
+| Training | Pending trainings (plan date passed); trainer summary | Missing | Added |
+| Trade awards | Nominations by site; by craft | Missing | Added |
+| People hub | Headcount by designation; staff without a recorded line manager | Missing | Added |
+| QMS Performance Monitoring | Winner nomination; announcement | Missing | Added to Quality Performer |
+| Projects & work orders | WONs used in registers but missing from the Work Order master | Missing | Added |
+| Hubs · Quality culture | Achievements & initiatives, special jobs, upcoming quality events | Missing | Reached through Quality initiatives (shell) and registers |
+| Photo library | Add photos | View only | Link to upload added |
+
+## C. Bugs found
+
+| Where | Bug | Fix |
+|---|---|---|
+| Command centre | Greeting always said "Muhammed" | Uses the signed-in user's name |
+| Registers sidebar | "Ask QA/QC AI" button covered the last table rows | Page keeps space for the button; button shrinks while scrolling |
+| Revision 2 | No AI search button | Floating QA/QC search button added, same assistant as the registers |
+| Registers sidebar | Labels cut off ("Customer Feedbac...", "Weld Repair Monit...") | Shorter labels in the shared menu |
+| Registers sidebar | "Source Inspection" (empty SRC register) next to the NFI register | Kept, labelled as the inspection log |
+
+## Status, 19-Dec-2026
+- A: every register and working page now opens inside the revision 2 shell (shared menu `public/qms/menu.js`, sidebar with register counts, top search, hub banner). A page that fails to render shows a message inside the shell instead of a blank screen.
+- B: all listed cards added to the revision 2 dashboards. Cards marked as live load from the stats API after the page draws (`live()` in `pages.js`).
+- C: greeting uses the signed-in name; Ask QA/QC button added to revision 2, shrinks while scrolling, and pages keep 120 px of bottom space so the last rows stay visible; sidebar labels wrap; SRC sits with the inspection registers.

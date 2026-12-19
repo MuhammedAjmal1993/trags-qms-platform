@@ -47,9 +47,10 @@
     if (st.user.must_change_pw) { location.replace('/password'); return; }
     veil('<div class="spin" style="width:42px;height:42px;margin:0 auto 14px;border:4px solid #ffffff33;border-top-color:#fff;border-radius:50%;animation:spin 1s linear infinite"></div>Loading the registers…<style>@keyframes spin{to{transform:rotate(360deg)}}</style>');
     try {
-      const [r, pend] = await Promise.all([
+      const [r, pend, regs] = await Promise.all([
         fetch('/api/hub/data', { credentials: 'same-origin' }),
         fetch('/api/review?status=Pending', { credentials: 'same-origin' }).then((x) => (x.ok ? x.json() : null)).catch(() => null),
+        fetch('/api/registers', { credentials: 'same-origin' }).then((x) => (x.ok ? x.json() : [])).catch(() => []),
       ]);
       if (r.status === 401) { location.replace('/login?next=' + encodeURIComponent('/qms/' + location.hash)); return; }
       if (r.status === 403) { veil('Your account does not include the dashboards.<br><a href="/r/FND" style="color:#9cc3ff">Open the registers</a> · <a href="#home" style="color:#9cc3ff" onclick="document.getElementById(\'veil\').remove()">Public site</a>'); started = null; return; }
@@ -57,6 +58,7 @@
       const j = await r.json();
       window.QDATA = j.data; window.QDATA_AT = j.at; window.QUSER = st.user;
       window.QX = { forms: j.forms, itt: j.itt, teams: j.teams, iar: j.iar };
+      window.QREGC = Object.fromEntries((regs || []).map((x) => [x.code, x.count]));
       window.QPEND = (pend && pend.counts && pend.counts.Pending) || 0;
       const me = document.getElementById('me');
       if (me) {
@@ -67,6 +69,7 @@
       if (dot && !window.QPEND) dot.remove();
       await load('/qms/app.js?' + VER);
       await load('/qms/pages.js?' + VER);
+      await load('/qms/ask.js?' + VER);
       veil(null);
     } catch (e) {
       started = null;
