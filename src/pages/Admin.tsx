@@ -190,7 +190,7 @@ function Templates() {
   const [rows, setRows] = useState<any[] | null>(null);
   const [edit, setEdit] = useState<any>(null);
   const [fields, setFields] = useState<{ name: string; type: string }[]>([]);
-  const load = () => api.get('/api/templates').then(setRows);
+  const load = () => api.get('/api/templates').then((r: any[]) => setRows(r.filter((t) => t.kind !== 'pptx')));
   useEffect(() => { load(); }, []);
   const open = async (t: any) => {
     setEdit({ ...t, map: Array.isArray(t.field_map) && t.field_map.length ? t.field_map : t.code === 'F271' ? F271_DEFAULT_MAP : [] });
@@ -207,7 +207,7 @@ function Templates() {
   if (!rows) return <Spinner />;
   return (
     <div>
-      <p className="muted small">Upload the controlled fillable PDF (for example F271 R1 Observation Disposition Form, and the TRAGS NCR format) and map each PDF field to a Finding Register column. Section C and signature fields are left blank for the QE/QM.</p>
+      <p className="muted small">Upload the controlled fillable PDF (for example F271 R1 Observation Disposition Form, and the TRAGS NCR format) and map each PDF field to a Finding Register column. Section C and signature fields are left blank for the QE/QM. The PowerPoint design of the monthly report is under Reports &amp; Exports.</p>
       <table className="plain"><thead><tr><th>Code</th><th>Form</th><th>Template file</th><th>Mapped fields</th><th>Updated</th></tr></thead><tbody>
         {rows.map((t) => <tr key={t.code} onClick={() => open(t)} style={{ cursor: 'pointer' }}><td><b>{t.code}</b></td><td>{t.label}</td><td>{t.filename || <span className="red">not uploaded</span>}</td><td>{Array.isArray(t.field_map) ? t.field_map.length : 0}</td><td className="small">{t.updated_at}</td></tr>)}
       </tbody></table>

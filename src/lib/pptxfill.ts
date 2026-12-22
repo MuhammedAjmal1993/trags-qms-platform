@@ -189,8 +189,22 @@ export function fillPptx(master: Uint8Array, data: FillData): FillResult {
   return { file: zipSync(z, { level: 6 }), unknown: [...unknown], missing };
 }
 
+/** The fonts stored inside the file (Embedded OpenType, not compressed), so that the preview and the PDF use the same letters. */
+export function fontsOf(file: Uint8Array): { family: string; weight: 400 | 700; data: Uint8Array }[] {
+  const z = open(file), rels = strFromU8(z['ppt/_rels/presentation.xml.rels'] ?? new Uint8Array());
+  return [...strFromU8(z['ppt/presentation.xml']).matchAll(/<p:embeddedFont>[\s\S]*?<\/p:embeddedFont>/g)].flatMap(({ 0: f }) => {
+    const family = f.match(/typeface="([^"]+)"/)?.[1] ?? '';
+    return (['regular', 'bold'] as const).flatMap((k) => {
+      const id = f.match(new RegExp(`<p:${k} r:id="([^"]+)"`))?.[1], rel = id && [...rels.matchAll(/<Relationship\b[^>]*>/g)].find((m) => m[0].includes(`Id="${id}"`))?.[0], d = rel ? z[`ppt/${rel.match(/Target="([^"]+)"/)?.[1]}`] : undefined;
+      if (!d || d.length < 200) return [];
+      const v = new DataView(d.buffer, d.byteOffset, d.byteLength), size = v.getUint32(4, true);
+      return v.getUint32(12, true) & 0x10000004 ? [] : [{ family, weight: k === 'bold' ? 700 as const : 400 as const, data: d.slice(d.length - size) }];
+    });
+  });
+}
+
 // ---------- reading, for the preview on the screen ----------
-export interface TextRun { text: string; size: number; bold: boolean; color: string; font: string }
+export interface TextRun { text: string; size: number; bold: boolean; color: string; font: string; spacing: number }
 export interface SlideShape { name: string; x: number; y: number; w: number; h: number; fill: string | null; path: string | null; radius: number; line: { color: string; width: number } | null; image: Uint8Array | null; text: { runs: TextRun[]; align: 'left' | 'center' | 'right'; anchor: 'top' | 'middle' | 'bottom'; wrap: boolean; lineHeight: number | null } | null }
 export interface Slide { width: number; height: number; background: string; shapes: SlideShape[] }
 
@@ -222,8 +236,8 @@ export function slidesOf(file: Uint8Array): Slide[] {
       const box = boxOf(s); if (!box) return [];
       const [x, y, w, h] = box.map((v) => v / PT), props = s.match(/<p:spPr\b[^>]*>[\s\S]*?<\/p:spPr>/)?.[0] ?? '', ln = props.match(/<a:ln\b[^>]*>[\s\S]*?<\/a:ln>/)?.[0], area = props.replace(/<a:ln\b[\s\S]*?<\/a:ln>/, '').replace(/<a:effectLst>[\s\S]*?<\/a:effectLst>/, '');
       const lineColor = colorOf(ln), kind = props.match(/prst="(\w+)"/)?.[1], adj = Number(props.match(/fmla="val (\d+)"/)?.[1] ?? 16667);
-      const body = s.match(/<p:txBody>[\s\S]*<\/p:txBody>/)?.[0], runs = [...(body ?? '').matchAll(RUN)].map(({ 0: r }): TextRun => ({
-        text: unesc(r.match(/<a:t>([\s\S]*?)<\/a:t>/)?.[1] ?? ''), size: Number(r.match(/<a:rPr\b[^>]*\bsz="(\d+)"/)?.[1] ?? 1800) / 100, bold: /<a:rPr\b[^>]*\bb="1"/.test(r), color: colorOf(r) ?? '#000000', font: r.match(/<a:latin typeface="([^"]+)"/)?.[1] ?? 'Inter',
+      const body = s.match(/<p:txBody>[\s\S]*<\/p:txBody>/)?.[0], runs = [...(body ?? '').matchAll(/<a:(r|fld)\b[^>]*>[\s\S]*?<\/a:\1>/g)].map(({ 0: r }): TextRun => ({
+        text: unesc(r.match(/<a:t>([\s\S]*?)<\/a:t>/)?.[1] ?? ''), size: Number(r.match(/<a:rPr\b[^>]*\bsz="(\d+)"/)?.[1] ?? 1800) / 100, bold: /<a:rPr\b[^>]*\bb="1"/.test(r), color: colorOf(r) ?? '#000000', font: r.match(/<a:latin typeface="([^"]+)"/)?.[1] ?? 'Inter', spacing: Number(r.match(/<a:rPr\b[^>]*\bspc="(-?\d+)"/)?.[1] ?? 0) / 100,
       }));
       const rid = s.startsWith('<p:pic') ? s.match(/r:embed="([^"]+)"/)?.[1] : null, media = rid ? relTarget(z, path, new RegExp(`\\bId="${rid}"`)) : null;
       const algn = body?.match(/<a:pPr\b[^>]*\balgn="(\w+)"/)?.[1], anchor = body?.match(/\banchor="(\w+)"/)?.[1], spc = body?.match(/<a:spcPts val="(\d+)"/)?.[1];

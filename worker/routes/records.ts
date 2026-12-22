@@ -62,6 +62,8 @@ recordRoutes.get('/records/:code', async (c) => {
   if (q.from) { where.push('COALESCE(plan_date, actual_date) >= ?'); args.push(q.from); }
   if (q.to) { where.push('COALESCE(plan_date, actual_date) <= ?'); args.push(q.to); }
   if (q.q) { where.push('data LIKE ?'); args.push(`%${q.q}%`); }
+  // The records behind a figure of the monthly report.
+  if (q.ids) { where.push('id IN (SELECT value FROM json_each(?))'); args.push(JSON.stringify(q.ids.split(',').map(Number).filter(Number.isInteger).slice(0, 2000))); }
   const limit = Math.min(Number(q.limit || 20000), 20000);
   // Server-side cache keyed by the query and the data version: a year that was opened once (by anyone)
   // is served from one row instead of re-reading the register, until a record changes.

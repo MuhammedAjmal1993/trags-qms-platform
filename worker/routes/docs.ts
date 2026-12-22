@@ -23,6 +23,7 @@ docRoutes.get('/files', async (c) => {
   let ok = false;
   if (area === 'documents' || area === 'templates' || area === 'plans' || area === 'signoffs') ok = can(user, 'documents', 'view') || can(user, 'plans', 'view');
   else if (area === 'reports') ok = can(user, 'reports', 'view');
+  else if (area === 'templates' && can(user, 'reports', 'view') && (await c.env.DB.prepare("SELECT 1 AS x FROM templates WHERE code = 'MONTHLY' AND r2_key = ?").bind(key).first())) ok = true;
   else if (area === 'uploads') ok = can(user, 'ingest', 'view');
   else if (area === 'submissions' || area === 'public') ok = true;
   else if (area === 'attachments') ok = can(user, MODULE_OF_REGISTER[key.split('/')[1]] || 'findings', 'view');
@@ -220,6 +221,13 @@ docRoutes.get('/templates', async (c) => {
   const r = await c.env.DB.prepare('SELECT code, label, kind, r2_key, filename, field_map, updated_at FROM templates').all<any>();
   return c.json(r.results.map((t) => ({ ...t, field_map: JSON.parse(t.field_map || '{}') })));
 });
+// Back to the standard PowerPoint design of the monthly report. Issued reports keep their own file.
+docRoutes.delete('/templates/MONTHLY', async (c) => {
+  requirePerm(c, 'admin', 'edit');
+  await c.env.DB.prepare("UPDATE templates SET r2_key = NULL, filename = NULL, updated_at = datetime('now') WHERE code = 'MONTHLY'").run();
+  await logAudit(c, 'template.reset', 'template', 'MONTHLY');
+  return c.json({ ok: true });
+});
 docRoutes.post('/templates/:code', async (c) => {
   requirePerm(c, 'admin', 'edit');
   const code = c.req.param('code');
@@ -229,8 +237,8 @@ docRoutes.post('/templates/:code', async (c) => {
   const fieldMap = f.get('field_map') as string | null;
   let key: string | null = null, name: string | null = null;
   if (file && typeof file !== 'string') { key = await putFile(c, 'templates', file); name = file.name; }
-  await c.env.DB.prepare("INSERT INTO templates (code, label, kind, r2_key, filename, field_map) VALUES (?,?, 'pdf-form', ?, ?, COALESCE(?, '{}')) ON CONFLICT(code) DO UPDATE SET label = COALESCE(?, label), r2_key = COALESCE(?, r2_key), filename = COALESCE(?, filename), field_map = COALESCE(?, field_map), updated_at = datetime('now')")
-    .bind(code, label || code, key, name, fieldMap, label, key, name, fieldMap).run();
+  await c.env.DB.prepare("INSERT INTO templates (code, label, kind, r2_key, filename, field_map) VALUES (?,?, ?, ?, ?, COALESCE(?, '{}')) ON CONFLICT(code) DO UPDATE SET label = COALESCE(?, label), r2_key = COALESCE(?, r2_key), filename = COALESCE(?, filename), field_map = COALESCE(?, field_map), updated_at = datetime('now')")
+    .bind(code, label || code, code === 'MONTHLY' ? 'pptx' : 'pdf-form', key, name, fieldMap, label, key, name, fieldMap).run();
   await logAudit(c, 'template.update', 'template', code);
   return c.json({ ok: true });
 });

@@ -98,3 +98,7 @@ test('short bars keep the small corner radius of the master', () => {
   const x = xml(fill([shape(2, 'b:g:up:a', [0, 0, 20, 100], '', '1F5BE0', geom), shape(3, 'b:g:up:b', [30, 0, 20, 100], '', '1F5BE0', geom)], { values: { a: 100, b: 10 } }).file);
   assert.deepEqual([...x.matchAll(/fmla="val (\d+)"/g)].map((m) => +m[1]), [15000, 30000]);
 });
+test('the preview shows the page number and the letter spacing', () => {
+  const body = '<p:txBody><a:bodyPr/><a:p><a:fld id="{1}" type="slidenum"><a:rPr sz="1200" spc="150"/><a:t>2</a:t></a:fld><a:r><a:rPr sz="1200"/><a:t> / 10</a:t></a:r></a:p></p:txBody>';
+  const runs = slidesOf(deck(shape(2, 'Text 1', [0, 0, 50, 16], body)))[0].shapes[0].text!.runs; assert.deepEqual(runs.map((r) => r.text), ['2', ' / 10']); assert.deepEqual(runs.map((r) => r.spacing), [1.5, 0]);
+});

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api, qs } from '../api';
+import MonthlyReport from './MonthlyReport';
 import { useApp } from '../ctx';
 import { Spinner, pct } from '../components/ui';
 import { ChartCard, BarChart, LineChart, TYPE_COLORS, exportChartsToPptx } from '../components/Charts';
@@ -18,16 +19,17 @@ function prevMonth() {
 }
 
 export default function Reports() {
-  const [tab, setTab] = useState<'monthly' | 'exports' | 'audit'>('monthly');
+  const [tab, setTab] = useState<'report' | 'monthly' | 'exports' | 'audit'>('report');
   return (
     <div>
-      <div className="page-head"><div><h1>Reports &amp; Exports</h1><div className="muted small">TRAGS QC Monthly Report for any period, register exports, NCR / observation lists and audit reports.</div></div></div>
+      <div className="page-head"><div><h1>Reports &amp; Exports</h1><div className="muted small">Monthly QA/QC report in the PowerPoint format, reports for any period, register exports and audit reports.</div></div></div>
       <div className="tabs">
-        <button className={tab === 'monthly' ? 'on' : ''} onClick={() => setTab('monthly')}>QC Monthly Report</button>
+        <button className={tab === 'report' ? 'on' : ''} onClick={() => setTab('report')}>Monthly QA/QC Report</button>
+        <button className={tab === 'monthly' ? 'on' : ''} onClick={() => setTab('monthly')}>Report for any period</button>
         <button className={tab === 'exports' ? 'on' : ''} onClick={() => setTab('exports')}>Register &amp; finding exports</button>
         <button className={tab === 'audit' ? 'on' : ''} onClick={() => setTab('audit')}>Audit report</button>
       </div>
-      {tab === 'monthly' ? <Monthly /> : tab === 'exports' ? <Exports /> : <AuditReport />}
+      {tab === 'report' ? <MonthlyReport /> : tab === 'monthly' ? <Monthly /> : tab === 'exports' ? <Exports /> : <AuditReport />}
     </div>
   );
 }
