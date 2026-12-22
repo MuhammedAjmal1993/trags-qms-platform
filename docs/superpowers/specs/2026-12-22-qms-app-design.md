@@ -1,6 +1,6 @@
 # TRAGS QMS App: Short Design
 
-Date: 22-Dec-2026. Status: **sections 1 to 15 and the clickable preview approved by the user on 22-Dec-2026. Sections 16 to 20 (audit lifecycle, monthly report, syncing, set-up, new build order) added the same day at the user's request, for approval.**
+Date: 22-Dec-2026. Status: **sections 1 to 15 and the clickable preview approved by the user on 22-Dec-2026. Sections 16 to 20 (audit lifecycle, monthly report, syncing, set-up, new build order) and the stage 2 plan approved the same day.**
 
 ## 1. Purpose
 One app for the whole quality management system, with the same design and content as the website, where records are entered quickly and correctly. The app becomes the master record. Excel becomes a file the app produces.
