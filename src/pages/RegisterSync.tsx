@@ -29,7 +29,7 @@ export default function RegisterSync() {
   if (err) return <ErrorState message={err} onRetry={load} />;
   if (!s) return <Skeleton h={200} n={2} />;
   const lines = [...s.registers].sort((a, b) => ORDER.indexOf(a.state) - ORDER.indexOf(b.state) || a.file.localeCompare(b.file)), share = Math.min(1, s.usage.read / s.usage.limit), much = s.usage.read > s.usage.warnAt;
-  const other = s.problems.filter((p) => !s.registers.some((r) => r.code === p.code && r.state !== 'Up to date'));
+  const other = s.problems;
   return (
     <div className="mr">
       <div className="rs-top">

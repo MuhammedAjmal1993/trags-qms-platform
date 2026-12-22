@@ -110,3 +110,10 @@ test('planned audits without a report number are sent, matched by UID; the count
   assert.deepEqual(bulk[1].body.rows.map((x: any) => x.uid), ['001-01-26', '002-01-26'], r.out);
   assert.equal(r.report.registers[0].leftOut, 2);
 });
+test('a held or failed daily file is reported as held or failed, not as never uploaded or up to date', async () => {
+  await start(); await register(three); failWrites = true;
+  assert.equal((await run()).report.registers[0].result, 'failed');
+  failWrites = false; await run(); assert.match((await run()).report.registers[0].result, /updated|no changes/);
+  const wb = new ExcelJS.Workbook(); const ws = wb.addWorksheet('Data-2026'); ws.addRow(['Something', 'Else', 'Entirely']); ws.addRow([1, 2, 3]); writeFileSync(join(folder, FILE), Buffer.from(await wb.xlsx.writeBuffer()));
+  const held = (await run()).report.registers[0]; assert.deepEqual([held.result, held.newest], ['held', '2026-11-20']);
+});

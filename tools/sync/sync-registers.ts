@@ -124,7 +124,9 @@ async function main() {
     // One line per register for the sync page, whether or not it was read today.
     const registers = Object.entries(conf.files).map(([file, code]) => {
       const s = state[file], path = join(conf.folder, file);
-      return { file, code, at: s?.at ?? null, result: s?.result ?? 'never', newest: s?.newest ?? null, rows: s?.rows ?? null, leftOut: s?.leftOut ?? null, monthly: isMonthly(file),
+      // What happened in this run comes first: a held daily file keeps its earlier saved state.
+      const now = results.filter((x) => x.file === file).at(-1)?.status;
+      return { file, code, at: s?.at ?? null, result: now === 'held' ? 'held' : now === 'error' ? 'failed' : s?.result ?? 'never', newest: s?.newest ?? null, rows: s?.rows ?? null, leftOut: s?.leftOut ?? null, monthly: isMonthly(file),
         fileTime: existsSync(path) ? statSync(path).mtime.toISOString() : null, copy: copyFailed.has(file) ? 'failed' : kept.has(file) ? 'kept' : 'ok' };
     });
     try { await api('/api/sync-report', { startedAt, results, registers, fatal }); } catch (e: any) { log(`NOTE  run report not sent to the website: ${e.message || e}`); }

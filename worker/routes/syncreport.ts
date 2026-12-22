@@ -22,7 +22,7 @@ export function registerStates(lines: RegisterLine[], today: string): (RegisterL
     const is = (state: RegisterState, note = '') => ({ ...l, state, note });
     if (l.result === 'failed') return is('Failed', 'The last upload failed. It is tried again at the next run.');
     if (l.copy === 'failed') return is('Failed', 'The file could not be copied from the server.');
-    if (l.result === 'held') return is('Held', 'Too many new rows. Check the file before it is uploaded.');
+    if (l.result === 'held') return is('Held', 'Held back, nothing was written. See the message of the last run.');
     if (l.copy === 'kept') return is('Newer copy on the PC', 'The file on this PC is newer than the server copy. Save it on the server.');
     if (!l.at) return is('Not uploaded yet');
     const age = l.newest ? (Date.parse(today) - Date.parse(l.newest)) / 86400000 : 0;
