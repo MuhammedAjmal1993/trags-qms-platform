@@ -63,9 +63,9 @@
 
 ### Task 0: Clickable preview
 
-- [ ] Preview in `13 Redesign Preview/base-preview/`, sample data only, shared as a private page: new menu, Tasks, Calendar, PDCA, a finding with its links, short form, phone view. No app code.
-- [ ] The user approves it. Changes asked for are written into this plan first.
-- [ ] The user answers:
+- [x] Preview in `13 Redesign Preview/base-preview/`, sample data only, shared as a private page: new menu, Tasks, Calendar, PDCA, a finding with its links, short form, phone view. No app code.
+- [x] Approved by the user on 22-Dec-2026, without changes. Changes asked for are written into this plan first.
+- [x] Decided with the approval: the recommendation of each line applies.
 
 | No. | Question | Recommendation |
 |---|---|---|
@@ -74,7 +74,7 @@
 | 3 | Phone bar: Tasks in the place of Ask (Ask moves to More)? | Yes |
 | 4 | MRM, MRM actions, certificates and ISO transition have no QMS / PROJECT column. Always Corporate QMS? | Yes |
 
-- [ ] The user is told: the finding limit stays at 90 days in this stage; the approved times (QSP-07, QSP-21) come with stage 4.
+- [ ] To tell the user in the handover: the finding limit stays at 90 days in this stage; the approved times (QSP-07, QSP-21) come with stage 4.
 
 ### Task 1: Track of a record
 
