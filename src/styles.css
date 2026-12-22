@@ -190,7 +190,7 @@ table.plain td { padding: 8px 10px; border-bottom: 1px solid #ecf2f9; vertical-a
 table.plain tbody tr:hover td { background: #f3f7fc; }
 
 /* overlays */
-.overlay { position: fixed; inset: 0; background: rgba(8,34,72, .42); backdrop-filter: blur(3px); z-index: 50; display: flex; justify-content: flex-end; animation: fadeIn .15s; }
+.overlay { position: fixed; inset: 0; background: rgba(8,34,72, .42); backdrop-filter: blur(3px); z-index: 120; display: flex; justify-content: flex-end; animation: fadeIn .15s; }
 .overlay.center { justify-content: center; align-items: center; }
 .drawer { background: #fff; width: min(920px, 100%); height: 100%; overflow-y: auto; box-shadow: var(--shadow-lg); display: flex; flex-direction: column; animation: slideIn .22s ease; }
 .modal { background: #fff; width: min(620px, 94vw); max-height: 90vh; overflow-y: auto; border-radius: 18px; box-shadow: var(--shadow-lg); animation: fadeUp .2s; }

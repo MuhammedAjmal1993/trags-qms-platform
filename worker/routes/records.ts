@@ -14,11 +14,11 @@ recordRoutes.get('/registers', async (c) => {
   const user = c.get('user');
   const cfgs = await getConfigs(c.env);
   // Counted once per data change, not on every page: this reads the whole table. `latest` is the newest year with records.
-  const cm: Record<string, { n: number; y: string | null }> = await (await cached(c.env, 'register-counts', async () => {
-    const r = await c.env.DB.prepare("SELECT register, COUNT(*) AS n, MAX(CASE WHEN substr(COALESCE(plan_date, actual_date, close_date),1,4) <= strftime('%Y','now') THEN substr(COALESCE(plan_date, actual_date, close_date),1,4) END) AS y FROM records WHERE deleted = 0 GROUP BY register").all<any>();
-    return JSON.stringify(Object.fromEntries(r.results.map((x) => [x.register, { n: x.n, y: x.y }])));
+  const cm: Record<string, { n: number; y: string | null; u: number }> = await (await cached(c.env, 'register-counts', async () => {
+    const r = await c.env.DB.prepare("SELECT register, COUNT(*) AS n, MAX(CASE WHEN substr(COALESCE(plan_date, actual_date, close_date),1,4) <= strftime('%Y','now') THEN substr(COALESCE(plan_date, actual_date, close_date),1,4) END) AS y, SUM(COALESCE(plan_date, actual_date, close_date, '') = '') AS u FROM records WHERE deleted = 0 GROUP BY register").all<any>();
+    return JSON.stringify(Object.fromEntries(r.results.map((x) => [x.register, { n: x.n, y: x.y, u: x.u }])));
   })).json();
-  return c.json([...cfgs.values()].filter((r) => can(user, mod(r.code), 'view')).map((r) => ({ ...r, count: cm[r.code]?.n || 0, latest: cm[r.code]?.y || null })));
+  return c.json([...cfgs.values()].filter((r) => can(user, mod(r.code), 'view')).map((r) => ({ ...r, count: cm[r.code]?.n || 0, latest: cm[r.code]?.y || null, undated: cm[r.code]?.u || 0 })));
 });
 
 recordRoutes.get('/registers/:code', async (c) => {

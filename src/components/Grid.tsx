@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import type { RegisterConfig } from '../../shared/registers';
 import { computeColumn, rowKey } from '../../shared/logic';
 import { fmtValue, statusChip, pressable } from './ui';
@@ -6,7 +6,7 @@ import { fmtValue, statusChip, pressable } from './ui';
 export interface Row { id: number; seq: number; data: Record<string, any>; updated_at?: string }
 
 // Excel-style register grid: sticky header, per-column filters, sort, duplicate highlight, flagged cells in red.
-export function Grid({ cfg, rows, onOpen, hidden, globalQ }: { cfg: RegisterConfig; rows: Row[]; onOpen: (r: Row) => void; hidden: Set<string>; globalQ: string }) {
+export function Grid({ cfg, rows, onOpen, hidden, globalQ, emptyText }: { emptyText?: ReactNode; cfg: RegisterConfig; rows: Row[]; onOpen: (r: Row) => void; hidden: Set<string>; globalQ: string }) {
   const [sort, setSort] = useState<{ key: string; dir: 1 | -1 } | null>(null);
   const [filters, setFilters] = useState<Record<string, string>>({});
   const [limit, setLimit] = useState(300);
@@ -128,7 +128,7 @@ export function Grid({ cfg, rows, onOpen, hidden, globalQ }: { cfg: RegisterConf
         </table>
         {!view.length && (
           <div className="empty">
-            {!rows.length ? 'No records in this register yet. Use “New record” or Import / upload to add the first one.'
+            {!rows.length ? emptyText || 'No records in this register yet. Use “New record” or Import / upload to add the first one.'
               : <>No rows match the current filters. {filtered && <button className="sm" style={{ marginLeft: 6 }} onClick={() => setFilters({})}>Clear column filters</button>}</>}
           </div>
         )}

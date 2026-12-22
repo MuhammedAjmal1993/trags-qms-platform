@@ -3,13 +3,13 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../ctx';
 import { prefetch, qs } from '../api';
 import { Ic, useRegisterGroups } from '../components/QShell';
-import { CURRENT_YEAR } from '../components/ui';
+import { openingYear } from '../nav';
 
 const RECENT = 'reg:recent';
 export const recentRegisters = (): string[] => { try { return JSON.parse(localStorage.getItem(RECENT) || '[]'); } catch { return []; } };
 export const touchRegister = (code: string) => { try { localStorage.setItem(RECENT, JSON.stringify([code, ...recentRegisters().filter((c) => c !== code)].slice(0, 5))); } catch { /* storage unavailable */ } };
 /** Loads a register's definition and latest year before it is opened, so it appears at once. */
-export const warmRegister = (code: string) => { prefetch(`/api/registers/${code}`); prefetch(`/api/records/${code}${qs({ year: CURRENT_YEAR })}`); };
+export const warmRegister = (code: string, year: string) => { prefetch(`/api/registers/${code}`); prefetch(`/api/records/${code}${qs({ year })}`); };
 
 export function Registers() {
   const { registers } = useApp();
@@ -26,8 +26,8 @@ export function Registers() {
   const all = groups.flatMap((g) => g.regs.map((r) => ({ ...r, h: g.h })));
   const rec = recent.map((c) => all.find((r) => r.code === c)).filter((r): r is (typeof all)[number] => !!r);
   const warm = (code: string) => ({
-    onPointerEnter: () => { window.clearTimeout(hover.current); hover.current = window.setTimeout(() => warmRegister(code), 90); },
-    onPointerLeave: () => window.clearTimeout(hover.current), onFocus: () => warmRegister(code),
+    onPointerEnter: () => { window.clearTimeout(hover.current); hover.current = window.setTimeout(() => warmRegister(code, openingYear(registers.find((r) => r.code === code), code)), 90); },
+    onPointerLeave: () => window.clearTimeout(hover.current), onFocus: () => warmRegister(code, openingYear(registers.find((r) => r.code === code), code)),
   });
   return (
     <div className="regs">

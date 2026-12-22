@@ -166,7 +166,7 @@ export function QBanner({ title, sub }: { title: string; sub?: string }) {
 }
 
 // Page titles for the banner, from the menu (registers and working pages) or the fallback list.
-const TITLES: Record<string, string> = { '/password': 'Change password', '/admin': 'Admin panel', '/ingest': 'Upload & AI extraction', '/qr': 'Quick-raise QR posters' };
+const TITLES: Record<string, string> = { '/review': 'Review queue', '/password': 'Change password', '/admin': 'Admin panel', '/ingest': 'Upload & AI extraction', '/qr': 'Quick-raise QR posters' };
 export function usePageTitle(regName: (code: string) => string): { title: string; sub?: string } {
   const loc = useLocation();
   const M = menu();

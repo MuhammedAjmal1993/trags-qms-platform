@@ -416,7 +416,7 @@ table.t tfoot td{font-weight:800;background:#f6f8fd;position:sticky;bottom:0}
 .pulse-dot{width:46px;height:46px;border-radius:50%;margin:0 auto 14px;background:radial-gradient(circle,#22c3ee,#1565d8);animation:ping 1.2s infinite}
 #view .masonry{columns:4 240px;column-gap:12px}#view .masonry figure{break-inside:avoid;margin:0 0 12px;border-radius:14px;overflow:hidden;position:relative;cursor:zoom-in}
 #view .masonry img{width:100%;display:block}#view .masonry figcaption{position:absolute;inset:auto 0 0 0;padding:20px 10px 8px;color:#fff;font-size:12px;background:linear-gradient(transparent,rgba(0,0,0,.7))}
-.kt .t{padding-right:78px;min-height:30px}
+.kt .t{padding-right:98px;min-height:30px}
 .tree{align-items:safe center}.tree>.tnode{flex:none}
 .top #sideBtn{display:none}
 @media (max-width:900px){.top #sideBtn{display:grid}.top #liveTag{display:none}.top kbd{display:none}}
@@ -522,3 +522,6 @@ h4.mini{font:800 13px var(--h);color:#14254d;margin:0 0 6px}
 
 .fbar.pickd{position:static}
 .donut .leg>span{align-items:center}.donut .leg>span>span{flex:1;min-width:0;justify-content:flex-start;text-align:left}
+
+/* Phones: nothing wider than the screen */
+@media (max-width:640px){.rlayout,.rlayout>*,.rlist>*{min-width:0;grid-template-columns:minmax(0,1fr)}.rlayout>div{overflow-x:auto}.rlist button>*{min-width:0}.li{flex-wrap:wrap}.li>*{min-width:0;max-width:100%}.li .pill{white-space:normal}}

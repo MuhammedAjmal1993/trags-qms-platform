@@ -90,3 +90,8 @@ export const HUBS: Record<string, { title: string; text: string; registers: stri
   h3: { title: 'Inspection & Welding', text: 'Source inspection, NFI and RFI control, welder qualification and weld repair performance, ASME scope.', registers: ['SRC', 'NFI', 'RFI', 'WLD', 'WRR', 'ASM'], links: [{ label: 'Weld repair trend', to: '/dashboard' }] },
   h4: { title: 'People & Training', text: 'QA/QC resources, organization chart, training plan and records, training library and personnel certification expiry.', registers: ['PPL', 'TRN', 'TLB', 'PCR'], links: [{ label: 'Organization chart', to: '/orgchart' }, { label: 'Training library', to: '/library' }] },
 };
+
+const STANDING = ['RSK', 'OPP', 'CRT', 'PCR', 'PPL', 'TLB', 'WLD', 'ASM', 'ITT'];
+/** The year a register opens at: its newest year with records. '' = complete: standing lists (risks, certificates, people) and registers without dates, where one year would hide valid entries. */
+export const openingYear = (reg: { code: string; count?: number; latest?: string | null; undated?: number } | undefined, code: string) =>
+  STANDING.includes(code) || (!!reg?.count && (reg.undated || 0) * 2 > reg.count) ? '' : reg?.latest || String(new Date().getFullYear());

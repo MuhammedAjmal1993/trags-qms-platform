@@ -9,7 +9,7 @@ export interface User {
 
 interface Ctx {
   user: User | null; loading: boolean; needsSetup: boolean;
-  registers: (RegisterConfig & { count: number; latest?: string | null })[];
+  registers: (RegisterConfig & { count: number; latest?: string | null; undated?: number })[];
   refresh: () => Promise<void>; refreshRegisters: () => Promise<void>;
   can: (module: string, action?: string) => boolean;
   toast: (msg: string, kind?: 'ok' | 'err') => void;
@@ -22,7 +22,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const [needsSetup, setNeedsSetup] = useState(false);
-  const [registers, setRegisters] = useState<(RegisterConfig & { count: number; latest?: string | null })[]>([]);
+  const [registers, setRegisters] = useState<(RegisterConfig & { count: number; latest?: string | null; undated?: number })[]>([]);
   const [toasts, setToasts] = useState<{ id: number; msg: string; kind: string }[]>([]);
 
   const toast = useCallback((msg: string, kind: 'ok' | 'err' = 'ok') => {

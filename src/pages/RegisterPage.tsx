@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { api, fileUrl, getShared, qs, peekCache, putCache, prefetch } from '../api';
+import { openingYear } from '../nav';
 import { touchRegister } from './Registers';
 import { go } from '../lib/motion';
 import { useApp } from '../ctx';
@@ -61,9 +62,9 @@ export default function RegisterPage() {
   const [q, setQ] = useState(sp.get('q') || '');
   // The latest year always opens first; another year or all years is used only when the address asks for it.
   const urlYear = sp.get('year');
-  // A register that has stopped (or has nothing yet this year) opens at its own latest year instead of an empty page.
-  const newest = registers.find((r) => r.code === code)?.latest;
-  const latest = newest && Number(newest) < CURRENT_YEAR - 1 ? newest : String(CURRENT_YEAR);
+  // It is the newest year with records, so a register that has stopped (or has nothing yet this year) never opens empty.
+  const reg = registers.find((r) => r.code === code);
+  const latest = openingYear(reg, code);
   const year = urlYear === null || urlYear === 'latest' ? latest : urlYear === 'all' ? '' : urlYear;
   const [loadedYear, setLoadedYear] = useState<string | null>(null);
   const setYear = (y: string) => {
@@ -173,6 +174,7 @@ export default function RegisterPage() {
       <div className="row" style={{ marginBottom: 10, gap: 10 }}>
         <YearChips value={year} onChange={setYear} all from={code === 'AWD' ? AWARD_FIRST_YEAR : undefined} />
         {code === 'AWD' && <span className="muted small">Award records from {AWARD_FIRST_YEAR}, when the award track started.</span>}
+        {code === 'WQT' && !!year && <span className="muted small">Tests of {year} only. Choose All years for every valid qualification.</span>}
         {loading && <Spinner label={`Loading ${year || 'all years'}`} />}
       </div>
       {PAST_CLOSED.includes(cfg.code) && isPastYear(`${year}-01-01`) && <div className="past-note" style={{ marginBottom: 10 }}>{year} is a completed year: every item is shown as {cfg.code === 'FND' ? 'closed' : 'completed'}.</div>}
@@ -191,7 +193,7 @@ export default function RegisterPage() {
         </div>
       )}
       {switching ? <div className="card" aria-busy="true">{Array.from({ length: 8 }).map((_, i) => <div key={i} className="skel" style={{ height: 30, marginBottom: 8 }} />)}<div className="muted small">Loading {year || 'all years'}…</div></div>
-        : <Grid cfg={cfg} rows={shown} hidden={hidden} globalQ={q} onOpen={openRow} />}
+        : <Grid cfg={cfg} rows={shown} hidden={hidden} globalQ={q} onOpen={openRow} emptyText={year && (reg?.count || 0) > 0 ? <>No records dated {year}. {reg!.count.toLocaleString()} in the whole register. <button className="sm" style={{ marginLeft: 6 }} onClick={() => setYear('')}>Show all years</button></> : undefined} />}
 
       {open && <RecordDrawer cfg={cfg} row={open === 'new' ? null : open} preset={sp.get('new') || ''} wos={wos} onClose={() => setOpen(null)}
         onSaved={() => { setOpen(null); load(); refreshRegisters(); }} />}
