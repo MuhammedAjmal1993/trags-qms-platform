@@ -234,4 +234,23 @@ export const MIGRATIONS: { id: number; sql: string[] }[] = [
         BEGIN ${(rows as string[]).map((r, i) => `INSERT INTO register_versions (register, v) SELECT ${r}.register, 1 ${i ? 'WHERE OLD.register <> NEW.register' : 'WHERE 1'} ON CONFLICT(register) DO UPDATE SET v = v + 1;`).join(' ')} END`),
     ],
   },
+  {
+    // Stage 3 of the platform: links between records, projects of a user, and entries that are sent twice.
+    id: 10,
+    sql: [
+      // Ids change when a register is loaded again, so a link also keeps the number of each record (see shared/links.ts).
+      `CREATE TABLE IF NOT EXISTS record_links (id INTEGER PRIMARY KEY AUTOINCREMENT, from_id INTEGER NOT NULL, from_reg TEXT NOT NULL, from_key TEXT NOT NULL, to_id INTEGER NOT NULL, to_reg TEXT NOT NULL, to_key TEXT NOT NULL, kind TEXT NOT NULL, note TEXT, created_by TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now')), UNIQUE (from_id, to_id, kind))`,
+      `CREATE INDEX IF NOT EXISTS ix_links_to ON record_links(to_id)`,
+      `CREATE INDEX IF NOT EXISTS ix_links_fkey ON record_links(from_reg, from_key)`,
+      `CREATE INDEX IF NOT EXISTS ix_links_tkey ON record_links(to_reg, to_key)`,
+      // Used by the links that follow from an equal number. The queries must repeat these expressions exactly.
+      `CREATE INDEX IF NOT EXISTS ix_link_report ON records(register, UPPER(TRIM(report_no))) WHERE register IN ('AUD','FND','CAI')`,
+      `CREATE INDEX IF NOT EXISTS ix_link_finding ON records(UPPER(TRIM(json_extract(data,'$.finding_no')))) WHERE register = 'FND'`,
+      `CREATE INDEX IF NOT EXISTS ix_link_training ON records(UPPER(TRIM(json_extract(data,'$.finding_ref')))) WHERE register = 'TRN'`,
+      `CREATE INDEX IF NOT EXISTS ix_link_risk ON records(UPPER(TRIM(json_extract(data,'$.risk_ref')))) WHERE register = 'FND'`,
+      // The projects (WONs) a user may see, as a JSON list. NULL = all projects.
+      `ALTER TABLE users ADD COLUMN wons TEXT`,
+      `CREATE TABLE IF NOT EXISTS create_requests (id TEXT PRIMARY KEY, record_id INTEGER, at TEXT NOT NULL) WITHOUT ROWID`,
+    ],
+  },
 ];

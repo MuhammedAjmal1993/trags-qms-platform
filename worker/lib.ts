@@ -12,6 +12,8 @@ export interface Env {
 export interface SessionUser {
   id: number; email: string; name: string; title: string | null; site: string | null;
   role: string; role_id: number; permissions: Record<string, string[]>; must_change_pw: number;
+  /** Projects this user may see; null or missing = all. */
+  wons?: string[] | null;
 }
 
 export type AppEnv = { Bindings: Env; Variables: { user: SessionUser } };
@@ -29,6 +31,20 @@ export function can(user: SessionUser | undefined, module: string, action: strin
 
 export function requirePerm(c: Ctx, module: string, action: string) {
   if (!can(c.get('user'), module, action)) throw new HttpError(403, `Permission required: ${module}.${action}`);
+}
+
+/** Condition for the table records: only the projects of the user. Empty for users who see all projects. */
+export function projectSql(user: SessionUser | undefined, alias = ''): string {
+  if (!user?.wons) return '';
+  return ` AND ${alias ? alias + '.' : ''}won IN (${user.wons.filter((w) => /^\d+$/.test(w)).map((w) => `'${w}'`).join(',') || 'NULL'})`;
+}
+/** The same rule for one record. */
+export function maySee(user: SessionUser | undefined, record: { won?: unknown }): boolean {
+  return !user?.wons || user.wons.includes(String(record.won ?? '').trim().replace(/\.0$/, ''));
+}
+/** For actions on a whole register. */
+export function requireAllProjects(c: Ctx) {
+  if (c.get('user')?.wons) throw new HttpError(403, 'This action needs access to all projects.');
 }
 
 export async function logAudit(c: Ctx, action: string, entity: string, entityId: string | number | null, detail?: unknown) {

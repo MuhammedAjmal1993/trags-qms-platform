@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { byParts, cached } from '../cache';
-import { type AppEnv, type Env, HttpError, requirePerm, logAudit, getConfig, getConfigs, can } from '../lib';
+import { type AppEnv, type Env, HttpError, requirePerm, logAudit, getConfig, getConfigs, can, projectSql, maySee, requireAllProjects } from '../lib';
 import { insertRecord, updateRecord, nextNumber, runSyncRules } from '../core';
 import { MODULE_OF_REGISTER, type RegisterConfig } from '../../shared/registers';
 import { normaliseRow, promote } from '../../shared/logic';
@@ -14,8 +14,8 @@ recordRoutes.get('/registers', async (c) => {
   const user = c.get('user');
   const cfgs = await getConfigs(c.env);
   // Counted once per data change, not on every page: this reads the whole table. `latest` is the newest year with records.
-  const cm: Record<string, { n: number; y: string | null; u: number }> = await (await cached(c.env, 'register-counts', async (env) => {
-    const rows = await byParts(env, "SELECT register, COUNT(*) AS n, MAX(CASE WHEN substr(COALESCE(plan_date, actual_date, close_date),1,4) <= strftime('%Y','now') THEN substr(COALESCE(plan_date, actual_date, close_date),1,4) END) AS y, SUM(COALESCE(plan_date, actual_date, close_date, '') = '') AS u FROM records <where> GROUP BY register");
+  const cm: Record<string, { n: number; y: string | null; u: number }> = await (await cached(c.env, 'register-counts' + projectSql(user), async (env) => {
+    const rows = await byParts(env, "SELECT register, COUNT(*) AS n, MAX(CASE WHEN substr(COALESCE(plan_date, actual_date, close_date),1,4) <= strftime('%Y','now') THEN substr(COALESCE(plan_date, actual_date, close_date),1,4) END) AS y, SUM(COALESCE(plan_date, actual_date, close_date, '') = '') AS u FROM records <where>" + projectSql(user) + ' GROUP BY register');
     return JSON.stringify(Object.fromEntries(rows.map((x) => [x.register, { n: x.n, y: x.y, u: x.u }])));
   }, { parts: true })).json();
   return c.json([...cfgs.values()].filter((r) => can(user, mod(r.code), 'view')).map((r) => ({ ...r, count: cm[r.code]?.n || 0, latest: cm[r.code]?.y || null, undated: cm[r.code]?.u || 0 })));
@@ -68,8 +68,9 @@ recordRoutes.get('/records/:code', async (c) => {
   // Server-side cache keyed by the query and the data version: a year that was opened once (by anyone)
   // is served from one row instead of re-reading the register, until a record changes.
   const u = new URL(c.req.url);
-  return cached(c.env, u.pathname + u.search, async () => {
-    const r = await c.env.DB.prepare(`SELECT id, seq, data, updated_at, source FROM records WHERE ${where.join(' AND ')} ORDER BY seq LIMIT ?`).bind(...args, limit).all<any>();
+  const mine = projectSql(c.get('user'));
+  return cached(c.env, u.pathname + u.search + mine, async () => {
+    const r = await c.env.DB.prepare(`SELECT id, seq, data, updated_at, source FROM records WHERE ${where.join(' AND ')}${mine} ORDER BY seq LIMIT ?`).bind(...args, limit).all<any>();
     // Stored data is already JSON: concatenate instead of parse + stringify (keeps CPU low on the free plan).
     return '{"register":' + JSON.stringify(cfg.code) + ',"rows":[' + r.results.map((x) => `{"id":${x.id},"seq":${x.seq},"updated_at":"${x.updated_at}","source":${JSON.stringify(x.source)},"data":${x.data}}`).join(',') + ']}';
   }, { registers: [cfg.code] });
@@ -81,6 +82,7 @@ recordRoutes.post('/records/:code', async (c) => {
   requirePerm(c, mod(code), 'create');
   const body = await c.req.json<any>();
   const data = body.data || body;
+  if (!maySee(c.get('user'), data)) throw new HttpError(403, 'You have no access to this project.');
   await checkDuplicate(c.env, code, data, null);
   const id = await insertRecord(c.env, code, data, { user: c.get('user'), source: body.source || 'form', uploadId: body.upload_id ?? null });
   await logAudit(c, 'record.create', code, id);
@@ -102,7 +104,7 @@ async function checkDuplicate(env: Env, code: string, data: Record<string, unkno
 recordRoutes.get('/item/:id', async (c) => {
   const id = Number(c.req.param('id'));
   const r = await c.env.DB.prepare('SELECT * FROM records WHERE id = ?').bind(id).first<any>();
-  if (!r) throw new HttpError(404, 'Record not found');
+  if (!r || !maySee(c.get('user'), r)) throw new HttpError(404, 'Record not found');
   requirePerm(c, mod(r.register), 'view');
   const hist = await c.env.DB.prepare('SELECT * FROM record_history WHERE record_id = ? ORDER BY id DESC LIMIT 200').bind(id).all();
   const att = await c.env.DB.prepare('SELECT * FROM attachments WHERE record_id = ? ORDER BY id DESC').bind(id).all();
@@ -111,11 +113,12 @@ recordRoutes.get('/item/:id', async (c) => {
 
 recordRoutes.put('/item/:id', async (c) => {
   const id = Number(c.req.param('id'));
-  const r = await c.env.DB.prepare('SELECT register FROM records WHERE id = ?').bind(id).first<any>();
-  if (!r) throw new HttpError(404, 'Record not found');
+  const r = await c.env.DB.prepare('SELECT register, won FROM records WHERE id = ?').bind(id).first<any>();
+  if (!r || !maySee(c.get('user'), r)) throw new HttpError(404, 'Record not found');
   requirePerm(c, mod(r.register), 'edit');
   const body = await c.req.json<any>();
   const patch = body.data || body;
+  if ('won' in patch && !maySee(c.get('user'), patch)) throw new HttpError(403, 'You have no access to this project.');
   const cur = await c.env.DB.prepare('SELECT data FROM records WHERE id = ?').bind(id).first<any>();
   await checkDuplicate(c.env, r.register, { ...JSON.parse(cur.data), ...patch }, id);
   await updateRecord(c.env, id, patch, { user: c.get('user'), source: 'form' });
@@ -126,8 +129,8 @@ recordRoutes.put('/item/:id', async (c) => {
 
 recordRoutes.delete('/item/:id', async (c) => {
   const id = Number(c.req.param('id'));
-  const r = await c.env.DB.prepare('SELECT register, uid FROM records WHERE id = ?').bind(id).first<any>();
-  if (!r) throw new HttpError(404, 'Record not found');
+  const r = await c.env.DB.prepare('SELECT register, uid, won FROM records WHERE id = ?').bind(id).first<any>();
+  if (!r || !maySee(c.get('user'), r)) throw new HttpError(404, 'Record not found');
   requirePerm(c, mod(r.register), 'delete');
   await c.env.DB.prepare("UPDATE records SET deleted = 1, updated_by = ?, updated_at = datetime('now') WHERE id = ?").bind(c.get('user').id, id).run();
   await c.env.DB.prepare("INSERT INTO record_history (record_id, register, action, user_id, user_name) VALUES (?,?, 'delete', ?, ?)").bind(id, r.register, c.get('user').id, c.get('user').name).run();
@@ -137,8 +140,8 @@ recordRoutes.delete('/item/:id', async (c) => {
 
 recordRoutes.post('/item/:id/restore', async (c) => {
   const id = Number(c.req.param('id'));
-  const r = await c.env.DB.prepare('SELECT register FROM records WHERE id = ?').bind(id).first<any>();
-  if (!r) throw new HttpError(404, 'Record not found');
+  const r = await c.env.DB.prepare('SELECT register, won FROM records WHERE id = ?').bind(id).first<any>();
+  if (!r || !maySee(c.get('user'), r)) throw new HttpError(404, 'Record not found');
   requirePerm(c, mod(r.register), 'delete');
   await c.env.DB.prepare('UPDATE records SET deleted = 0 WHERE id = ?').bind(id).run();
   await logAudit(c, 'record.restore', r.register, id);
@@ -148,8 +151,8 @@ recordRoutes.post('/item/:id/restore', async (c) => {
 // Attachments (evidence, signed forms, photos) stored in R2.
 recordRoutes.post('/item/:id/attachments', async (c) => {
   const id = Number(c.req.param('id'));
-  const r = await c.env.DB.prepare('SELECT register FROM records WHERE id = ?').bind(id).first<any>();
-  if (!r) throw new HttpError(404, 'Record not found');
+  const r = await c.env.DB.prepare('SELECT register, won FROM records WHERE id = ?').bind(id).first<any>();
+  if (!r || !maySee(c.get('user'), r)) throw new HttpError(404, 'Record not found');
   requirePerm(c, mod(r.register), 'edit');
   const form = await c.req.formData();
   const file = form.get('file') as unknown as File | null;
@@ -166,6 +169,7 @@ recordRoutes.post('/item/:id/attachments', async (c) => {
 
 // Bulk upsert used by the Excel import (client sends chunks of up to 200 rows).
 recordRoutes.post('/records/:code/bulk', async (c) => {
+  requireAllProjects(c);
   const code = c.req.param('code');
   const cfg = await getConfig(c.env, code);
   requirePerm(c, mod(code), 'create');
@@ -233,6 +237,7 @@ export async function bulkUpsert(env: Env, cfg: RegisterConfig, rows: Record<str
 
 // Recompute derived links after an import (Audit Plan counts from the Finding Register).
 recordRoutes.post('/records/:code/resync', async (c) => {
+  requireAllProjects(c);
   const code = c.req.param('code');
   requirePerm(c, mod(code), 'edit');
   const ids = await c.env.DB.prepare('SELECT id FROM records WHERE register = ? AND deleted = 0 AND report_no IS NOT NULL').bind(code).all<{ id: number }>();
@@ -242,6 +247,7 @@ recordRoutes.post('/records/:code/resync', async (c) => {
 
 // Full reload of a register from Excel: soft-delete current rows first (admin only, logged, restorable).
 recordRoutes.post('/records/:code/clear', async (c) => {
+  requireAllProjects(c);
   const code = c.req.param('code');
   requirePerm(c, 'admin', 'delete');
   // Counted before: the number of changes reported by the update also includes the change notes of the database.
@@ -254,14 +260,14 @@ recordRoutes.post('/records/:code/clear', async (c) => {
 recordRoutes.get('/records/:code/duplicates', async (c) => {
   const code = c.req.param('code');
   requirePerm(c, mod(code), 'view');
-  const r = await c.env.DB.prepare("SELECT row_key, COUNT(*) AS n, GROUP_CONCAT(id) AS ids FROM records WHERE register = ? AND deleted = 0 AND row_key IS NOT NULL AND REPLACE(row_key,'|','') <> '' AND LOWER(row_key) NOT IN ('n/a','na') GROUP BY row_key HAVING n > 1").bind(code).all();
+  const r = await c.env.DB.prepare("SELECT row_key, COUNT(*) AS n, GROUP_CONCAT(id) AS ids FROM records WHERE register = ? AND deleted = 0 AND row_key IS NOT NULL AND REPLACE(row_key,'|','') <> '' AND LOWER(row_key) NOT IN ('n/a','na')" + projectSql(c.get('user')) + " GROUP BY row_key HAVING n > 1").bind(code).all();
   return c.json(r.results);
 });
 
 recordRoutes.get('/deleted/:code', async (c) => {
   const code = c.req.param('code');
   requirePerm(c, mod(code), 'delete');
-  const r = await c.env.DB.prepare('SELECT id, seq, data, updated_at, source FROM records WHERE register = ? AND deleted = 1 ORDER BY updated_at DESC LIMIT 500').bind(code).all<any>();
+  const r = await c.env.DB.prepare(`SELECT id, seq, data, updated_at, source FROM records WHERE register = ? AND deleted = 1${projectSql(c.get('user'))} ORDER BY updated_at DESC LIMIT 500`).bind(code).all<any>();
   return c.json(r.results.map(rowOut));
 });
 
@@ -283,13 +289,14 @@ recordRoutes.get('/numbering', async (c) => {
 // Work orders
 recordRoutes.get('/workorders', async (c) => {
   requirePerm(c, 'workorders', 'view');
-  const r = await c.env.DB.prepare(`SELECT w.*, (SELECT COUNT(*) FROM records r WHERE r.won = w.won AND r.deleted = 0) AS linked FROM work_orders w ORDER BY w.won`).all();
+  const r = await c.env.DB.prepare(`SELECT w.*, (SELECT COUNT(*) FROM records r WHERE r.won = w.won AND r.deleted = 0) AS linked FROM work_orders w WHERE 1=1${projectSql(c.get('user'), 'w')} ORDER BY w.won`).all();
   return c.json(r.results);
 });
 recordRoutes.post('/workorders', async (c) => {
   requirePerm(c, 'workorders', 'create');
   const b = await c.req.json<any>();
   const list: any[] = Array.isArray(b) ? b : [b];
+  if (!list.every((w) => maySee(c.get('user'), w))) throw new HttpError(403, 'You have no access to this project.');
   const stmts = list.filter((w) => w.won).map((w) => c.env.DB.prepare(`INSERT INTO work_orders (won, client, project_no, contract_no, title, project_name, location, project_manager, qc_lead, status, start_date, end_date, notes, updated_by)
      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(won) DO UPDATE SET client=COALESCE(excluded.client, client), project_no=COALESCE(excluded.project_no, project_no), contract_no=COALESCE(excluded.contract_no, contract_no),
      title=COALESCE(excluded.title, title), project_name=COALESCE(excluded.project_name, project_name), location=COALESCE(excluded.location, location), project_manager=COALESCE(excluded.project_manager, project_manager),
@@ -303,6 +310,7 @@ recordRoutes.put('/workorders/:won', async (c) => {
   requirePerm(c, 'workorders', 'edit');
   const b = await c.req.json<any>();
   const won = c.req.param('won');
+  if (!maySee(c.get('user'), { won })) throw new HttpError(404, 'Work order not found');
   await c.env.DB.prepare(`UPDATE work_orders SET client=?, project_no=?, contract_no=?, title=?, project_name=?, location=?, project_manager=?, qc_lead=?, status=?, start_date=?, end_date=?, health_override=?, notes=?, updated_by=?, updated_at=datetime('now') WHERE won=?`)
     .bind(b.client ?? null, b.project_no ?? null, b.contract_no ?? null, b.title ?? null, b.project_name ?? null, b.location ?? null, b.project_manager ?? null, b.qc_lead ?? null, b.status ?? null, b.start_date ?? null, b.end_date ?? null, b.health_override ?? null, b.notes ?? null, c.get('user').id, won).run();
   await logAudit(c, 'workorder.update', 'work_order', won);

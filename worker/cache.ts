@@ -13,7 +13,7 @@ export async function dataVersion(env: Env): Promise<number> {
 
 /** A successful change of register data makes the cached dashboards old. Sign-in, the assistant and digital forms change nothing in them. */
 export const changesData = (method: string, path: string, status: number) => !['GET', 'HEAD', 'OPTIONS'].includes(method) && status < 400
-  && !path.startsWith('/api/auth') && path !== '/api/public/assistant' && !path.startsWith('/api/formats/');
+  && !path.startsWith('/api/auth') && path !== '/api/public/assistant' && !path.startsWith('/api/formats/') && !path.startsWith('/api/links');
 
 export async function bumpVersion(env: Env) {
   await env.DB.prepare("INSERT INTO settings (key, value) VALUES ('data_version','2') ON CONFLICT(key) DO UPDATE SET value = CAST(value AS INTEGER) + 1").run();

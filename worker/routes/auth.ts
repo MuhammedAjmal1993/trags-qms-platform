@@ -8,10 +8,10 @@ const SESSION_HOURS = 12;
 export async function loadSession(env: Env, token: string | undefined): Promise<SessionUser | null> {
   if (!token) return null;
   const id = await sha256(token);
-  const row = await env.DB.prepare(`SELECT u.id, u.email, u.name, u.title, u.site, u.must_change_pw, u.active, r.id AS role_id, r.name AS role, r.permissions, s.expires_at
+  const row = await env.DB.prepare(`SELECT u.id, u.email, u.name, u.title, u.site, u.must_change_pw, u.active, u.wons, r.id AS role_id, r.name AS role, r.permissions, s.expires_at
       FROM sessions s JOIN users u ON u.id = s.user_id JOIN roles r ON r.id = u.role_id WHERE s.id = ?`).bind(id).first<any>();
   if (!row || !row.active || row.expires_at < new Date().toISOString()) return null;
-  return { id: row.id, email: row.email, name: row.name, title: row.title, site: row.site, role: row.role, role_id: row.role_id, permissions: JSON.parse(row.permissions || '{}'), must_change_pw: row.must_change_pw };
+  return { id: row.id, email: row.email, name: row.name, title: row.title, site: row.site, role: row.role, role_id: row.role_id, permissions: JSON.parse(row.permissions || '{}'), must_change_pw: row.must_change_pw, wons: row.wons ? JSON.parse(row.wons) : null };
 }
 
 async function createSession(c: any, userId: number) {
