@@ -132,4 +132,7 @@ test('Word: an indent as wide as the cell is left out, so the entry can be read;
   assert.match(go(751, 'w:left="720"'), /w:line="480"\/><w:ind w:left="0"\/>[\s\S]*12</);
   assert.match(go(751, 'w:left="720" w:hanging="720"'), /w:left="720" w:hanging="720"/);
   assert.match(go(3000, 'w:left="720"'), /w:left="720"/);
+  assert.doesNotMatch(go(4051, 'w:left="99" w:right="4811"', 'Fabrication shop'), /4811/);
+  assert.doesNotMatch(go(3363, 'w:left="-450" w:right="-567"'), /-450/);
+  assert.match(go(3363, 'w:left="-90"'), /-90/);
 });

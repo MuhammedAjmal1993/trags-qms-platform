@@ -220,11 +220,12 @@ function word(items: Items, get: Get, set: Set_) {
     const into = (p: (typeof ps)[number], t: string) => (p.t.endsWith('/>') ? add(part, { a: el.a + p.a, b: el.a + p.b, t: p.t.replace(/\s*\/>$/, '>') + t + '</w:p>' }) : add(part, { a: el.a + p.b - 6, b: el.a + p.b - 6, t }));
     if (k === 'v' || k === 't' || !full.length) {
       const p = ps[0]; if (!p) continue;
-      // Some blanks have an indent as wide as the cell itself: the entry would be outside the cell and could not be read.
+      // Some blanks have an indent as wide as the cell itself, or one that starts left of it: the entry would be cut off and could not be read.
       const ind = p.t.match(/<w:pPr>[\s\S]*?(<w:ind\b[^>]*\/>)/), wide = Number(body.match(/<w:tcW\b(?=[^>]*w:type="dxa")[^>]*w:w="(\d+)"|<w:tcW\b[^>]*w:w="(\d+)"(?=[^>]*w:type="dxa")/)?.slice(1).find(Boolean)) - 216;
       if (ind && wide > 0) {
         const at = (x: string) => Number(ind[1].match(new RegExp(`w:${x}="(-?\\d+)"`))?.[1] ?? 0), need = Math.min(wide, 110 * Math.max(...s.split(/\s+/).map((x) => x.length)));
-        if (wide - (at('left') || at('start')) - at('firstLine') + at('hanging') < need) { const o = el.a + p.a + p.t.indexOf(ind[1]); add(part, { a: o, b: o + ind[1].length, t: '<w:ind w:left="0"/>' }); }
+        const from = (at('left') || at('start')) + at('firstLine') - at('hanging');
+        if (from < -108 || wide - from - (at('right') || at('end')) < need) { const o = el.a + p.a + p.t.indexOf(ind[1]); add(part, { a: o, b: o + ind[1].length, t: '<w:ind w:left="0"/>' }); }
       }
       into(p, wRun(s, markRpr(p.t))); continue;
     }
