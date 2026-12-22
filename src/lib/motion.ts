@@ -61,7 +61,8 @@ export function useMotion() {
 
   // The new page is in the document: let the transition show it, at the right scroll position.
   useLayoutEffect(() => {
-    const pos = type === 'POP' ? read<Record<string, number>>('nav:scroll', {})[loc.key] || 0 : null;
+    // The first page of a visit starts at the top: its key ('default') is shared by every page opened directly.
+    const pos = type === 'POP' && loc.key !== 'default' ? read<Record<string, number>>('nav:scroll', {})[loc.key] || 0 : null;
     if (pos !== null) {
       window.scrollTo({ top: pos, behavior: 'instant' as ScrollBehavior });
       // Tables fill a moment after the page appears: keep trying until the page is tall enough.

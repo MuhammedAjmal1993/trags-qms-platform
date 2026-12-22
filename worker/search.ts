@@ -58,12 +58,16 @@ async function passages(env: Env, question: string, terms: string[]): Promise<Pa
     const r = await env.DB.prepare(`SELECT id, ${score} AS s FROM doc_chunks WHERE s > 0 ORDER BY s DESC LIMIT 5`).bind(...t.map((w) => `%${w}%`)).all<{ id: number; s: number }>();
     for (const x of r.results) found.set(x.id, x.s / (t.length + 1));
   }
-  const top = [...found].sort((a, b) => b[1] - a[1]).slice(0, 5);
-  if (!top.length) return [];
+  const near = [...found].sort((a, b) => b[1] - a[1]).slice(0, 24);
+  if (!near.length) return [];
   const r = await env.DB.prepare(`SELECT k.id, k.document_id AS docId, k.page, k.text, d.doc_no AS docNo, d.title FROM doc_chunks k JOIN documents d ON d.id = k.document_id
-    WHERE d.status <> 'Withdrawn' AND k.id IN (${top.map(() => '?').join(',')})`).bind(...top.map((x) => x[0])).all<any>();
-  return r.results.map((x) => ({ ...x, score: found.get(x.id)! })).sort((a, b) => b.score - a.score);
+    WHERE d.status <> 'Withdrawn' AND k.id IN (${near.map(() => '?').join(',')})`).bind(...near.map((x) => x[0])).all<any>();
+  // Close in meaning first; passages that also hold the words of the question move up.
+  const stems = [...new Set(question.toLowerCase().match(/[a-z]{3,}/g) || [])].filter((w) => !ASK.has(w)).map((w) => w.replace(/(ies|ied|ing|ed|es|s|e|y)$/, '')).filter((w) => w.length > 2).slice(0, 8);
+  const boost = (t: string) => { const l = t.toLowerCase(); return stems.filter((w) => l.includes(w)).length * 0.03; };
+  return r.results.map((x) => ({ ...x, score: found.get(x.id)! + boost(x.text) })).sort((a, b) => b.score - a.score).slice(0, 6);
 }
+const ASK = new Set('the and for are how who what when where which should shall must can could does did has have with from our your this that into will would any all'.split(' '));
 
 export const docLink = (id: number) => `/documents?tab=all&doc=${id}`;
 

@@ -174,7 +174,7 @@ Leave registers empty unless the question clearly concerns them. wantsDocuments 
 }
 
 // ---------- exact answers ----------
-const HOWTO = /^\s*(please\s+)?(how (do|can|to|should|would)\b|where (do|can|should) (i|we)\b|can (i|we)\b|(i|we) (want|need) to\b|what (is|are|does) (an?|the (meaning|difference|definition))\b|what is (ncr|afi|rfi|nfi|won)\b|define\b|difference between\b)|\b(password|log ?in|sign ?in|account|credentials?)\b/i;
+const HOWTO = /^\s*(please\s+)?(how (do|can|to|should|would)\b|where (do|can|should) (i|we)\b|can (i|we)\b|(i|we) (want|need) to\b|what (is|are|does) (an?|the (meaning|difference|definition))\b|what is (ncr|afi|rfi|nfi|won)\b|what (is|are) the (steps?|criteria|requirements?|process|rules?|responsibilit\w+|time ?(limit|frame)|deadline)\b|who (verifies|approves|signs|closes|reviews|issues|is responsible|is allowed|can|should|must)\b|define\b|difference between\b)|\b(password|log ?in|sign ?in|account|credentials?)\b/i;
 const DOC_STRONG = /\b(procedures?|guidelines?|work instructions?|method statements?|manual|policy|policies|qsp|forms?|templates?|clauses?|sops?)\b/i;
 
 /** Figures first (from SQL), then what stands out in them, written by the model. Lines with a number that was not given are dropped. */
@@ -235,19 +235,21 @@ assistantRoutes.post('/assistant', async (c) => {
     const earlier = history.filter((m) => m.role === 'user').slice(-2, -1)[0]?.content.slice(0, 300) || '';
     const made = await makePlan(c.env, q, earlier);
     plan = made.plan;
+    // How something is done, or who does it: the answer is in the procedures, not in the records.
+    if (procedural) plan = { ...plan, docs: true, registers: [], findingType: '', status: '', won: '', ref: DOC_STRONG.test(q) ? plan.ref : '', year: '' };
     const may = (m?: string) => !m || can(user!, m, 'view');
     // An exact reference, a status or a named register is a lookup (SQL); a topic is a question of meaning (embeddings).
     const lookup = !!(plan.won || plan.ref || plan.status || plan.registers.length || plan.findingType);
     const wantsRecords = lookup || !!plan.topic;
     try {
       const [sem, rec, doc] = await Promise.all([
-        wantsRecords && plan.topic && !(plan.won || plan.ref) && (!plan.docs || RECORD_WORDS.test(q) || plan.registers.length) ? semanticRecords(c.env, user!, plan.topic, plan.registers.filter((r) => EMBED_REGISTERS.includes(r))).catch((e) => { console.error('assistant semantic', e); return [] as SemHit[]; }) : Promise.resolve([] as SemHit[]),
+        !procedural && wantsRecords && plan.topic && !(plan.won || plan.ref) && (!plan.docs || RECORD_WORDS.test(q) || plan.registers.length) ? semanticRecords(c.env, user!, plan.topic, plan.registers.filter((r) => EMBED_REGISTERS.includes(r))).catch((e) => { console.error('assistant semantic', e); return [] as SemHit[]; }) : Promise.resolve([] as SemHit[]),
         lookup ? searchRecords(c.env, user!, plan) : Promise.resolve({ hits: [] as Hit[], total: 0 }),
         plan.docs ? searchDocuments(c.env, user!, q, plan.terms, plan.ref) : Promise.resolve({ hits: [] as Hit[], passages: [] as Passage[] }),
       ]);
       // No meaning-match yet (vectors still being built, or the AI is unavailable): fall back to the words, within record registers only.
       let byWords = rec;
-      if (!lookup && !sem.length && plan.terms.length) byWords = await searchRecords(c.env, user!, { ...plan, registers: EMBED_REGISTERS.filter((r) => r !== 'RFI') });
+      if (!procedural && !lookup && !sem.length && plan.terms.length) byWords = await searchRecords(c.env, user!, { ...plan, registers: EMBED_REGISTERS.filter((r) => r !== 'RFI') });
       total = byWords.total || sem.length; found = doc.passages;
       const seen = new Set<string>(); const per = new Map<string, number>();
       const merged: Hit[] = [];
@@ -262,7 +264,7 @@ assistantRoutes.post('/assistant', async (c) => {
     } catch (e) { console.error('assistant search', e); }
     // Deep links: the sections the question is about, then the register that holds the matches.
     // Pages are offered when the question is about a page, not as noise under an answer built from records.
-    if (!results.length) for (const k of made.sections) { const x = SECTIONS[k]; if (may(x.module)) links.push({ label: x.label, to: x.to }); }
+    if (!results.length || procedural) for (const k of made.sections) { const x = SECTIONS[k]; if (may(x.module)) links.push({ label: x.label, to: x.to }); }
     const reg = plan.registers.find((r) => MODULE_OF_REGISTER[r] && may(MODULE_OF_REGISTER[r]));
     if (reg) links.push({ label: `${NAME.get(reg)}`, to: `/r/${reg}?year=${plan.year}${plan.won ? `&won=${plan.won}` : ''}` });
   }
@@ -273,21 +275,22 @@ assistantRoutes.post('/assistant', async (c) => {
     ? 'The user is a visitor who is not signed in. Do not discuss register contents; point to sign-in or Quick raise where relevant.'
     : [exact?.facts || '', `The user is signed in as ${user!.name} (${user!.role}).`,
       numbered.length ? `Retrieved items (cite them by number):\n${numbered.map((r) => {
-        const p = r.register === 'DOC' ? found.find((x) => docLink(x.docId) === r.to) : undefined;
-        return `[${r.n}] ${r.register === 'DOC' ? `Document ${r.title}${p ? `, page ${p.page}: ${p.text.slice(0, 500)}` : ''}` : `${r.name} ${r.title} · ${r.sub}`.slice(0, 420)}`;
+        const ps = r.register === 'DOC' ? found.filter((x) => docLink(x.docId) === r.to) : [];
+        return `[${r.n}] ${r.register === 'DOC' ? `Document ${r.title}${ps.map((p) => `\n  page ${p.page}: ${p.text.replace(/\s+/g, ' ').slice(0, 1100)}`).join('')}` : `${r.name} ${r.title} · ${r.sub}`.slice(0, 420)}`;
       }).join('\n')}\n${total > records.length && records.length ? `There are ${total} matching records in total; these are the closest.` : ''}`
         : 'No register record matched. Say so briefly and suggest a narrower question (a WON, a report number or a clearer topic).',
       links.length ? `Pages linked under your answer: ${links.map((l) => l.label).join(', ')}. Do not describe them in the answer text.` : '',
+      procedural && found.length ? 'The user asks how something is done, what it means or who does it. Answer from the document passages above first, completely: every condition, step or role they state, as bullet points, up to 180 words. Name the document number and page, and cite it. Naming and quoting procedures is allowed here. If the passages do not cover the question, use the platform facts; if those do not either, name the closest document above and say what it covers.' : '',
       'Answer only from the platform facts and what is given here. Do not write web addresses: the links are shown under your answer.'].filter(Boolean).join('\n\n');
 
   try {
-    const text = await runLLM(c.env, [{ role: 'system', content: `${GUIDE}\n\n${context}` }, ...history], undefined, 400);
+    const text = await runLLM(c.env, [{ role: 'system', content: `${GUIDE}\n\n${context}` }, ...history], undefined, procedural ? 650 : 400);
     // Page paths mean nothing to the reader: the buttons under the answer open the pages.
     let answer = String(text || '').replace(/\s*\(\/[a-z][\w\-/?=&<>]*\)/gi, '').replace(/\[(\d+(?:\s*,\s*\d+)+)\]/g, (_m, g: string) => g.split(',').map((x) => `[${x.trim()}]`).join('')).trim();
     if (!answer) throw new Error('empty');
     // Show the records the answer cites (at least the closest few when it cites none); drop citations of items that do not exist.
     const cited = new Set([...answer.matchAll(/\[(\d+)\]/g)].map((m) => Number(m[1])).filter((n) => n >= 1 && n <= numbered.length));
-    answer = answer.replace(/\[(\d+)\]/g, (m, n) => (cited.has(Number(n)) ? m : '')).replace(/\s{2,}/g, ' ').trim();
+    answer = answer.replace(/\[(\d+)\]/g, (m, n) => (cited.has(Number(n)) ? m : '')).replace(/[^\S\n]{2,}/g, ' ').trim();
     const none = /(?:don'?t know|do not know|no (?:matching|relevant|record)|not found|couldn'?t find|could not find)/i.test(answer);
     const shown = cited.size ? numbered.filter((r) => cited.has(r.n)) : none ? [] : numbered.slice(0, 3).map(({ n: _n, ...r }) => r);
     return c.json({ answer, links, results: shown, source: shown.length ? 'search' : 'ai' } satisfies Reply);
