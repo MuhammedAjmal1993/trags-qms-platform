@@ -27,7 +27,7 @@ test('an empty form comes back exactly as the blank format', () => {
   for (const k of Object.keys(p)) assert.deepEqual(r.parts[k], p[k], k);
 });
 test('a date is an Excel date where the cell has a date format, otherwise a text', () => {
-  const r = run(xl(), def({ a: [['v', SHEET, 'E3']], b: [['v', SHEET, 'C3']] }, { a: 'date', b: 'date' }), { a: '2026-12-22', b: '2026-12-22' });
+  const r = run(xl({ [SHEET]: sheet.replace('</cols>', '<col min="5" max="5" width="13"/></cols>') }), def({ a: [['v', SHEET, 'E3']], b: [['v', SHEET, 'C3']] }, { a: 'date', b: 'date' }), { a: '2026-12-22', b: '2026-12-22' });
   assert.match(r.get(SHEET), /<c r="E3" s="1"><v>46378<\/v><\/c>/);
   assert.match(r.get(SHEET), /22-Dec-2026/);
 });
@@ -135,4 +135,29 @@ test('Word: an indent as wide as the cell is left out, so the entry can be read;
   assert.doesNotMatch(go(4051, 'w:left="99" w:right="4811"', 'Fabrication shop'), /4811/);
   assert.doesNotMatch(go(3363, 'w:left="-450" w:right="-567"'), /-450/);
   assert.match(go(3363, 'w:left="-90"'), /-90/);
+});
+const roomy = (over: Partial<FillDef>, map: FillDef['map'], v: Record<string, any>, types: Record<string, string> = {}, extra: Record<string, string> = {}) => run(xl(extra), { ...def(map, types), ...over }, v);
+const LONG = 'A remark that needs far more room than this narrow cell has';
+test('a longer text in a narrow cell joins the free cells to its right; a short one does not', () => {
+  const wide = { [SHEET]: { C3: 'D3' } }, free = { [SHEET]: sheet.replace(/<mergeCells[\s\S]*<\/mergeCells>/, '<mergeCells count="1"><mergeCell ref="A20:B20"/></mergeCells>') };
+  const r = roomy({ wide }, { n: [['v', SHEET, 'C3']] }, { n: LONG }, {}, free);
+  assert.match(r.get(SHEET), /<\/sheetData>[\s\S]*<mergeCells count="2"><mergeCell ref="A20:B20"\/><mergeCell ref="C3:D3"\/><\/mergeCells>/);
+  assert.doesNotMatch(roomy({ wide }, { n: [['v', SHEET, 'C3']] }, { n: 'ok' }, {}, free).get(SHEET), /C3:D3/);
+});
+test('the list of joined cells is made in its right place when the sheet has none', () => {
+  const s = `<worksheet ${X}><cols><col min="1" max="4" width="4"/></cols><sheetData><row r="1"><c r="A1" s="2"/></row></sheetData><autoFilter ref="A1:B1"/><conditionalFormatting sqref="A1"/><pageMargins left="1"/></worksheet>`;
+  assert.match(roomy({ wide: { [SHEET]: { A1: 'D1' } } }, { n: [['v', SHEET, 'A1']] }, { n: LONG }, {}, { [SHEET]: s }).get(SHEET), /<autoFilter ref="A1:B1"\/><mergeCells count="1"><mergeCell ref="A1:D1"\/><\/mergeCells><conditionalFormatting/);
+});
+test('a date in a column that is too narrow for it is written as text, not shown as ####', () => {
+  const s = sheet.replace('min="1" max="3" width="10"', 'min="1" max="9" width="5"');
+  assert.match(roomy({}, { d: [['v', SHEET, 'E3']] }, { d: '2026-12-22' }, { d: 'date' }, { [SHEET]: s }).get(SHEET), /<c r="E3" s="1" t="inlineStr"><is><t xml:space="preserve">22-Dec-2026</);
+});
+test('a date after a label at the page edge is written smaller, so it is not cut', () => {
+  const r = roomy({ fit: { [SHEET]: { D9: 12 } } }, { d: [['l', SHEET, 'D9']] }, { d: '2026-12-22' }, { d: 'date' }, { [SHEET]: sheet.replace('</sheetData>', '<row r="9"><c r="D9" t="s"><v>0</v></c></row></sheetData>') });
+  assert.match(r.get(SHEET), /<is><r><t xml:space="preserve">NCR No:<\/t><\/r><r><rPr><sz val="\d(\.\d)?"\/>[\s\S]*22-Dec-2026/);
+});
+test('entries that may be cut in the file are named', () => {
+  const one = `<worksheet ${X}><cols><col min="1" max="4" width="6"/></cols><sheetData><row r="1"><c r="A1"/><c r="B1"><v>1</v></c></row><row r="2"><c r="A2"/></row></sheetData></worksheet>`;
+  const go = (c: string) => roomy({}, { n: [['v', SHEET, c]] }, { n: LONG }, {}, { [SHEET]: one }).cut;
+  assert.deepEqual(go('A1'), ['n']); assert.deepEqual(go('A2'), []);
 });

@@ -5,9 +5,9 @@ import { strFromU8, strToU8 } from 'fflate';
 
 export type Addr = (string | number)[];
 export interface FillField { key: string; label: string; type: string }
-export interface FillDef { kind: 'Excel' | 'Word'; fields: FillField[]; map: Record<string, Addr[]>; calc?: string[] }
+export interface FillDef { kind: 'Excel' | 'Word'; fields: FillField[]; map: Record<string, Addr[]>; calc?: string[]; wide?: Record<string, Record<string, string>>; fit?: Record<string, Record<string, number>> }
 export type Values = Record<string, string | boolean | null | undefined>;
-export interface FillResult { parts: Record<string, Uint8Array>; notPlaced: string[]; grown: string[] }
+export interface FillResult { parts: Record<string, Uint8Array>; notPlaced: string[]; grown: string[]; cut: string[] }
 
 const TICK = '✓';
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -17,6 +17,7 @@ const esc = (s: string) => clean(s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
 const unesc = (s: string) => s.replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16))).replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(+n)).replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
 const attr = (tag: string, name: string) => tag.match(new RegExp(`\\s${name}="([^"]*)"`))?.[1];
 const setAttr = (tag: string, name: string, v: string) => (attr(tag, name) === undefined ? tag.replace(/\s*(\/?)>$/, ` ${name}="${v}"$1>`) : tag.replace(new RegExp(`(\\s${name}=")[^"]*"`), `$1${v}"`));
+const name = (n: number): string => (n > 0 ? name(Math.floor((n - 1) / 26)) + String.fromCharCode(65 + ((n - 1) % 26)) : '');
 const colNo = (s: string) => { let n = 0; for (const c of s) n = n * 26 + c.charCodeAt(0) - 64; return n; };
 const split = (a: string) => { const m = /^([A-Z]+)(\d+)$/.exec(a)!; return { c: colNo(m[1]), r: +m[2] }; };
 
@@ -32,12 +33,13 @@ function wanted(def: FillDef, v: Values) {
 }
 
 export function fillParts(src: Record<string, Uint8Array>, def: FillDef, values: Values): FillResult {
-  const parts = { ...src }, text = new Map<string, string>(), notPlaced = new Set<string>(), grown = new Set<string>();
+  const parts = { ...src }, text = new Map<string, string>(), notPlaced = new Set<string>(), grown = new Set<string>(), cut = new Set<string>();
   const get = (p: string) => { if (!text.has(p)) { if (!src[p]) throw new Error(`The stored format is incomplete (${p}).`); text.set(p, strFromU8(src[p])); } return text.get(p)!; };
   const items = wanted(def, values);
-  (def.kind === 'Excel' ? excel : word)(items, get, (p, t) => text.set(p, t), notPlaced, grown, (p) => !!src[p]);
+  const set = (p: string, t: string) => void text.set(p, t);
+  if (def.kind === 'Excel') excel(items, get, set, notPlaced, grown, (p) => !!src[p], def, cut); else word(items, get, set);
   for (const [p, t] of text) if (t !== strFromU8(src[p])) parts[p] = strToU8(t);
-  return { parts, notPlaced: [...notPlaced], grown: [...grown] };
+  return { parts, notPlaced: [...notPlaced], grown: [...grown], cut: [...cut] };
 }
 type Get = (p: string) => string;
 type Set_ = (p: string, t: string) => void;
@@ -49,7 +51,7 @@ const T = /<t(?:\s[^>]*)?>([\s\S]*?)<\/t>|<t\s*\/>/g;
 const plain = (si: string) => [...si.replace(/<rPh\b[\s\S]*?<\/rPh>/g, '').matchAll(T)].map((m) => unesc(m[1] ?? '')).join('');
 const tEl = (s: string) => `<t xml:space="preserve">${esc(s)}</t>`;
 
-function excel(items: Items, get: Get, set: Set_, notPlaced: Set<string>, grown: Set<string>, has: (p: string) => boolean) {
+function excel(items: Items, get: Get, set: Set_, notPlaced: Set<string>, grown: Set<string>, has: (p: string) => boolean, def: Pick<FillDef, 'wide' | 'fit'>, cut: Set<string>) {
   const byPart = new Map<string, Map<string, { f: FillField; v: string | boolean; a: Addr }[]>>();
   const ticks: { v: boolean; a: Addr }[] = [];
   const put = (part: string, cell: string, e: { f: FillField; v: string | boolean; a: Addr }) => { const m = byPart.get(part) ?? new Map(); byPart.set(part, m); m.set(cell, [...(m.get(cell) ?? []), e]); };
@@ -66,9 +68,11 @@ function excel(items: Items, get: Get, set: Set_, notPlaced: Set<string>, grown:
   const custom = new Map([...st.matchAll(/<numFmt\b[^>]*>/g)].map((m) => [attr(m[0], 'numFmtId'), unesc(attr(m[0], 'formatCode') ?? '')]));
   const xfs = (st.match(/<cellXfs\b[\s\S]*?<\/cellXfs>/)?.[0].match(/<xf\b[^>]*?\/>|<xf\b[\s\S]*?<\/xf>/g) ?? []);
   const sizes = (st.match(/<fonts\b[\s\S]*?<\/fonts>/)?.[0].match(/<font\s*\/>|<font\b[\s\S]*?<\/font>/g) ?? []).map((f) => +(f.match(/<sz val="([\d.]+)"/)?.[1] ?? 11));
+  const fonts = (st.match(/<fonts\b[\s\S]*?<\/fonts>/)?.[0].match(/<font\s*\/>|<font\b[\s\S]*?<\/font>/g) ?? []).map((f) => f.match(/<name val="([^"]+)"/)?.[1]);
   const style = (s?: string) => {
     const xf = xfs[+(s ?? 0)] ?? '', id = attr(xf.match(/^<xf\b[^>]*>/)?.[0] ?? '', 'numFmtId') ?? '0', code = (custom.get(id) ?? '').replace(/"[^"]*"|\\.|\[[^\]]*\]/g, '');
-    return { date: (+id >= 14 && +id <= 22) || /[dmy]/i.test(code), text: id === '49' || code === '@', wrap: /wrapText="(1|true)"/.test(xf), size: sizes[+(attr(xf.match(/^<xf\b[^>]*>/)?.[0] ?? '', 'fontId') ?? 0)] ?? 11 };
+    const known: Record<string, number> = { 14: 10, 15: 9, 16: 6, 17: 6, 22: 16 };
+    return { chars: known[id] ?? Math.max(6, (custom.get(id) ?? '').split(';')[0].replace(/\[[^\]]*\]|[\\"@]/g, '').replace(/m{4,}/gi, 'mmmmmmmmm').replace(/d{4,}/gi, 'ddddddddd').length), date: (+id >= 14 && +id <= 22) || /[dmy]/i.test(code), text: id === '49' || code === '@', wrap: /wrapText="(1|true)"/.test(xf), size: sizes[+(attr(xf.match(/^<xf\b[^>]*>/)?.[0] ?? '', 'fontId') ?? 0)] ?? 11, font: fonts[+(attr(xf.match(/^<xf\b[^>]*>/)?.[0] ?? '', 'fontId') ?? 0)] ?? 'Arial' };
   };
   let changed = false;
   for (const [part, cells] of byPart) {
@@ -81,6 +85,7 @@ function excel(items: Items, get: Get, set: Set_, notPlaced: Set<string>, grown:
     const open = start + head[0].length, close = head[1] ? open : xml.indexOf('</sheetData>', open);
     const rows = head[1] ? [] : (xml.slice(open, close).match(/<row\b[^>]*?\/>|<row\b[\s\S]*?<\/row>/g) ?? []);
     const no = rows.map((r) => +attr(r.match(/^<row\b[^>]*>/)![0], 'r')!), at = new Map(no.map((n, i) => [n, i]));
+    const joined: string[] = [], span = (c: string, p = split(c), m = merges.get(c) ?? p) => { let w = 0; for (let k = p.c; k <= m.c; k++) w += width(k); return w; };
     const fresh = new Map<number, string>(), need = new Map<number, number>();
     const height = (r: number) => { const i = at.get(r), h = i === undefined ? undefined : attr(rows[i].match(/^<row\b[^>]*>/)![0], 'ht'); return +(h ?? dh); };
 
@@ -101,11 +106,16 @@ function excel(items: Items, get: Get, set: Set_, notPlaced: Set<string>, grown:
         const val = list.map((x) => str(x.f, x.v)).join(' '), label = plain(cur), inner = cur.match(/<si>([\s\S]*)<\/si>|<is>([\s\S]*)<\/is>/)?.slice(1).find(Boolean) ?? '';
         const gap = !label || /\s$/.test(label) ? '' : look.wrap && e.f.type === 'textarea' ? '\n' : ' ', runs = inner.match(RUN)?.filter((r) => plain(r));
         const rpr = (runs?.at(-1)?.match(/<rPr>[\s\S]*?<\/rPr>/)?.[0] ?? '').replace(/<b\s*\/>|<b val="[^"]*"\s*\/>|<u\s*\/>|<u val="[^"]*"\s*\/>/g, '');
-        out = runs ? `${c0} t="inlineStr"><is>${runs.join('')}<r>${rpr}${tEl(gap + val)}</r></is></c>` : `${c0} t="inlineStr"><is>${tEl(label + gap + val)}</is></c>`; shown = label + gap + val;
+        // The printed page ends here: a date that does not fit behind its label is written in smaller letters.
+        const free = def.fit?.[part]?.[cell], over = free ? free - (label + gap).length * look.size / 11 : 0, small = free && (label + gap + val).length * look.size / 11 > free ? Math.max(6, Math.floor(2 * Math.min(look.size, over * 11 / val.length)) / 2) : 0;
+        if (small) {
+          const font = /<sz\b/.test(rpr) ? rpr.replace(/<sz\b[^>]*>/, `<sz val="${small}"/>`) : `<rPr><sz val="${small}"/><rFont val="${look.font}"/></rPr>`;
+          out = `${c0} t="inlineStr"><is>${runs ? runs.join('') : `<r>${tEl(label)}</r>`}<r>${font}${tEl(gap + val)}</r></is></c>`;
+        } else out = runs ? `${c0} t="inlineStr"><is>${runs.join('')}<r>${rpr}${tEl(gap + val)}</r></is></c>` : `${c0} t="inlineStr"><is>${tEl(label + gap + val)}</is></c>`; shown = label + gap + val;
       } else {
         const v = e.v; shown = kind === 'w' ? 'þ' : v === true ? TICK : str(e.f, v);
         const iso = e.f.type === 'date' && /^\d{4}-\d\d-\d\d$/.test(String(v));
-        if (iso && look.date) out = `${c0}><v>${Math.round(Date.parse(`${v}T00:00:00Z`) / 864e5) + 25569}</v></c>`;
+        if (iso && look.date && (look.chars + 1) * look.size / 11 <= span(cell)) out = `${c0}><v>${Math.round(Date.parse(`${v}T00:00:00Z`) / 864e5) + 25569}</v></c>`;
         else if (typeof v === 'string' && kind === 'v' && !iso && !look.text && !look.date && /^-?(0|[1-9]\d{0,14})(\.\d{1,10})?$/.test(v.trim())) out = `${c0}><v>${v.trim()}</v></c>`;
         else out = `${c0} t="inlineStr"><is>${tEl(shown)}</is></c>`;
       }
@@ -118,11 +128,17 @@ function excel(items: Items, get: Get, set: Set_, notPlaced: Set<string>, grown:
       changed = true;
       // A text that does not fit makes the last row of its cell taller, as a person would do in Excel.
       if (!/<v>/.test(out) && (look.wrap || shown.includes('\n'))) {
-        const m = merges.get(cell) ?? p; let w = 0, h = 0;
-        for (let c = p.c; c <= m.c; c++) w += width(c);
+        const per = (w: number) => Math.max(1, Math.floor((w * 11 * 0.95) / look.size)), wide = def.wide?.[part]?.[cell];
+        // Empty cells beside a narrow one belong to the same entry: they are joined when one line is not enough.
+        if (wide && !merges.has(cell) && lines(shown, per(span(cell))) > 1) { merges.set(cell, split(wide)); joined.push(`${cell}:${wide}`); }
+        const m = merges.get(cell) ?? p, w = span(cell); let h = 0;
         for (let r = p.r; r <= m.r; r++) h += height(r) + (need.get(r) ?? 0);
-        const n = lines(shown, Math.max(1, Math.floor((w * 11 * 0.95) / look.size))), want = n * look.size * 1.25 + 2;
+        const n = lines(shown, per(w)), want = n * look.size * 1.25 + 2;
         if (n > 1 && want > h + 1 && w > 0) { need.set(m.r, (need.get(m.r) ?? 0) + want - h); for (const x of list) grown.add(x.f.key); }
+      } else if (!/<v>/.test(out) && shown.length * look.size / 11 * 0.85 > span(cell)) {
+        // Without line wrapping a longer text runs over empty cells only; joined cells and filled neighbours cut it.
+        const next = row.match(new RegExp(`<c r="${name(p.c + 1)}${p.r}"(?:\\s[^>]*)?>`))?.[0];
+        if (merges.has(cell) || (next && !next.endsWith('/>'))) for (const x of list) if (x.f.type !== 'check') cut.add(x.f.key);
       }
     }
     for (const [r, more] of need) {
@@ -133,6 +149,11 @@ function excel(items: Items, get: Get, set: Set_, notPlaced: Set<string>, grown:
     const all = [...rows.map((x, i) => [no[i], x] as const), ...fresh].sort((a, b) => a[0] - b[0]);
     // Rows may carry text between them (line breaks); it has no meaning in a sheet.
     if (all.length) xml = `${xml.slice(0, start)}<sheetData>${all.map((x) => x[1]).join('')}</sheetData>${xml.slice(head[1] ? open : close + 12)}`;
+    if (joined.length) {
+      const add = joined.map((r) => `<mergeCell ref="${r}"/>`).join(''), old = xml.match(/<mergeCells\b[^>]*>([\s\S]*?)<\/mergeCells>/);
+      if (old) xml = xml.replace(old[0], () => `<mergeCells count="${(old[1].match(/<mergeCell\b/g) ?? []).length + joined.length}">${old[1]}${add}</mergeCells>`);
+      else { const end = xml.indexOf('</sheetData>') + 12, k = xml.slice(end).search(/<(phoneticPr|conditionalFormatting|dataValidations|hyperlinks|printOptions|pageMargins|pageSetup|headerFooter|rowBreaks|colBreaks|customProperties|cellWatches|ignoredErrors|smartTags|drawing|legacyDrawing|legacyDrawingHF|picture|oleObjects|controls|webPublishItems|tableParts|extLst)\b|<mc:AlternateContent|<\/worksheet>/); xml = `${xml.slice(0, end + k)}<mergeCells count="${joined.length}">${add}</mergeCells>${xml.slice(end + k)}`; }
+    }
     set(part, xml);
   }
   if (changed) {

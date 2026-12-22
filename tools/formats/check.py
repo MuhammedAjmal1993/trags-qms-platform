@@ -22,6 +22,17 @@ def cells(z, part, strings):
     return out, other, [(r.get('r'), r.get('hidden'), r.get('s')) for r in root.iter(a.S + 'row')]
 
 
+def joined(other, d, part):
+    """The parts beside the cells, without the joined areas the fill program may add (listed in 'wide')."""
+    may = {f'{k}:{v}'.encode() for k, v in d.get('wide', {}).get(part, {}).items()}; res = []
+    for x in other:
+        if b'<mergeCells' in x[:200]:
+            have = [r for r in re.findall(rb'<mergeCell [^>]*ref="([^"]+)"', x) if r not in may]
+            if have: res.append(have)
+        else: res.append(x)
+    return res
+
+
 def one(j):
     root, pack, out, m = j; bad = []; d = json.load(open(f"{pack}/{m['id']}.json", encoding='utf8')); n = 0
     try:
@@ -41,6 +52,7 @@ def one(j):
             sa, sz = S(A), S(Z)
             for part in {k[0] for k in want if k[0] not in ('c', 's')}:
                 x, ox, rx = cells(A, part, sa); y, oy, ry = cells(Z, part, sz)
+                ox, oy = joined(ox, d, part), joined(oy, d, part)
                 if ox != oy: bad.append(part + ': something beside the cells changed')
                 if [r for r in ry if r in rx] != rx: bad.append(part + ': rows changed')
                 for ref in set(x) | set(y):

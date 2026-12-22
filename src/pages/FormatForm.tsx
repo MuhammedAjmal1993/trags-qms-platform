@@ -108,7 +108,9 @@ function Page({ id, rec, from }: { id: string; rec: number; from: string }) {
     setBusy('file');
     try {
       const r = await fillFormat(f, form, vals.current, status, shown); saveBlob(r.blob, r.name);
+      const more = r.cut.length > 6 ? ` and ${r.cut.length - 6} more` : '';
       if (r.notPlaced.length) setNote(`Write by hand in the file: ${r.notPlaced.join(', ')}.`);
+      else if (r.cut.length) setNote(`These entries may be longer than their cell in the file: ${r.cut.slice(0, 6).join(', ')}${more}. Check them before you print.`);
       else if (r.odd) setNote('The PDF cannot show some letters you typed. Check the file.');
       toast(`${r.name} downloaded.${r.notPlaced.length ? ' Some entries must be written by hand.' : ''}`, r.notPlaced.length ? 'err' : 'ok');
     } catch (e: any) { toast(e.message || 'The file could not be made.', 'err'); }

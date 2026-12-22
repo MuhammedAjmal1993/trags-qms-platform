@@ -13,6 +13,7 @@ Nothing in the source folder is changed. report.txt lists every field that has n
 import sys, os, re, json, zipfile, hashlib, base64, collections, io, concurrent.futures as cf
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import addresses as adr
+import room as free
 
 GLUE = re.compile(r':[\s.…]*(\t|\s{3,}|\n)\s*\S[^:]{0,60}:')
 sha = lambda b: hashlib.sha256(b).hexdigest()[:20]
@@ -72,6 +73,7 @@ def one(job):
             c.pop('mid', None)
             if 'show' in c: c['t'] = c.pop('show')
         form.update(map=amap, calc=sorted(calc), on=sorted(set(on)), left=[f['key'] for f in form['fields'] if f['key'] not in amap and f['key'] not in calc])
+        if m['kind'] == 'Excel': form.update(free.room(src, form, amap))
         out['form'] = form; out['problems'] = prob
     return out
 

@@ -9,7 +9,7 @@ export interface FormatStatus { rev: number; status: 'DRAFT' | 'APPROVED' | 'WIT
 export interface Cell { r: number; c: number; rs?: number; cs?: number; t?: string; b?: number; f?: string; bd?: string; s?: number; al?: string; red?: number; rot?: number; in?: { k: string; y: string; a?: number }; chk?: { l: string; k: string }[]; bx?: string[]; ul?: string[]; img?: { src: string; w: number }[] }
 export interface Block { y: 't' | 'p'; w?: number[]; h?: number[]; cells?: Cell[]; t?: string; b?: number; al?: string; in?: Cell['in']; bx?: string[]; ul?: string[] }
 export interface FormSheet { name: string; title?: string; land?: boolean; cl?: string[]; ph?: boolean; avail?: number; w?: number[]; h?: number[]; cells?: Cell[]; blocks?: Block[] }
-export interface FormatForm { id: string; no: string; title: string; rev: number; date: string; sheets: FormSheet[]; fields: FillField[]; map: Record<string, Addr[]>; calc: string[]; on: string[]; left: string[]; media: Record<string, string> }
+export interface FormatForm { id: string; no: string; title: string; rev: number; date: string; sheets: FormSheet[]; fields: FillField[]; map: Record<string, Addr[]>; calc: string[]; on: string[]; left: string[]; media: Record<string, string>; wide?: Record<string, Record<string, string>>; fit?: Record<string, Record<string, number>> }
 export interface SavedForm { id: number; format_id: string; revision: number; name: string | null; won: string | null; source: string | null; version: number; created_by: string; created_at: string; updated_by: string; updated_at: string; data?: Values }
 
 export const STATUS_LABEL = { DRAFT: 'Draft', APPROVED: 'Approved', WITHDRAWN: 'Withdrawn' } as const;
@@ -47,13 +47,13 @@ export async function downloadBlank(f: FormatEntry, status: string) {
   else { const form = await api.get<{ media?: Record<string, string> }>(`/api/formats/${enc(f.id)}/form`).catch(() => ({ media: {} })); b = pack(await parts(f.id, form.media ?? {})); }
   saveBlob(new Blob([b as BlobPart], { type: MIME[f.ext] }), fileName(f, status));
 }
-export interface FilledFile { blob: Blob; name: string; notPlaced: string[]; grown: string[]; odd: boolean }
+export interface FilledFile { blob: Blob; name: string; notPlaced: string[]; cut: string[]; odd: boolean }
 export async function fillFormat(f: FormatEntry, form: FormatForm, values: Values, status: string, name?: string | null): Promise<FilledFile> {
-  let out: Uint8Array, notPlaced: string[] = [], grown: string[] = [], odd = false;
+  let out: Uint8Array, notPlaced: string[] = [], cut: string[] = [], odd = false;
   if (f.kind === 'PDF') { const r: { file: Uint8Array; notPlaced: string[]; odd: boolean } = await (await import('./formpdf')).fillPdf(await bytes(`/api/formats/${enc(f.id)}/file`), form, values); out = r.file; notPlaced = r.notPlaced; odd = r.odd; }
-  else { const r = fillParts(await parts(f.id, form.media), { kind: f.kind, fields: form.fields, map: form.map }, values); out = pack(r.parts); notPlaced = r.notPlaced; grown = r.grown; }
+  else { const r = fillParts(await parts(f.id, form.media), { kind: f.kind, fields: form.fields, map: form.map, wide: form.wide, fit: form.fit }, values); out = pack(r.parts); notPlaced = r.notPlaced; cut = r.cut; }
   const label = new Map(form.fields.map((x) => [x.key, x.label])), left = form.left.filter((k) => values[k] !== undefined && values[k] !== '' && values[k] !== false && form.fields.find((x) => x.key === k)?.type !== 'signature');
-  return { blob: new Blob([out as BlobPart], { type: MIME[f.ext] }), name: fileName(f, status, name), notPlaced: [...new Set([...notPlaced, ...left])].map((k) => label.get(k) || k), grown: grown.map((k) => label.get(k) || k), odd };
+  return { blob: new Blob([out as BlobPart], { type: MIME[f.ext] }), name: fileName(f, status, name), notPlaced: [...new Set([...notPlaced, ...left])].map((k) => label.get(k) || k), cut: cut.map((k) => (label.get(k) || k).replace(/\s+/g, ' ').trim()), odd };
 }
 
 // ---- names and values taken from the form itself ----
