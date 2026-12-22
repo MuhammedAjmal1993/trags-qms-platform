@@ -126,9 +126,21 @@ export default function RegisterPage() {
   };
 
   if (!cfg) return loading ? <PageSkeleton /> : <div className="empty">Register not found.</div>;
-  const shown = sf !== null ? view.filter((r) => (sf === '__overdue' ? isOverdue(cfg, r) : String(r.data[roleKey(cfg, 'status') || ''] ?? '').trim() === sf)) : view;
-  const stCounts = statusCounts(cfg, view);
-  const overdueN = view.filter((r) => isOverdue(cfg, r)).length;
+  // A link from Ask QA/QC opens exactly the records it counted.
+  const ask = { st: sp.get('fst') || '', type: sp.get('ftype') || '', ext: sp.get('fext') || '', sub: sp.get('fsub') || '', from: sp.get('ffrom') || '', to: sp.get('fto') || '' };
+  const asked = Object.values(ask).some(Boolean);
+  const val = (r: Row, role: string) => String(r.data[roleKey(cfg, role) || ''] ?? '').trim();
+  const listed = !asked ? view : view.filter((r) => {
+    const st = val(r, 'status'), done = CLOSED_RE.test(st) || (['AUD', 'TRN'].includes(cfg.code) && !!val(r, 'actual_date'));
+    const d = val(r, 'plan_date') || val(r, 'actual_date') || val(r, 'close_date');
+    return (!ask.type || val(r, 'finding_type').toUpperCase() === ask.type) && (!ask.ext || val(r, 'ext_int').toUpperCase() === ask.ext) && (!ask.sub || val(r, 'sub_category').toLowerCase().includes(ask.sub))
+      && (!ask.from || (d >= ask.from && d.slice(0, 10) <= ask.to))
+      && (!ask.st || (ask.st === 'open' ? !done && !/^rejected$/i.test(st) : ask.st === 'closed' || ask.st === 'conducted' ? done && !(ask.st === 'closed' && cfg.code !== 'RFI' && /^cancelled$/i.test(st)) : ask.st === 'overdue' ? isOverdue(cfg, r) : st.toLowerCase() === ask.st));
+  });
+  const clearAsk = () => { const p = new URLSearchParams(sp); ['fst', 'ftype', 'fext', 'fsub', 'ffrom', 'fto'].forEach((k) => p.delete(k)); setSp(p, { replace: true }); };
+  const shown = sf !== null ? listed.filter((r) => (sf === '__overdue' ? isOverdue(cfg, r) : String(r.data[roleKey(cfg, 'status') || ''] ?? '').trim() === sf)) : listed;
+  const stCounts = statusCounts(cfg, listed);
+  const overdueN = listed.filter((r) => isOverdue(cfg, r)).length;
   const switching = loading && loadedYear !== year;
   const filtered = shown.length !== rows.length;
   const exportNow = async () => {
@@ -167,9 +179,10 @@ export default function RegisterPage() {
         <input style={{ width: 280 }} aria-label="Search all columns" placeholder="Search all columns" value={q} onChange={(e) => setQ(e.target.value)} />
         <input style={{ width: 120 }} aria-label="Work order number" placeholder="WON" value={wonText} inputMode="numeric" onChange={(e) => setWonText(e.target.value.trim())} />
       </div>
+      {asked && <div className="ask-filter" role="status"><span>Showing {listed.length.toLocaleString()} of {view.length.toLocaleString()}: <b>{[ask.st, ask.ext.toLowerCase(), ask.type, ask.sub, ask.from && `${ask.from} to ${ask.to}`].filter(Boolean).join(' · ')}</b></span><button className="sm" onClick={clearAsk}>Clear filter</button></div>}
       {(stCounts.length > 0 || overdueN > 0) && (
         <div className="row" style={{ marginBottom: 10, gap: 6 }}>
-          <button className={`sm ${sf === null ? 'primary' : ''}`} onClick={() => setSf(null)}>All <b>{view.length}</b></button>
+          <button className={`sm ${sf === null ? 'primary' : ''}`} onClick={() => setSf(null)}>All <b>{listed.length}</b></button>
           {overdueN > 0 && <button className={`sm ${sf === '__overdue' ? 'primary' : ''}`} style={sf === '__overdue' ? undefined : { color: '#be123c', borderColor: '#fecdd3', background: '#fff5f7' }} onClick={() => setSf(sf === '__overdue' ? null : '__overdue')}>Overdue <b>{overdueN}</b></button>}
           {stCounts.map(([k, n]) => <button key={k} className={`sm ${sf === k ? 'primary' : ''}`} onClick={() => setSf(sf === k ? null : k)}>{k || 'No status'} <b>{n}</b></button>)}
         </div>

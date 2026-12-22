@@ -11,7 +11,7 @@ type Msg = { role: 'user' | 'assistant'; content: string; links?: Link[]; result
 
 const KEY = 'qa-assistant';
 const PUBLIC_SUGGEST = ['How do I get a login?', 'How do I raise an observation?', 'What does the QA/QC Department do?', 'Which certifications does the company hold?'];
-const APP_SUGGEST = ['Material control insights', 'Show open NCRs', 'Recurring welding issues in RFIs', 'What are the 2026 KPI targets?'];
+const APP_SUGGEST = ['Show open NCRs', 'Which department has the most findings?', 'Overdue observations', 'KPI results against target', 'Weld repair rate this year', 'Recurring issues in fabrication', 'RFIs rejected last month', 'Compare NCRs 2024 to 2026'];
 
 // Opens the assistant from anywhere (e.g. the top bar), optionally asking a question straight away.
 export const openAssistant = (prompt?: string) => window.dispatchEvent(new CustomEvent('assistant:open', { detail: prompt || '' }));
@@ -36,6 +36,22 @@ function Rich({ text, cite }: { text: string; cite?: (n: number) => void }) {
   }
   flush();
   return <>{blocks}</>;
+}
+
+// The records behind an answer: the first few at once, the rest on request.
+function Results({ list, go }: { list: Hit[]; go: (to: string) => void }) {
+  const [all, setAll] = useState(false);
+  const show = all ? list : list.slice(0, 8);
+  return (
+    <div className="ai-results">
+      {show.map((r) => (
+        <button key={r.register + r.id} className="ai-hit" aria-label={`Open ${r.name}: ${r.title}`} onClick={() => go(r.to)}>
+          {r.n ? <i className="ai-n" aria-hidden>{r.n}</i> : <FileSearch size={15} aria-hidden />}<span><b>{r.title}</b><small>{r.sub || r.name}</small></span><ArrowUpRight size={14} aria-hidden />
+        </button>
+      ))}
+      {list.length > 8 && <button className="sm ai-more" onClick={() => setAll(!all)}>{all ? 'Show fewer' : `Show ${list.length - 8} more`}</button>}
+    </div>
+  );
 }
 
 export function Assistant({ signedIn }: { signedIn: boolean }) {
@@ -97,7 +113,7 @@ export function Assistant({ signedIn }: { signedIn: boolean }) {
           <div className="ai-body" ref={list} aria-live="polite">
             {msgs.length === 0 && (
               <div className="ai-intro">
-                <p>Hi! I can help you find your way around the TRAGS QA/QC platform{signedIn ? ', and search the registers you have access to' : ''}.</p>
+                <p>{signedIn ? 'Ask in plain words: a count, a list, a comparison, a work order or a report number. Answers come from the live registers.' : 'Hi! I can help you find your way around the TRAGS QA/QC platform.'}</p>
                 <div className="ai-chips">{suggest.map((s) => <button key={s} onClick={() => ask(s)}>{s}</button>)}</div>
               </div>
             )}
@@ -105,15 +121,7 @@ export function Assistant({ signedIn }: { signedIn: boolean }) {
               <div key={i} className={`ai-msg ${m.role} ${m.error ? 'err' : ''}`}>
                 {m.role === 'assistant' ? <Rich text={m.content} cite={(n) => { const h = m.results?.find((x) => x.n === n); if (h) go(h.to); }} /> : <p>{m.content}</p>}
                 {m.error && <button className="sm" onClick={retry}><RotateCcw size={13} /> Try again</button>}
-                {!!m.results?.length && (
-                  <div className="ai-results">
-                    {m.results.map((r) => (
-                      <button key={r.register + r.id} className="ai-hit" aria-label={`Open ${r.name}: ${r.title}`} onClick={() => go(r.to)}>
-                        {r.n ? <i className="ai-n" aria-hidden>{r.n}</i> : <FileSearch size={15} aria-hidden />}<span><b>{r.title}</b><small>{r.name}{r.sub ? ` · ${r.sub}` : ''}</small></span><ArrowUpRight size={14} aria-hidden />
-                      </button>
-                    ))}
-                  </div>
-                )}
+                {!!m.results?.length && <Results list={m.results} go={go} />}
                 {!!m.links?.length && <div className="ai-links">{m.links.map((l) => <button key={l.to} className="sm" onClick={() => go(l.to)}>{l.label} <ArrowUpRight size={13} /></button>)}</div>}
               </div>
             ))}
@@ -125,7 +133,7 @@ export function Assistant({ signedIn }: { signedIn: boolean }) {
               onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); ask(q); } }} />
             <button className="primary icon" type="submit" disabled={busy || !q.trim()} aria-label="Send"><Send size={16} /></button>
           </form>
-          <div className="ai-foot">AI answers can be wrong. Accounts and access: Muhammed Ajmal, QA/QC Coordinator.</div>
+          <div className="ai-foot">Figures come from the registers; AI comments can be wrong. Accounts: Muhammed Ajmal, QA/QC Coordinator.</div>
         </section>
       )}
     </>

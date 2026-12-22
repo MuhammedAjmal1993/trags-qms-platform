@@ -15,6 +15,7 @@ import { type AppEnv, HttpError, can } from '../lib';
 import { MODULE_OF_REGISTER, REGISTERS } from '../../shared/registers';
 import { searchRecords, searchDocuments, docLink, type Hit, type Plan, type Passage } from '../search';
 import { semanticRecords, EMBED_REGISTERS, type SemHit } from '../recsearch';
+import { exactAnswer, type Exact } from '../answers';
 import { loadSession, SESSION_COOKIE } from './auth';
 import { runLLM } from './ingest';
 
@@ -172,6 +173,25 @@ Leave registers empty unless the question clearly concerns them. wantsDocuments 
   }
 }
 
+// ---------- exact answers ----------
+const HOWTO = /^\s*(please\s+)?(how (do|can|to|should|would)\b|where (do|can|should) (i|we)\b|can (i|we)\b|(i|we) (want|need) to\b|what (is|are|does) (an?|the (meaning|difference|definition))\b|what is (ncr|afi|rfi|nfi|won)\b|define\b|difference between\b)|\b(password|log ?in|sign ?in|account|credentials?)\b/i;
+const DOC_STRONG = /\b(procedures?|guidelines?|work instructions?|method statements?|manual|policy|policies|qsp|forms?|templates?|clauses?|sops?)\b/i;
+
+/** Figures first (from SQL), then what stands out in them, written by the model. Lines with a number that was not given are dropped. */
+async function withAnalysis(env: AppEnv['Bindings'], q: string, x: Exact): Promise<string> {
+  const given = `${x.facts}\n\nRecords:\n${x.results.slice(0, 12).map((r, i) => `[${i + 1}] ${r.title} · ${r.sub}`.slice(0, 380)).join('\n')}`;
+  try {
+    const out = String(await runLLM(env, [
+      { role: 'system', content: `You are a senior QA/QC analyst at TRAGS. The exact figures were already shown to the reader. Write 3 to 5 bullet points (each one sentence, starting with "- ") that say what stands out: where the problems concentrate, what repeats in the records, and which department, location or cause needs attention first, with one practical next step. Use only the figures and records given; do not calculate new numbers; never invent. Cite records as [n]. No heading, no introduction.` },
+      { role: 'user', content: `${given}\n\nQuestion: ${q}` },
+    ], undefined, 450));
+    const known = new Set(given.match(/\d+(?:[.,]\d+)*/g) || []);
+    const lines = out.split('\n').map((l) => l.trim()).filter((l) => /^[-*•]\s/.test(l)).filter((l) => (l.replace(/\[\d+\]/g, '').match(/\d+(?:[.,]\d+)*/g) || []).every((n) => known.has(n))).slice(0, 5);
+    if (lines.length) return `${x.facts}\n\n**What stands out**\n${lines.join('\n')}`;
+  } catch (e) { console.error('assistant analysis', e); }
+  return x.facts || x.answer;
+}
+
 // ---------- route ----------
 assistantRoutes.post('/assistant', async (c) => {
   const user = await loadSession(c.env, getCookie(c, SESSION_COOKIE));
@@ -190,6 +210,15 @@ assistantRoutes.post('/assistant', async (c) => {
 
   const signedIn = !!user && !user.must_change_pw;
   const fixed = guideAnswer(q, signedIn);
+  // Questions about records are answered from the registers first; "how do I ..." and account questions are not.
+  const procedural = HOWTO.test(q) || (DOC_STRONG.test(q) && !RECORD_WORDS.test(q));
+  if (fixed && (!signedIn || procedural)) return c.json(fixed);
+  let exact: Exact | null = null;
+  if (signedIn && !procedural) {
+    try { exact = await exactAnswer(c.env, user!, history.filter((m) => m.role === 'user').map((m) => m.content)); } catch (e) { console.error('assistant exact', e); }
+    if (exact?.answer && !exact.analysis) return c.json({ answer: exact.answer, links: exact.links, results: exact.results, source: 'search' } satisfies Reply);
+    if (exact?.answer) return c.json({ answer: await withAnalysis(c.env, q, exact), links: exact.links, results: exact.results.slice(0, 12).map((r, i) => ({ ...r, n: i + 1 })), source: 'ai' } satisfies Reply);
+  }
   if (fixed) return c.json(fixed);
 
   let results: Hit[] = []; let total = 0; let found: Passage[] = [];
@@ -235,7 +264,7 @@ assistantRoutes.post('/assistant', async (c) => {
   const records = numbered.filter((r) => r.register !== 'DOC');
   const context = !signedIn
     ? 'The user is a visitor who is not signed in. Do not discuss register contents; point to sign-in or Quick raise where relevant.'
-    : [`The user is signed in as ${user!.name} (${user!.role}).`,
+    : [exact?.facts || '', `The user is signed in as ${user!.name} (${user!.role}).`,
       numbered.length ? `Retrieved items (cite them by number):\n${numbered.map((r) => {
         const p = r.register === 'DOC' ? found.find((x) => docLink(x.docId) === r.to) : undefined;
         return `[${r.n}] ${r.register === 'DOC' ? `Document ${r.title}${p ? `, page ${p.page}: ${p.text.slice(0, 500)}` : ''}` : `${r.name} ${r.title} · ${r.sub}`.slice(0, 420)}`;
