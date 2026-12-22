@@ -7,6 +7,8 @@
 //
 // Safety:
 // - Only files whose content changed since the last successful sync are read.
+// - Of a changed file, only the rows that differ from the last successful upload are sent (sync-rows folder).
+//   --force sends every row again. A row removed from the file is reported and stays on the website.
 // - Each changed file is first checked with a dry run (nothing written). If it would add more new rows than
 //   the limit (max(25, 10% of the file)), it is HELD and reported instead of written, because that usually
 //   means the rows did not match existing records (wrong register, changed key columns) and would create duplicates.
@@ -20,12 +22,13 @@
 // Usage: node sync-registers.mjs [--config sync.config.json] [--dry] [--force "02- Finding Register.xlsx"]
 //        [--skip "08- RFI Register.xlsx"]   leave this file for a later run
 //        [--list-due]                       only print the files that would sync today
-import { readFileSync, writeFileSync, existsSync, readdirSync, statSync, appendFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, readdirSync, appendFileSync, mkdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { join, dirname, resolve } from 'node:path';
 import type { RegisterConfig } from '../../shared/registers';
 import { readWorkbook, analyseSheets } from '../../src/lib/excel';
 import { hasReadingRules, mapSyncHeaders, prepareRows, readSheet, keysOf, readByPlace, placeOf, continuesIn, overlayFindings, earlierSheet, earlierRows, sendsOlderRows, chunkRows, type Keep } from './read-rules';
+import { pickChanged, type Known } from './changed-rows';
 
 type Monthly = { day: number; startMonth?: string; files: string[]; holdNewRowsShare?: number };
 type Conf = { site: string; folder: string; files: Record<string, string>; holdNewRowsOver?: number; holdNewRowsShare?: number; monthly?: Monthly; noRecount?: string[];
@@ -40,6 +43,7 @@ const confPath = resolve(opt('--config') || join(process.cwd(), 'sync.config.jso
 const here = dirname(confPath);
 const statePath = join(here, 'sync-state.json');
 const logPath = join(here, 'sync.log');
+const rowsPath = (code: string) => join(here, 'sync-rows', `${code}.json`);
 const dryOnly = args.includes('--dry');
 const force = new Set(args.filter((_, i) => args[i - 1] === '--force'));
 const skip = new Set(args.filter((_, i) => args[i - 1] === '--skip'));
@@ -176,14 +180,24 @@ async function main() {
       else for (const k of keysOf(code, cfg, old)) olderKeys.add(k);
     }
     const { rows, skipped, repeatedKeys } = prepareRows(code, cfg, read, { olderKeys, olderRows, keep: conf.keepWebsite });
-    const batches = chunkRows(cfg, rows, 200);
     if (skipped.noKey || skipped.olderKey || skipped.repeatedKey) {
       log(`NOTE  ${name} → ${code}: left out ${skipped.noKey} rows without ${cfg.keyFields.join(' + ')}, ${skipped.olderKey} rows whose key is already used on an earlier sheet, and ${skipped.repeatedKey} rows with a repeated key${repeatedKeys.length ? ` (${repeatedKeys.slice(0, 5).join('; ')})` : ''}.`);
     }
     if (read.length && !rows.length) { log(`HOLD  ${name} → ${code}: none of the ${read.length} rows could be used. Check the column headers.`); note(name, code, 'held', 'None of the rows could be used. Check the column headers.'); continue; }
 
+    const known: Known = !force.has(name) && existsSync(rowsPath(code)) ? JSON.parse(readFileSync(rowsPath(code), 'utf8')) : {};
+    const picked = pickChanged(cfg, rows, known);
+    const repeated = new Set(repeatedKeys);
+    const gone = picked.gone.filter((k) => !repeated.has(k)); // a repeated key is still in the file
+    const goneText = gone.length ? `${gone.length} row${gone.length > 1 ? 's are' : ' is'} no longer in the file (kept on the website): ${gone.slice(0, 5).join('; ')}${gone.length > 5 ? ' ...' : ''}.` : '';
+    if (goneText) log(`NOTE  ${name} → ${code}: ${goneText}`);
+    // Remembered only after the rows are on the website, so a failed upload sends them again.
+    const remember = () => { mkdirSync(join(here, 'sync-rows'), { recursive: true }); writeFileSync(rowsPath(code), JSON.stringify(picked.next)); };
+    const batches = chunkRows(cfg, picked.send, 200);
+
     // 1) Dry run: count only.
-    const tot = { inserted: 0, updated: 0, unchanged: 0, total: 0 };
+    const same = rows.length - picked.send.length;
+    const tot = { inserted: 0, updated: 0, unchanged: same, total: same };
     for (const batch of batches) {
       const r = await api(`/api/sync/${code}/bulk`, { rows: batch, file: name, dry: true });
       for (const k of Object.keys(tot) as (keyof typeof tot)[]) tot[k] += r[k];
@@ -203,21 +217,23 @@ async function main() {
       continue;
     }
     if (!tot.inserted && !tot.updated) {
+      remember();
       state[name] = { hash, at: new Date().toISOString(), register: code, result: 'no changes', sheet: sheet.name, ...monthDone };
       log(`OK    ${name} → ${code}: no row changes`);
-      note(name, code, 'ok', 'No row changes.');
+      note(name, code, 'ok', `No row changes. ${goneText}`.trim());
       continue;
     }
     // 2) Write.
-    const done = { inserted: 0, updated: 0, unchanged: 0, total: 0 };
+    const done = { inserted: 0, updated: 0, unchanged: same, total: same };
     for (const batch of batches) {
       const r = await api(`/api/sync/${code}/bulk`, { rows: batch, file: name });
       for (const k of Object.keys(done) as (keyof typeof done)[]) done[k] += r[k];
     }
+    remember();
     if (!conf.noRecount?.includes(code)) await api(`/api/sync/${code}/done`, { file: name, totals: done });
     state[name] = { hash, at: new Date().toISOString(), register: code, result: `${done.inserted} new, ${done.updated} updated`, sheet: sheet.name, ...monthDone };
     log(`SYNC  ${name} → ${code}: ${done.inserted} new, ${done.updated} updated, ${done.unchanged} unchanged`);
-    note(name, code, 'synced', `${done.inserted} new, ${done.updated} updated.`);
+    note(name, code, 'synced', `${done.inserted} new, ${done.updated} updated. ${goneText}`.trim());
     } catch (e: any) {
       let next = 'retried next run';
       if (monthDone.month && !dryOnly) {

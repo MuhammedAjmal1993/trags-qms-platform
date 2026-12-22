@@ -177,25 +177,23 @@ recordRoutes.post('/records/:code/bulk', async (c) => {
 
 export async function bulkUpsert(env: Env, cfg: RegisterConfig, rows: Record<string, unknown>[], mode: string, user: any, uploadId: number | null, seqStart?: number, matchBy: 'key' | 'uid' = 'key', dry = false) {
   const code = cfg.code;
-  const existing = await env.DB.prepare('SELECT id, row_key, uid FROM records WHERE register = ? AND deleted = 0 ORDER BY seq, id').bind(code).all<any>();
+  // Only stored records with one of these keys are read (through an index), never the whole register.
   // A key can belong to several records (rows that share key values). The n-th row of the file with a key
   // matches the n-th stored record with that key, so repeated keys never overwrite each other.
   const byKey = new Map<string, any[]>();
-  for (const e of existing.results) { const k = matchBy === 'uid' ? String(e.uid ?? '') : e.row_key; const l = byKey.get(k); if (l) l.push(e); else byKey.set(k, [e]); }
-  const nth = (used: Map<string, number>, k: string) => { const i = used.get(k) || 0; used.set(k, i + 1); return byKey.get(k)?.[i]; };
-  // Load stored data only for the rows this chunk will update.
   if (mode === 'upsert') {
-    const ids: number[] = [];
-    const used0 = new Map<string, number>();
-    for (const raw of rows) { const p0 = promote(cfg, normaliseRow(cfg, raw)); const k0 = matchBy === 'uid' ? String(p0.uid ?? '') : p0.row_key; const h = nth(used0, k0); if (h) ids.push(h.id); }
-    for (let i = 0; i < ids.length; i += 90) {
-      const part = ids.slice(i, i + 90);
-      const got = await env.DB.prepare(`SELECT id, data FROM records WHERE id IN (${part.map(() => '?').join(',')})`).bind(...part).all<any>();
-      const m = new Map(got.results.map((g) => [g.id, g.data]));
-      for (const l of byKey.values()) for (const e of l) if (m.has(e.id)) e.data = m.get(e.id);
+    const col = matchBy === 'uid' ? 'uid' : 'row_key';
+    const keys = [...new Set(rows.map((raw) => { const p = promote(cfg, normaliseRow(cfg, raw)); return matchBy === 'uid' ? String(p.uid ?? '') : p.row_key; }))].filter((k) => k.replace(/\|/g, ''));
+    for (let i = 0; i < keys.length; i += 90) {
+      const part = keys.slice(i, i + 90);
+      // "+" keeps the planner on the key index.
+      const got = await env.DB.prepare(`SELECT id, seq, row_key, uid, data FROM records WHERE register = ? AND ${col} IN (${part.map(() => '?').join(',')}) AND +deleted = 0`).bind(code, ...part).all<any>();
+      for (const e of got.results.sort((x, y) => x.seq - y.seq || x.id - y.id)) { const k = String(e[col]); const l = byKey.get(k); if (l) l.push(e); else byKey.set(k, [e]); }
     }
   }
-  const maxSeq = await env.DB.prepare('SELECT COALESCE(MAX(seq),0) AS m FROM records WHERE register = ?').bind(code).first<{ m: number }>();
+  const nth = (used: Map<string, number>, k: string) => { const i = used.get(k) || 0; used.set(k, i + 1); return byKey.get(k)?.[i]; };
+  // Asked per deleted flag: each answer is then one index entry instead of the whole register.
+  const maxSeq = await env.DB.prepare('SELECT MAX(COALESCE((SELECT MAX(seq) FROM records WHERE register = ?1 AND deleted = 0), 0), COALESCE((SELECT MAX(seq) FROM records WHERE register = ?1 AND deleted = 1), 0)) AS m').bind(code).first<{ m: number }>();
   let seq = seqStart ?? (maxSeq?.m ?? 0);
   let inserted = 0, updated = 0, unchanged = 0;
   const stmts: D1PreparedStatement[] = [];

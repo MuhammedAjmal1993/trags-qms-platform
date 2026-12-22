@@ -1,0 +1,82 @@
+// Runs the real sync program against a stand-in website and a temporary register folder.
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { createServer, type Server } from 'node:http';
+import { mkdtempSync, writeFileSync, readFileSync, rmSync, existsSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { spawn } from 'node:child_process';
+import ExcelJS from 'exceljs';
+import { REGISTERS } from '../../shared/registers';
+
+const FILE = '21_Inspection Log Register.xlsx';
+let dir: string, server: Server, site: string, program: string;
+let calls: { path: string; body: any }[] = [];
+let failWrites = false;
+
+before(async () => {
+  dir = mkdtempSync(join(tmpdir(), 'trags-sync-'));
+  program = process.env.TRAGS_SYNC_PROGRAM!;
+  server = createServer((q, s) => {
+    let t = ''; q.on('data', (c) => (t += c)); q.on('end', () => {
+      const body = t ? JSON.parse(t) : undefined;
+      const answer = (o: unknown, code = 200) => { s.writeHead(code, { 'content-type': 'application/json' }); s.end(JSON.stringify(o)); };
+      if (q.url === '/api/sync/config') return answer(REGISTERS);
+      if (q.url === '/api/sync-report/pending') return answer({ retry: false });
+      calls.push({ path: q.url!, body });
+      if (/bulk$/.test(q.url!)) return failWrites && !body.dry ? answer({ error: 'broken' }, 400) : answer({ inserted: 0, updated: body.rows.length, unchanged: 0, total: body.rows.length });
+      answer({ ok: true });
+    });
+  });
+  await new Promise<void>((ok) => server.listen(0, '127.0.0.1', ok));
+  site = `http://127.0.0.1:${(server.address() as any).port}`;
+});
+after(() => { server.close(); rmSync(dir, { recursive: true, force: true }); });
+
+let folder: string;
+async function start() { folder = mkdtempSync(join(dir, 'reg-')); writeFileSync(join(folder, 'sync.config.json'), JSON.stringify({ site, folder, files: { [FILE]: 'NFI' } })); failWrites = false; }
+async function register(rows: [string, string, string][]) {
+  const wb = new ExcelJS.Workbook(); const ws = wb.addWorksheet('Data-2026');
+  ws.addRow(['Subcontractor NFI No', 'NFI Status', 'Subcontractor NFI Received Date', 'Location of Inspection', 'ITP Activity Description']);
+  for (const [no, status, date] of rows) ws.addRow([no, status, new Date(date), 'Site A', `Item ${no}`]);
+  writeFileSync(join(folder, FILE), Buffer.from(await wb.xlsx.writeBuffer()));
+}
+async function run(...args: string[]) {
+  calls = [];
+  const p = spawn(process.execPath, [program, '--config', join(folder, 'sync.config.json'), ...args], { env: { ...process.env, TRAGS_SYNC_KEY: 'k'.repeat(40) } });
+  let out = ''; p.stdout.on('data', (c) => (out += c)); p.stderr.on('data', (c) => (out += c));
+  await new Promise((ok) => p.on('close', ok));
+  const sent = (dry: boolean) => calls.filter((c) => /bulk$/.test(c.path) && !!c.body.dry === dry).flatMap((c) => c.body.rows.map((r: any) => r.nfi_no));
+  return { out, checked: sent(true), written: sent(false), report: calls.find((c) => c.path === '/api/sync-report')?.body };
+}
+const three: [string, string, string][] = [['N-1', 'Open', '2026-10-05'], ['N-2', 'Open', '2026-11-20'], ['N-3', 'Open', '2026-09-01']];
+
+test('the first run sends every row, the next only the changed one', async () => {
+  await start(); await register(three);
+  const a = await run(); assert.deepEqual(a.written, ['N-1', 'N-2', 'N-3'], a.out);
+  await register([three[0], ['N-2', 'Closed', '2026-11-20'], three[2]]);
+  const b = await run(); assert.deepEqual([b.checked, b.written], [['N-2'], ['N-2']], b.out);
+});
+test('rows whose upload failed are sent again on the next run', async () => {
+  await start(); await register(three); failWrites = true;
+  assert.match((await run()).out, /ERROR/);
+  failWrites = false;
+  assert.deepEqual((await run()).written, ['N-1', 'N-2', 'N-3']);
+});
+test('a dry run remembers nothing', async () => {
+  await start(); await register(three);
+  await run('--dry');
+  assert.equal(existsSync(join(folder, 'sync-rows')), false);
+  assert.equal((await run()).written.length, 3);
+});
+test('--force sends every row again', async () => {
+  await start(); await register(three); await run();
+  assert.equal((await run('--force', FILE)).written.length, 3);
+});
+test('a row removed from the file is reported and never deleted', async () => {
+  await start(); await register(three); await run();
+  await register(three.slice(0, 2));
+  const r = await run();
+  assert.match(r.out, /1 row.* no longer in the file.*N-3/); assert.deepEqual(r.written, []);
+  assert.ok(calls.every((c) => /bulk$|sync-report$|done$/.test(c.path)));
+});
