@@ -206,4 +206,13 @@ export const MIGRATIONS: { id: number; sql: string[] }[] = [
         BEGIN INSERT OR IGNORE INTO rec_redo (id) SELECT NEW.id WHERE EXISTS (SELECT 1 FROM rec_vec WHERE register = NEW.register AND record_id = NEW.id); END`,
     ],
   },
+  {
+    // Monthly QA/QC Report: the plan of the month as saved on the 1st, QA/QC's own words, and issued reports (never changed).
+    id: 7,
+    sql: [
+      `CREATE TABLE IF NOT EXISTS report_baseline (month TEXT PRIMARY KEY, items TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT (datetime('now')))`,
+      `CREATE TABLE IF NOT EXISTS report_text (month TEXT NOT NULL, field TEXT NOT NULL, value TEXT NOT NULL, updated_by INTEGER, updated_at TEXT NOT NULL DEFAULT (datetime('now')), PRIMARY KEY (month, field)) WITHOUT ROWID`,
+      `CREATE TABLE IF NOT EXISTS report_issue (id INTEGER PRIMARY KEY AUTOINCREMENT, month TEXT NOT NULL, issue_no INTEGER NOT NULL, cutoff TEXT NOT NULL, figures TEXT NOT NULL, lists TEXT NOT NULL, texts TEXT NOT NULL, template_rev TEXT, r2_key TEXT, issued_by TEXT, issued_at TEXT NOT NULL DEFAULT (datetime('now')), UNIQUE (month, issue_no))`,
+    ],
+  },
 ];

@@ -1,4 +1,6 @@
 import { Hono } from 'hono';
+import { monthlyRoutes } from './routes/monthly';
+import { savePlanBaseline } from './monthly';
 import { importStep } from './importer';
 import { getCookie } from 'hono/cookie';
 import { type AppEnv, HttpError } from './lib';
@@ -68,6 +70,7 @@ app.route('/api/stats', statRoutes);
 app.route('/api/quality', qualityRoutes);
 app.route('/api/hub', hubRoutes);
 app.route('/api/review', reviewRoutes);
+app.route('/api/monthly', monthlyRoutes);
 app.route('/api', docRoutes);
 app.route('/api', recordRoutes);
 
@@ -85,6 +88,7 @@ export default {
   async scheduled(_ev: ScheduledController, env: AppEnv['Bindings'], ctx: ExecutionContext) {
     ctx.waitUntil((async () => {
       await ensureSchema(env);
+      await savePlanBaseline(env).catch((e) => console.error('plan baseline', e));
       await importStep(env, 2);
       await embedPending(env);
       await embedRecords(env).catch((e) => console.error('embed records', e));

@@ -200,4 +200,4 @@ assert.equal(f['findings.audit'].value, 1);                  // 'Audit', 'AUDIT 
 |---|---|---|
 | Rows read, one changed finding (4,600 rows stored) | 9,201 | 3 |
 | Rows read, check of the full Finding Register | 220,800 | 13,822 |
-| Rows read, one monthly draft | not applicable | |
+| Rows read, one monthly draft | 45,105 (real register rows, 22-Dec-2026) |
