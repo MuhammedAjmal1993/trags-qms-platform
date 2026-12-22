@@ -65,7 +65,7 @@ async function passages(env: Env, question: string, terms: string[]): Promise<Pa
   // Close in meaning first; passages that also hold the words of the question move up.
   const stems = [...new Set(question.toLowerCase().match(/[a-z]{3,}/g) || [])].filter((w) => !ASK.has(w)).map((w) => w.replace(/(ies|ied|ing|ed|es|s|e|y)$/, '')).filter((w) => w.length > 2).slice(0, 8);
   const boost = (t: string) => { const l = t.toLowerCase(); return stems.filter((w) => l.includes(w)).length * 0.03; };
-  return r.results.map((x) => ({ ...x, score: found.get(x.id)! + boost(x.text) })).sort((a, b) => b.score - a.score).slice(0, 6);
+  return r.results.map((x) => ({ ...x, score: found.get(x.id)! + boost(x.text) })).sort((a, b) => b.score - a.score).slice(0, 8);
 }
 const ASK = new Set('the and for are how who what when where which should shall must can could does did has have with from our your this that into will would any all'.split(' '));
 

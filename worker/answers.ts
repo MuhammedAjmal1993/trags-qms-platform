@@ -11,7 +11,7 @@ export interface Exact { answer: string; links: Link[]; results: Hit[]; total: n
 type Status = '' | 'open' | 'closed' | 'overdue' | string;
 export interface Spec {
   reg: string; type: string; sub: string; status: Status; ext: string; years: string[]; all: boolean; from: string; to: string; period: string;
-  won: string; ref: string; dim: string; least: boolean; rate: boolean; words: string[]; analysis: boolean; kpi: boolean; overview: boolean; latest: boolean; guess: boolean; crit: string; wrr: '' | 'best' | 'worst';
+  won: string; ref: string; dim: string; least: boolean; rate: boolean; words: string[]; analysis: boolean; kpi: boolean; overview: boolean; byDue?: boolean; latest: boolean; guess: boolean; crit: string; wrr: '' | 'best' | 'worst';
 }
 
 const DONE = "('closed','cancelled','completed','conducted','done','verified','implemented','approved','accepted','held','minutes issued','awc','inactive','expired','cancel','signed')";
@@ -92,6 +92,7 @@ export function parse(q0: string, today = iso(new Date())): Spec {
   if (s.reg === 'CFB') { const m = q.match(/\b(complaint|survey|appreciation)s?\b/); if (m) s.sub = m[1]; else if (has(/satisfaction/)) s.sub = 'survey'; }
   if (s.reg === 'WRR') s.wrr = has(/\b(best|top|lowest|good)\b/) ? 'best' : has(/\b(worst|highest|most|high|above|poor)\b/) ? 'worst' : '';
   for (const [re, reg] of REG_RE) if (reg === s.reg && has(re)) cut(re);
+  if (s.reg === 'WQT') cut(/\b(qualified |valid )?welders?\b|\bmatrix\b/);
   if (s.sub) cut(new RegExp(`\\b(audit|surveillance|inspection|qwa|complaint|survey|appreciation)s?\\b`));
 
   if (has(/\b(overdue|late|delayed|past due|beyond due)\b/)) s.status = 'overdue';
@@ -132,7 +133,17 @@ export function parse(q0: string, today = iso(new Date())): Spec {
       s.from = `${y}-${p(a.i)}-01`; s.to = `${y}-${p(b.i)}-31`; s.years = [];
       const cap = (x: string) => x[0].toUpperCase() + x.slice(1);
       s.period = a.i === b.i ? `in ${cap(a.m)} ${y}` : `from ${cap(a.m)} to ${cap(b.m)} ${y}`;
-      for (const { m } of ms) cut(new RegExp(`\\b(${m}|${m.slice(0, 3)}|sept)\\b`));
+      // "before 31 March 2027", "until June", "after 5 May", "on 12 October 2026"
+      const word = `(?:${a.m}|${a.m.slice(0, 3)}|sept)`, d = a.i === b.i && (q.match(new RegExp(`\\b(\\d{1,2})(?:st|nd|rd|th)? (?:of )?${word}\\b`)) || q.match(new RegExp(`\\b${word} (\\d{1,2})(?:st|nd|rd|th)?\\b`)));
+      const dd = d && +d[1] >= 1 && +d[1] <= 31 ? +d[1] : 0, lead = a.i === b.i ? q.match(new RegExp(`\\b(before|until|till|up to|by|after|since)(?: the)?(?: end of)?(?: \\d{1,2}(?:st|nd|rd|th)?)?(?: of)? ${word}\\b`))?.[1] : '';
+      const at = (n: number) => iso(new Date(Date.UTC(+y, a.i, (dd || 1) + n))), cap2 = `${dd ? `${dd} ` : ''}${cap(a.m)} ${y}`;
+      if (lead === 'before') { s.from = '2000-01-01'; s.to = at(-1); s.period = `before ${cap2}`; }
+      else if (lead === 'after') { s.from = dd ? at(1) : iso(new Date(Date.UTC(+y, a.i + 1, 1))); s.to = '2100-12-31'; s.period = `after ${cap2}`; }
+      else if (lead === 'since') { s.from = at(0); s.to = '2100-12-31'; s.period = `since ${cap2}`; }
+      else if (lead) { s.from = '2000-01-01'; if (dd) s.to = at(0); s.period = `until ${dd ? '' : 'the end of '}${cap2}`; }
+      else if (dd) { s.from = s.to = at(0); s.period = `on ${cap2}`; }
+      cut(/\b(before|until|till|up to|after|since)\b/);
+      for (const { m } of ms) cut(new RegExp(`\\b(?:\\d{1,2}(?:st|nd|rd|th)? (?:of )?)?(${m}|${m.slice(0, 3)}|sept)\\b`));
     }
   }
   s.years = [...new Set(s.years)].sort();
@@ -152,7 +163,7 @@ export function parse(q0: string, today = iso(new Date())): Spec {
   // "Recurring issues in fabrication", "which department needs focus": without a register named, the findings are meant.
   if (!s.reg && !s.won && !s.ref && !s.kpi && !s.overview && ((s.analysis && /\b(issues?|problems?|causes?|recurring|repeated|focus|patterns?|insights?)\b/.test(q0.toLowerCase())) || (s.dim && group))) s.guess = true;
   cut(/\b20[12]\d\b/);
-  s.words = [...new Set(q.replace(/[^a-z0-9&\- ]/g, ' ').split(/\s+/).map((w) => w.replace(/^-+|-+$/g, '')).filter((w) => w.length > 2 && !STOP.has(w) && !/^\d{1,3}$/.test(w)))].slice(0, 5);
+  s.words = [...new Set(q.replace(/[^a-z0-9&\- ]/g, ' ').split(/\s+/).map((w) => w.replace(/^-+|-+$/g, '')).filter((w) => (w.length > 2 || (s.reg === 'WQT' && /^(p\d|\d[gf])$/.test(w))) && !STOP.has(w) && !/^\d{1,3}$/.test(w)))].slice(0, 5);
   return s;
 }
 
@@ -194,7 +205,7 @@ function whereOf(s: Spec, today: string, skip: { year?: boolean; status?: boolea
     else { w.push(`${st} = ?`); a.push(s.status); }
   }
   if (!skip.year) {
-    if (s.from) { w.push(`${D} BETWEEN ? AND ?`); a.push(s.from, s.to); }
+    if (s.from) { w.push(`${s.byDue ? 'due_date' : D} BETWEEN ? AND ?`); a.push(s.from, s.to); }
     else if (s.years.length) { w.push(`substr(${D},1,4) IN (${s.years.map(() => '?').join(',')})`); a.push(...s.years); }
   }
   const text = `LOWER(${['process', 'client', 'report_no', 'uid', 'sub_category', 'category', 'criticality', ...(TEXT[s.reg] || []).map(J)].map((c) => `COALESCE(${c},'')`).join("||' '||")})`;
@@ -335,7 +346,10 @@ export async function exactAnswer(env: Env, user: SessionUser, questions: string
   // The latest year is the default, as on the register pages; a work order is answered over all years.
   if (!s.years.length && !s.from && !s.all && !s.won && !NOYEAR.has(s.reg)) s.years = [Y];
   if (s.reg === 'WRR' && (!s.dim || s.wrr)) return welders(env, s, now);
-  const expiring = (s.reg === 'CRT' || s.reg === 'WQT') && /\bexpir(y|ing|es?)\b|renew|\bdue\b/.test(questions[questions.length - 1].toLowerCase());
+  const expiring = (s.reg === 'CRT' || s.reg === 'WQT') && /\bexpir(y|ing|es?)\b|renew|\bdue\b|\bvalid (until|till|up to|to)\b/.test(questions[questions.length - 1].toLowerCase());
+  // An expiry question means the expiry date, from today on.
+  if (expiring) s.byDue = true;
+  if (expiring && s.from && s.from < now && s.to >= now) s.from = now;
   if (expiring) { s.words = s.words.filter((w) => !/expir|renew|valid|soon|next/.test(w)); s.status = ''; }
 
   // Welder qualifications: the ones that still count, expiring within 90 days unless a period is given.
@@ -369,6 +383,7 @@ export async function exactAnswer(env: Env, user: SessionUser, questions: string
     const lim = (n: number) => iso(new Date(Date.parse(now) + n * 86400000)), due = res[1].results.filter((r) => r.due_date);
     const past = due.filter((r) => r.due_date < now).length, soon = due.filter((r) => r.due_date >= now && r.due_date <= lim(180)).length;
     lines[0] = `**${past ? `${past} of the ${total} certificates ${past === 1 ? 'has' : 'have'} expired` : `None of the ${total} certificates has expired`}**; ${soon ? `${soon} expire${soon === 1 ? 's' : ''}` : 'none expires'} within 180 days. They are listed by expiry date.`;
+    if (s.from) lines[0] = `**${N(total)} certificate${total === 1 ? '' : 's'}** expire${total === 1 ? 's' : ''} ${sc}, listed by expiry date.`;
   }
   const b: string[] = [];
   if (!s.status && base) {
@@ -382,6 +397,7 @@ export async function exactAnswer(env: Env, user: SessionUser, questions: string
   if (!s.type && s.reg === 'FND') b.push(`- Type: ${tally('t').map(([k, n]) => `${N(n)} ${(TYPE[k] || [k, k])[n === 1 ? 0 : 1]}`).join(', ')}`);
   if (['AUD', 'CFB'].includes(s.reg) && !s.sub && tally('t').length > 1) b.push(`- Type: ${tally('t').slice(0, 6).map(([k, n]) => `${N(n)} ${k}`).join(', ')}`);
   if (!s.ext && tally('e').length > 1) b.push(`- Source: ${tally('e').map(([k, n]) => `${N(n)} ${k.toLowerCase()}`).join(', ')}`);
+  if (s.reg === 'WQT') { const w = await env.DB.prepare(`SELECT COUNT(DISTINCT report_no) AS w, COUNT(DISTINCT CASE WHEN LOWER(TRIM(COALESCE(status,''))) = 'valid' THEN report_no END) AS v FROM records WHERE ${sql}`).bind(...args).first<any>(); b.unshift(`- Welders: **${N(w?.w || 0)}**${s.status ? '' : `, of whom **${N(w?.v || 0)}** hold a qualification marked valid`}`); }
   const ys = tally('y').sort((a, z) => (a[0] < z[0] ? -1 : 1));
   if (ys.length > 1 && ys.length <= 10 && s.dim !== 'month') b.push(`- By year: ${ys.map(([k, n]) => `${k}: ${N(n)}`).join(', ')}`);
   if (s.status === 'open' && s.reg === 'FND') { const ages = res[1].results.map((r) => (r.plan_date ? Math.round((Date.parse(now) - Date.parse(r.plan_date)) / 86400000) : 0)); if (total <= 30) { const od = ages.filter((x) => x > 90).length; b.push(`- Age: oldest ${Math.max(...ages)} days; ${od} open for more than 90 days`); } }

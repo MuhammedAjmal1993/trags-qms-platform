@@ -96,6 +96,21 @@ const FAQ: { re: RegExp; answer: (signedIn: boolean) => string; links: Link[] }[
     answer: () => `Anyone can raise an observation in under a minute, no account needed:\n\n1. Open **Raise an observation** (or scan the QR poster on site).\n2. Choose the type, add a short description, the WON if known, and photos.\n3. Submit. QA/QC reviews it before it enters the Finding Register and follows it up.`,
     links: [{ label: 'Raise an observation', to: '/raise' }],
   },
+  {
+    re: /\bhow\b.*\b(export|download)\b|\b(export|download)\b.*\bhow\b/i,
+    answer: (s) => s ? `To export a register in the TRAGS Excel format:\n\n1. Open **Registers** in the left menu and choose the register.\n2. Pick the year, or **All years**. Set filters if you need only some records.\n3. Press **Export**. The file has the same layout as the register you keep in Excel and holds only the records on the screen.\n\nOne finding can be downloaded as an F271 disposition form: open the record and press **F271 disposition (Excel)**.` : 'Exports are available after signing in.',
+    links: [{ label: 'Registers', to: '/registers' }],
+  },
+  {
+    re: /\bhow\b.*\b(upload|import|sync|synchroni[sz]e)\b/i,
+    answer: (s) => s ? `The registers on the server share are read automatically every day at 1:00 PM; RFI and Welding once a month, from the 15th. To bring in a file at once, open the register and press **Import / upload**, or use the **Upload Center**. New and changed rows are shown before anything is saved.` : 'Uploads are available after signing in.',
+    links: [{ label: 'Upload Center', to: '/ingest' }],
+  },
+  {
+    re: /\bhow\b.*\b(add|create|enter|make)\b.*\b(new )?(record|row|entry)\b/i,
+    answer: (s) => s ? 'Open **Registers**, choose the register and press **+ New record**. Fields with a red star are needed. A record with the same key as an existing one is blocked and shown to you.' : 'Records are added after signing in. Without an account, use **Raise an observation**.',
+    links: [{ label: 'Registers', to: '/registers' }],
+  },
 ];
 
 function guideAnswer(q: string, signedIn: boolean): Reply | null {
@@ -174,7 +189,7 @@ Leave registers empty unless the question clearly concerns them. wantsDocuments 
 }
 
 // ---------- exact answers ----------
-const HOWTO = /^\s*(please\s+)?(how (do|can|to|should|would)\b|where (do|can|should) (i|we)\b|can (i|we)\b|(i|we) (want|need) to\b|what (is|are|does) (an?|the (meaning|difference|definition))\b|what is (ncr|afi|rfi|nfi|won)\b|what (is|are) the (steps?|criteria|requirements?|process|rules?|responsibilit\w+|time ?(limit|frame)|deadline)\b|who (verifies|approves|signs|closes|reviews|issues|is responsible|is allowed|can|should|must)\b|define\b|difference between\b)|\b(password|log ?in|sign ?in|account|credentials?)\b/i;
+const HOWTO = /^\s*(please\s+)?(how (do|can|to|should|would)\b|where (do|can|should) (i|we)\b|can (i|we)\b|(i|we) (want|need) to\b|what (is|are|does) (an?|the (meaning|difference|definition))\b|what is (ncr|afi|rfi|nfi|won)\b|what (is|are) the (steps?|criteria|requirements?|process|rules?|responsibilit\w+|time ?(limit|frame)|deadline)\b|who (verifies|approves|signs|closes|reviews|issues|is responsible|is allowed|can|should|must)\b|define\b|difference between\b|(how (long|soon|often)|(within )?how many days)\b.*\b(must|should|shall|have to|need to|do (we|i)|can|allowed|required|is the)\b)|\b(password|log ?in|sign ?in|account|credentials?)\b/i;
 const DOC_STRONG = /\b(procedures?|guidelines?|work instructions?|method statements?|manual|policy|policies|qsp|forms?|templates?|clauses?|sops?)\b/i;
 
 /** Figures first (from SQL), then what stands out in them, written by the model. Lines with a number that was not given are dropped. */
@@ -281,12 +296,13 @@ assistantRoutes.post('/assistant', async (c) => {
         : 'No register record matched. Say so briefly and suggest a narrower question (a WON, a report number or a clearer topic).',
       links.length ? `Pages linked under your answer: ${links.map((l) => l.label).join(', ')}. Do not describe them in the answer text.` : '',
       procedural && found.length ? 'The user asks how something is done, what it means or who does it. Answer from the document passages above first, completely: every condition, step or role they state, as bullet points, up to 180 words. Name the document number and page, and cite it. Naming and quoting procedures is allowed here. If the passages do not cover the question, use the platform facts; if those do not either, name the closest document above and say what it covers.' : '',
-      'Answer only from the platform facts and what is given here. Do not write web addresses: the links are shown under your answer.'].filter(Boolean).join('\n\n');
+      'Answer only from the platform facts and what is given here. Never say “platform facts” or “the passages above” to the user. Do not write web addresses: the links are shown under your answer.'].filter(Boolean).join('\n\n');
 
   try {
     const text = await runLLM(c.env, [{ role: 'system', content: `${GUIDE}\n\n${context}` }, ...history], undefined, procedural ? 650 : 400);
     // Page paths mean nothing to the reader: the buttons under the answer open the pages.
     let answer = String(text || '').replace(/\s*\(\/[a-z][\w\-/?=&<>]*\)/gi, '').replace(/\[(\d+(?:\s*,\s*\d+)+)\]/g, (_m, g: string) => g.split(',').map((x) => `[${x.trim()}]`).join('')).trim();
+    answer = answer.replace(/\n+\s*(See|Refer to|Pages linked)\b[^\n]{0,200}$/i, '').trim();
     if (!answer) throw new Error('empty');
     // Show the records the answer cites (at least the closest few when it cites none); drop citations of items that do not exist.
     const cited = new Set([...answer.matchAll(/\[(\d+)\]/g)].map((m) => Number(m[1])).filter((n) => n >= 1 && n <= numbered.length));
