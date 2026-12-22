@@ -25,9 +25,9 @@ const empty=t=>`<p class="note" style="padding:30px 0;text-align:center">${t||'N
 
 /* ---------- objectives engine (live KPI rules) ---------- */
 const KC={};
-function KPI(y){if(KC[y])return KC[y];return KC[y]=KPI0(y)}
+function KPI(y){const k=y+JSON.stringify(F.x);if(KC[k])return KC[k];return KC[k]=KPI0(y)}
 function KPI0(y){
-  const f=a=>y==='All'?a:a.filter(r=>r.y===y);
+  const f=a=>a.filter(r=>(y==='All'||r.y===y)&&pass(r));
   const aud=f(D.AUD).filter(r=>r.d&&r.d<=TODAY),ncr=f(D.FND).filter(r=>r.T==='NCR'),w=f(D.WRR),rfi=f(D.RFI),trn=f(D.TRN).filter(r=>r.d&&r.d<=TODAY),sv=f(D.CFB).filter(r=>r.sc==='Customer Satisfaction Survey'&&r.v!=null),nfi=f(D.NFI);
   const n=sum(rfi,r=>r.n),can=sum(rfi.filter(r=>r.s==='CANCELLED'),r=>r.n),rej=sum(rfi.filter(r=>r.s==='REJECTED'),r=>r.n),films=sum(w,r=>r.f);
   return {ac:aud.length?aud.filter(r=>r.done).length/aud.length:null,acN:aud.length,nc:ncr.length?ncr.filter(r=>r.closed).length/ncr.length:null,ncN:ncr.length,
@@ -40,16 +40,16 @@ function kpiTiles(y,light){const k=KPI(y);return `<div class="kgrid">${KDEF.map(
 /* ================= COMMAND CENTRE ================= */
 PAGES.home=()=>{
   const y=F.y==='All'?'All':F.y,hr=new Date().getHours();
-  const aud=D.AUD.filter(r=>!r.done&&r.d>TODAY).sort((a,b)=>a.d<b.d?-1:1).slice(0,6);
-  const open=D.FND.filter(r=>!r.closed).sort((a,b)=>a.d<b.d?-1:1);
+  const aud=D.AUD.filter(r=>pass(r)&&!r.done&&r.d>TODAY).sort((a,b)=>a.d<b.d?-1:1).slice(0,6);
+  const open=D.FND.filter(r=>pass(r)&&!r.closed).sort((a,b)=>a.d<b.d?-1:1);
   const typ=['Audit','Surveillance','QWA','Inspection'];
-  const fy=D.FND.filter(r=>y==='All'||r.y===y),ay=D.AUD.filter(r=>y==='All'||r.y===y);
+  const fy=D.FND.filter(r=>(y==='All'||r.y===y)&&pass(r)),ay=D.AUD.filter(r=>(y==='All'||r.y===y)&&pass(r));
   const sumRows=typ.map(t=>({n:t,a:ay.filter(r=>r.sc===t).length,ncr:fy.filter(r=>r.sc===t&&r.T==='NCR').length,obs:fy.filter(r=>r.sc===t&&r.T==='OBS').length,afi:fy.filter(r=>r.sc===t&&r.T==='AFI').length,on:fy.filter(r=>r.sc===t&&r.T==='NCR'&&!r.closed).length,oo:fy.filter(r=>r.sc===t&&r.T==='OBS'&&!r.closed).length}));
   const regs=[['Audits',D.AUD],['Findings',D.FND],['Trainings',D.TRN],['Feedback',D.CFB],['NFI',D.NFI],['Lessons',D.LLR]];
   const hy=y==='All'?CUR:y;
   const MODS=[['audit/plan','Audit plan','audit','#4f46e5'],['audit/findings','Findings','find','#ef4444'],['audit/five','5-year summary','trend','#7c3aed'],['audit/dispo','Disposition & RCA','bulb','#a855f7'],['audit/lessons','Lessons learnt','book','#6366f1'],['insp/rfi','RFI register','rfi','#0891b2'],['insp/nfi','Source inspection','src','#0d9488'],['insp/weld','Weld repair','weld','#ea580c'],['insp/card','Welder card','film','#f97316'],['cust','Customer feedback','fb','#059669'],['people/training','Training','train','#0284c7'],['people/org','Org chart','org','#0ea5e9'],['plans/objectives','Objectives','chart','#1d4ed8'],['plans/risk','Risk & opportunity','risk','#dc2626'],['plans/mrm','MRM actions','check','#0f766e'],['plans/certs','Certificates','shield','#1565d8'],['culture/performer','Quality Performer','award','#d97706'],['culture/welder','Welder of the Month','star','#db2777'],['wo','Projects & WO','brief','#0891b2'],['reports/year','Year in review','cal','#334155']];
   return `<div class="hello"><div><h1>Good ${hr<12?'morning':hr<17?'afternoon':'evening'}, ${esc(String((window.QUSER||{}).name||'').split(/\s+/)[0])}</h1><p>${new Date(TODAY).toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'})} · every register, one picture.</p></div></div>`
-  +fbar({years:ALLY})+kpiTiles(y)
+  +fbar({src:'HOME',years:ALLY})+kpiTiles(y)
   +live('','/api/stats/home',d=>{const P=d.pending,ex=d.upcoming.expiries,exp=ex.filter(x=>x.expiry<TODAY).length;
    const T=[['Audits overdue',P.audits.length,'/r/AUD','audit','#e11d48','Planned date passed, not conducted'],['Open findings',(P.findings||{}).n||0,'/app/audit/dispo','find','#f97316',((P.findings||{}).ncr||0)+' NCR open'],['Findings over 90 days',(P.findings||{}).over90||0,'/app/audit/dispo','cal','#be123c','CA implementation limit'],['Raised, awaiting review',d.review||0,'/review','inbox','#7c3aed','Quick-form submissions'],['Trainings pending',P.trainingsCount||0,'/r/TRN','train','#d97706','Planned date reached'],['MRM actions overdue',P.mrmActions.length,'/r/MRA','check','#dc2626','Past due date'],['Certificates expiring',ex.length,'/documents?tab=cert','shield','#0891b2',exp?exp+' already expired':'Within 120 days']];
    return `<h2 class="sect">Pending and overdue · ${CUR}</h2><div class="kgrid">${T.map(t=>`<a class="kt light" href="${t[2]}" style="--c:${t[1]?t[4]:'#059669'};text-decoration:none"><div class="t">${ic(t[3])}${t[0]}</div><div class="v">${N(t[1])}</div><div class="s">${esc(t[5])}</div></a>`).join('')}</div>`},{raw:1})
@@ -71,10 +71,10 @@ PAGES_BIND.home=()=>{const svg=$('#navNuc');if(!svg)return;const N=Nucleus(svg,{
 PAGES['audit/plan']=()=>{
   const all=flt(D.AUD),a=all,X=ax(YEARS('AUD')),mo=flt(D.AUD,{noM:1});
   const t=['Audit','Surveillance','QWA'],cnt=(q)=>[a.filter(q).length,...t.map(s=>a.filter(r=>r.sc===s&&q(r)).length)];
-  const up=D.AUD.filter(r=>!r.done&&r.d>TODAY&&r.d<=new Date(+new Date(TODAY)+30*864e5).toISOString().slice(0,10));
-  const d7=up.filter(r=>daysB(TODAY,r.d)<=7).length,done10=D.AUD.filter(r=>r.a&&r.a<=TODAY&&daysB(r.a,TODAY)<=10).length;
+  const up=D.AUD.filter(r=>pass(r)&&!r.done&&r.d>TODAY&&r.d<=new Date(+new Date(TODAY)+30*864e5).toISOString().slice(0,10));
+  const d7=up.filter(r=>daysB(TODAY,r.d)<=7).length,done10=D.AUD.filter(r=>pass(r)&&r.a&&r.a<=TODAY&&daysB(r.a,TODAY)<=10).length;
   const cls=[...new Set(a.map(r=>r.cl).filter(Boolean))].map(c=>({n:c,v:a.filter(r=>r.cl===c).length})).sort((x,y)=>y.v-x.v).slice(0,8);
-  return fbar({years:YEARS('AUD'),month:1,clients:D.AUD.map(r=>r.cl),ext:1,cat:1,c:'#4f46e5'})
+  return fbar({src:'AUD',years:YEARS('AUD'),month:1,c:'#4f46e5'})
   +matrix([{n:'Planned',v:cnt(()=>true)},{n:'Actual',v:cnt(r=>r.done)},{n:'Pending',v:cnt(r=>r.pend)}],[{n:'Total',g:'navy'},{n:'Audit',g:'indigo'},{n:'Surveillance',g:'cyan'},{n:'QWA',g:'violet'}])
   +cg(card('Planned vs actual',colChart({cats:X.cats,series:[{n:'Planned',c:'#c7d2fe',v:ser(mo,X)},{n:'Actual',c:'#4f46e5',v:ser(mo,X,()=>1,r=>r.done)}],line:{n:'Completion',c:'#f97316',v:X.cats.map((c,i)=>{const p=ser(mo,X)[i];return p?ser(mo,X,()=>1,r=>r.done)[i]/p:null}),fmt:v=>PC(v,0),max:1.15,tgt:TG.ac}}),{cls:'c8',sub:F.y==='All'?'by year':'by month · '+yl(),c:'#4f46e5'})
    +card('Audit mix',donut(grp(a,r=>r.sc).map(x=>({...x,c:scC(x.n)})),{sub:'audits'}),{cls:'c4',c:'#4f46e5'})
@@ -95,7 +95,7 @@ PAGES['audit/findings']=()=>{
   const closedM=X.cats.map(c=>a.filter(r=>r.cd&&(F.y==='All'?r.cd.slice(0,4)===c:(r.cd.slice(0,4)===F.y&&MN[+r.cd.slice(5,7)-1]===c))).length);
   const keys=T3.map(t=>({n:t,c:C[t]}));
   const pr=grp(a,r=>r.p).slice(0,10).map(x=>({n:x.n,parts:T3.map(t=>a.filter(r=>r.p===x.n&&r.T===t).length)}));
-  return fbar({years:YEARS('FND'),month:1,clients:D.FND.map(r=>r.cl),ext:1,cat:1,c:'#ef4444'})
+  return fbar({src:'FND',years:YEARS('FND'),month:1,c:'#ef4444'})
   +matrix([{n:'Total',v:cnt(()=>true)},{n:'Closed',v:cnt(r=>r.closed)},{n:'Open',v:cnt(r=>!r.closed)}],[{n:'All',g:'navy'},{n:'NCR',g:'red'},{n:'OBS',g:'orange'},{n:'AFI',g:'cyan'}])
   +cg(card('Issued vs closed',colChart({cats:X.cats,series:[{n:'Issued',c:'#f97316',v:ser(mo,X)},{n:'Closed',c:'#10b981',v:closedM}]}),{cls:'c8',sub:F.y==='All'?'by year':'by month · '+yl(),c:'#ef4444'})
    +card('Criticality',donut(K.map(k=>({n:k,v:a.filter(r=>r.k===k).length,c:C[k]})),{sub:'findings'}),{cls:'c4',c:'#f59e0b'})
@@ -118,7 +118,7 @@ PAGES['audit/five']=()=>{
   const ys=YEARS('FND'),T3=['NCR','OBS','AFI'],a=flt(D.FND,{noY:1}),au=flt(D.AUD,{noY:1});
   const rowsY=ys.map(y=>{const f=a.filter(r=>r.y===y),u=au.filter(r=>r.y===y);return {y,aud:u.length,done:u.filter(r=>r.done).length,f:f.length,ncr:f.filter(r=>r.T==='NCR').length,obs:f.filter(r=>r.T==='OBS').length,afi:f.filter(r=>r.T==='AFI').length,cl:f.length?f.filter(r=>r.closed).length/f.length:0,per:u.filter(r=>r.done).length?f.length/u.filter(r=>r.done).length:0}});
   const sc=grp(a,r=>r.sc).slice(0,6).map(x=>x.n),pr=grp(a,r=>r.p).slice(0,12);
-  return fbar({noYear:1,label:'Five-year view · '+ys[0]+'–'+ys[ys.length-1],clients:D.FND.map(r=>r.cl),ext:1,cat:1,c:'#7c3aed'})
+  return fbar({src:'FND',noYear:1,label:'Five-year view · '+ys[0]+'–'+ys[ys.length-1],c:'#7c3aed'})
   +`<div class="kgrid">${[['NCR','red','find'],['OBS','orange','find'],['AFI','cyan','bulb']].map(x=>kt({t:x[0]+' raised',g:x[1],i:x[2],v:a.filter(r=>r.T===x[0]).length,s:ys[0]+' to '+ys[ys.length-1],spark:ys.map(y=>a.filter(r=>r.y===y&&r.T===x[0]).length)})).join('')}${kt({t:'Audits conducted',g:'indigo',i:'audit',v:au.filter(r=>r.done).length,s:'all audit types',spark:ys.map(y=>au.filter(r=>r.y===y&&r.done).length)})}${kt({t:'Findings per audit',g:'violet',i:'trend',disp:(a.length/Math.max(1,au.filter(r=>r.done).length)).toFixed(1),s:'average, all years'})}</div>`
   +cg(card('Findings by year and type',colChart({cats:ys,stack:1,series:T3.map(t=>({n:t,c:C[t],v:ys.map(y=>a.filter(r=>r.y===y&&r.T===t).length)}))}),{cls:'c8',c:'#7c3aed'})
    +card('Five-year mix',donut(T3.map(t=>({n:t,v:a.filter(r=>r.T===t).length,c:C[t]})),{sub:'findings'}),{cls:'c4',c:'#7c3aed'})
@@ -137,10 +137,10 @@ PAGES['audit/dispo']=()=>{
   const avg=t=>{const x=a.filter(r=>r.T===t);return x.length?sum(x,r=>r.dd)/x.length:null};
   const ys=YEARS('FND'),op=flt(D.FND).filter(r=>!r.closed);
   const recent=flt(D.FND).filter(r=>r.ds).sort((x,y)=>x.d<y.d?1:-1).slice(0,6);
-  return fbar({years:YEARS('FND'),month:1,clients:D.FND.map(r=>r.cl),ext:1,cat:1,c:'#a855f7'})
+  return fbar({src:'FND',years:YEARS('FND'),month:1,c:'#a855f7'})
   +`<div class="kgrid">${T3.map((t,i)=>kt({t:'Avg. days to close · '+t,g:['red','orange','cyan'][i],i:'cal',v:avg(t),s:N(a.filter(r=>r.T===t).length)+' closed with a date'})).join('')}${kt({t:'Closed within 30 days',g:'green',i:'check',v:a.length?a.filter(r=>r.dd<=30).length/a.length:null,pct:1,s:'of findings with a close-out date'})}${kt({t:'Still open',g:'slate',i:'inbox',v:op.length,s:'awaiting disposition or verification'})}</div>`
   +cg(card('Close-out time',colChart({cats:B.map(b=>b[0]),stack:1,series:T3.map(t=>({n:t,c:C[t],v:B.map(b=>a.filter(r=>r.T===t&&r.dd>=b[1]&&r.dd<=b[2]).length)}))}),{cls:'c7',sub:'days from issue to close-out',c:'#a855f7'})
-   +card('Average days to close, by year',lineChart({cats:ys,series:T3.map(t=>({n:t,c:C[t],v:ys.map(y=>{const x=D.FND.filter(r=>r.y===y&&r.T===t&&r.cd);return x.length?sum(x,r=>Math.max(0,daysB(r.d,r.cd)))/x.length:null})})),labels:0}),{cls:'c5',c:'#a855f7'})
+   +card('Average days to close, by year',lineChart({cats:ys,series:T3.map(t=>({n:t,c:C[t],v:ys.map(y=>{const x=D.FND.filter(r=>r.y===y&&r.T===t&&r.cd&&pass(r));return x.length?sum(x,r=>Math.max(0,daysB(r.d,r.cd)))/x.length:null})})),labels:0}),{cls:'c5',c:'#a855f7'})
    +card('How a finding is dispositioned',`<div class="steps4"><div><b>Correction</b>Immediate fix of the nonconforming item, within 2 days of issue (F21 B.1).</div><div><b>Root cause · 5 Why</b>Ask why until the system cause is found, within 7 days (F21 B.2).</div><div><b>Corrective action</b>Action on the cause so it cannot recur, with owner and target date (B.3).</div><div><b>Verification</b>QA/QC verifies evidence and effectiveness; the QA/QC Manager closes it (C and D).</div></div><div style="margin-top:12px;display:flex;gap:10px;flex-wrap:wrap"><a class="btn sm" href="/app/reports/forms">Open F21 · F271 · F257 forms →</a></div>`,{cls:'c12',c:'#a855f7'})
    +card('Recent findings with descriptions',`<div class="list">${recent.map(r=>`<div class="li" style="align-items:flex-start;--c:${C[r.T]}"><div class="dt">${r.d.slice(8,10)}<small>${MN[r.m-1]} ${r.y.slice(2)}</small></div><div><b>${esc(r.T)} · ${esc(r.p)} · ${esc(r.loc)}</b><span>${esc(trunc(r.ds,220))}</span></div><span class="r">${st(r.closed?'Closed':'Open')}</span></div>`).join('')||empty()}</div>`,{cls:'c7',c:'#ef4444'})
    +card('Open findings by age',hbar(B.map(b=>({n:b[0],w:0,v:op.filter(r=>{const d=daysB(r.d,TODAY);return d>=b[1]&&d<=b[2]}).length})),{c:'#ef4444',lw:90,w:440}),{cls:'c5',sub:'days since issue',c:'#ef4444'}));
@@ -149,7 +149,7 @@ PAGES['audit/dispo']=()=>{
 /* ================= LESSONS LEARNT ================= */
 PAGES['audit/lessons']=()=>{
   const a=flt(D.LLR),ys=YEARS('LLR'),ty=['Need Improvement','Worked Well'];
-  return fbar({years:ys,c:'#6366f1'})
+  return fbar({src:'LLR',years:ys,c:'#6366f1'})
   +`<div class="kgrid">${kt({t:'Lessons recorded',g:'indigo',i:'book',v:a.length,s:yl()})}${kt({t:'Need improvement',g:'orange',i:'find',v:a.filter(r=>r.t==='Need Improvement').length,s:'to prevent recurrence'})}${kt({t:'Worked well',g:'green',i:'star',v:a.filter(r=>r.t==='Worked Well').length,s:'to repeat'})}${kt({t:'Closed',g:'teal',i:'check',v:a.filter(r=>r.s==='Closed').length,s:'shared and closed'})}</div>`
   +cg(card('Lessons by year',colChart({cats:ys,stack:1,series:ty.map((t,i)=>({n:t,c:['#f97316','#10b981'][i],v:ys.map(y=>flt(D.LLR,{noY:1}).filter(r=>r.y===y&&r.t===t).length)}))}),{cls:'c6',c:'#6366f1'})
    +card('Type',donut(ty.map((t,i)=>({n:t,v:a.filter(r=>r.t===t).length,c:['#f97316','#10b981'][i]})),{sub:'lessons'}),{cls:'c6',c:'#6366f1'})
@@ -160,7 +160,7 @@ PAGES['audit/lessons']=()=>{
 
 /* ================= REVIEW QUEUE ================= */
 PAGES['audit/review']=()=>{
-  const op=D.FND.filter(r=>!r.closed).sort((a,b)=>a.d<b.d?-1:1);
+  const op=D.FND.filter(r=>pass(r)&&!r.closed).sort((a,b)=>a.d<b.d?-1:1);
   return `<div class="kgrid">${kt({t:'New submissions',g:'pink',i:'inbox',v:window.QPEND||0,s:'waiting for QA/QC review'})}${kt({t:'Open findings',g:'red',i:'find',v:op.length,s:'awaiting close-out evidence'})}${kt({t:'Open over 60 days',g:'orange',i:'cal',v:op.filter(r=>daysB(r.d,TODAY)>60).length,s:'escalate to the process owner'})}</div>`
   +cg(card('Quick-raise submissions',`<div class="list" id="subq"><div class="note">Loading the review queue…</div></div><p class="note">Accept or return each submission in the <a href="/review">review queue</a>. Nothing enters a register until QA/QC accepts it.</p>`,{cls:'c12',c:'#db2777'})
    +card('Open findings awaiting verification',tbl([{l:'UID',k:'uid'},{l:'Issued',k:'d',f:fd},{l:'Age (d)',k:'age',n:1,heat:'239,68,68'},{l:'Type',k:'T',f:v=>pill(v,C[v]||'#64748b')},{l:'Process',k:'p'},{l:'Location',k:'loc'},{l:'Actionee',k:'act'},{l:'Recipient',k:'rec'},{l:'Crit.',k:'k',f:v=>v?pill(v,C[v]||'#94a3b8'):''},{l:'Description',k:'ds',f:v=>esc(trunc(v||'',100))}],op.map(r=>({...r,age:daysB(r.d,TODAY)})),{sk:2,lim:15}),{cls:'c12',sub:op.length+' open',c:'#ef4444'}));
@@ -175,8 +175,8 @@ PAGES['insp/rfi']=()=>{
   const keys=S.map(s=>({n:s,c:SCc[s]}));
   const dis=grp(a,r=>r.p,r=>r.n).slice(0,9).map(x=>({n:x.n,parts:S.map(s=>sum(a.filter(r=>r.p===x.n&&r.s===s),r=>r.n))}));
   const wos=[...new Set(a.map(r=>r.w).filter(Boolean))].map(w=>{const x=a.filter(r=>r.w===w),t=sum(x,r=>r.n),c=sum(x.filter(r=>r.s==='CANCELLED'),r=>r.n),j=sum(x.filter(r=>r.s==='REJECTED'),r=>r.n);return {w,cl:(x.find(r=>r.cl!=='(blank)')||{}).cl||'',n:t,ap:sum(x.filter(r=>/APPROVED|AWC/.test(r.s)),r=>r.n),rj:j,op:sum(x.filter(r=>r.s==='OPEN'),r=>r.n),rate:t-c?j/(t-c):0}});
-  const ins=D.RFII.filter(r=>F.y==='All'||r.y===F.y);const insA=[...new Set(ins.map(r=>r.i))].map(i=>{const x=ins.filter(r=>r.i===i);return {i,n:sum(x,r=>+r.n),rj:sum(x,r=>+r.rj)}}).map(r=>({...r,rate:r.n?r.rj/r.n:0}));
-  return fbar({years:YEARS('RFI'),month:1,clients:D.RFI.map(r=>r.cl),c:'#0891b2'})
+  const insA=[...new Set(a.map(r=>r.cu).filter(Boolean))].map(i=>{const x=a.filter(r=>r.cu===i);return {i,n:sum(x,r=>+r.n),rj:sum(x.filter(r=>/^REJECT/.test(r.s)),r=>+r.n)}}).map(r=>({...r,rate:r.n?r.rj/r.n:0}));
+  return fbar({src:'RFI',years:YEARS('RFI'),month:1,c:'#0891b2'})
   +`<div class="kgrid">${kt({t:'RFIs raised',g:'navy',i:'rfi',v:n,s:yl()})}${kt({t:'Approved',g:'green',i:'check',v:by('APPROVED'),s:'+ '+N(by('AWC'))+' approved with comments'})}${kt({t:'Rejected',g:'red',i:'find',v:by('REJECTED'),s:'re-inspection required'})}${kt({t:'Open',g:'cyan',i:'inbox',v:by('OPEN'),s:N(by('CANCELLED'))+' cancelled'})}${kt({t:'Rejection rate',g:'orange',i:'trend',v:rj,pct:1,tgt:TG.rj,dir:'min',s:'rejected ÷ (raised − cancelled)'})}</div>`
   +cg(card('RFIs by status',colChart({cats:X.cats,stack:1,series:keys.map(k=>({...k,v:ser(mo,X,r=>r.n,r=>r.s===k.n)}))}),{cls:'c8',sub:F.y==='All'?'by year':'by month',c:'#0891b2'})
    +card('Status mix',donut(keys.map(k=>({...k,v:by(k.n)})),{sub:'RFIs'}),{cls:'c4',c:'#0891b2'})
@@ -191,7 +191,7 @@ PAGES['insp/rfi']=()=>{
 PAGES['insp/nfi']=()=>{
   const a=flt(D.NFI),X=ax(YEARS('NFI')),mo=flt(D.NFI,{noM:1}),S=['Closed','Open','Cancelled','Rejected'];
   const pos=[...new Set(a.map(r=>r.w).filter(Boolean))].map(w=>{const x=a.filter(r=>r.w===w);return {w,n:x.length,c:x.filter(r=>r.s==='Closed').length,o:x.filter(r=>r.s==='Open').length,loc:trunc((x[0].loc||'').split(',').slice(-1)[0].trim(),30)}});
-  return fbar({years:YEARS('NFI'),month:1,c:'#0d9488'})
+  return fbar({src:'NFI',years:YEARS('NFI'),month:1,c:'#0d9488'})
   +`<div class="kgrid">${kt({t:'Notifications',g:'teal',i:'src',v:a.length,s:'source inspections notified'})}${kt({t:'Closed',g:'green',i:'check',v:a.filter(r=>r.s==='Closed').length,s:'inspection completed'})}${kt({t:'Open',g:'cyan',i:'inbox',v:a.filter(r=>r.s==='Open').length,s:'awaiting inspection or report'})}${kt({t:'Cancelled / rejected',g:'slate',i:'x',v:a.filter(r=>/Cancel|Reject/.test(r.s)).length,s:'not carried out'})}${kt({t:'NFI closure',g:'violet',i:'trend',v:a.length?a.filter(r=>r.s==='Closed').length/a.length:null,pct:1,tgt:TG.nf,s:'closed ÷ total'})}</div>`
   +cg(card('Notifications over time',colChart({cats:X.cats,stack:1,series:S.map((s,i)=>({n:s,c:['#10b981','#0ea5e9','#94a3b8','#ef4444'][i],v:ser(mo,X,()=>1,r=>r.s===s)}))}),{cls:'c8',c:'#0d9488'})
    +card('Status',donut(S.map((s,i)=>({n:s,v:a.filter(r=>r.s===s).length,c:['#10b981','#0ea5e9','#94a3b8','#ef4444'][i]})),{sub:'NFIs'}),{cls:'c4',c:'#0d9488'})
@@ -199,7 +199,7 @@ PAGES['insp/nfi']=()=>{
    +card('Inspection agency',hbar(grp(a,r=>r.ins),{c:'#0891b2',max:10,lw:150}),{cls:'c6',c:'#0891b2'})
    +card('PO / WON summary',tbl([{l:'WON',k:'w',f:v=>`<a href="/app/wo/${esc(v)}">${esc(v)}</a>`},{l:'Vendor country',k:'loc'},{l:'NFIs',k:'n',n:1,heat:'13,148,136'},{l:'Closed',k:'c',n:1},{l:'Open',k:'o',n:1}],pos,{sk:2,foot:1,lim:10}),{cls:'c6',c:'#0d9488'})
       +card('Location summary',hbar(grp(a.filter(r=>r.loc),r=>r.loc),{c:'#0d9488',max:12,lw:150}),{cls:'c6',sub:'inspection location',c:'#0d9488'})
-   +card('Open NFIs',(()=>{const L=D.NFI.filter(r=>r.s&&!/clos|complet|cancel|accept|reject/i.test(r.s)).sort((x,y)=>x.d<y.d?-1:1).slice(0,40);return L.length?`<div class="list" style="max-height:380px;overflow:auto">${L.map(r=>li('/r/NFI?q='+encodeURIComponent(r.r||''),/overdue/i.test(r.s)?'#e11d48':'#d97706',ago(r.d),'days',(r.r||'NFI')+' · '+(r.w||''),(r.ins||'')+' · '+(r.loc||'')+(r.itp?' · '+r.itp:''),st(r.s))).join('')}</div>`:empty('No open NFIs.')})(),{cls:'c6',sub:'all years, oldest first',c:'#e11d48'})
+   +card('Open NFIs',(()=>{const L=D.NFI.filter(r=>pass(r)&&r.s&&!/clos|complet|cancel|accept|reject/i.test(r.s)).sort((x,y)=>x.d<y.d?-1:1).slice(0,40);return L.length?`<div class="list" style="max-height:380px;overflow:auto">${L.map(r=>li('/r/NFI?q='+encodeURIComponent(r.r||''),/overdue/i.test(r.s)?'#e11d48':'#d97706',ago(r.d),'days',(r.r||'NFI')+' · '+(r.w||''),(r.ins||'')+' · '+(r.loc||'')+(r.itp?' · '+r.itp:''),st(r.s))).join('')}</div>`:empty('No open NFIs.')})(),{cls:'c6',sub:'all years, oldest first',c:'#e11d48'})
    +card('NFI register',tbl([{l:'NFI ref.',k:'r'},{l:'Date',k:'d',f:fd},{l:'WON',k:'w'},{l:'Stage',k:'itp'},{l:'Agency',k:'ins'},{l:'Vendor location',k:'loc',f:v=>esc(trunc(v||'',40))},{l:'Status',k:'s',f:st}],a,{sk:1,lim:10}),{cls:'c6',c:'#0d9488'}));
 };
 
@@ -209,7 +209,7 @@ PAGES['insp/weld']=()=>{
   const sites=[...new Set(a.map(r=>r.st))].map(s=>{const x=a.filter(r=>r.st===s);const F1=sum(x,r=>r.f),R=sum(x,r=>r.rj);return {s,jw:sum(x,r=>r.jw),jr:sum(x,r=>r.jr),f:F1,rj:R,rate:F1?R/F1:0,lm:sum(x,r=>r.lm),lr:sum(x,r=>r.lr)}});
   const fm=ser(mo,X,r=>r.f),rm=ser(mo,X,r=>r.rj);
   const wos=[...new Set(a.map(r=>r.w).filter(Boolean))].map(w=>{const x=a.filter(r=>r.w===w),F1=sum(x,r=>r.f);return {n:w,v:F1?sum(x,r=>r.rj)/F1:0,f:F1}}).filter(x=>x.f>=10).sort((x,y)=>y.v-x.v);
-  return fbar({years:YEARS('WRR'),month:1,c:'#ea580c'})
+  return fbar({src:'WRR',years:YEARS('WRR'),month:1,c:'#ea580c'})
   +`<div class="kgrid">${kt({t:'Joints welded',g:'navy',i:'weld',v:sum(a,r=>r.jw),s:'piping and structural'})}${kt({t:'Joints radiographed',g:'indigo',i:'film',v:sum(a,r=>r.jr),s:'RT coverage'})}${kt({t:'Films RT',g:'cyan',i:'film',v:f,s:'films interpreted'})}${kt({t:'Films rejected',g:'red',i:'find',v:rj,s:'repairs required'})}${kt({t:'Weld repair rate',g:'orange',i:'trend',v:f?rj/f:null,pct:1,tgt:TG.rr,dir:'min',s:'films rejected ÷ films RT'})}${kt({t:'Linear rejection',g:'violet',i:'chart',v:lm?lr/lm:null,pct:1,s:N(lm)+' m welded · '+N(lr)+' m rejected'})}</div>`
   +cg(card('Films radiographed and repair rate',colChart({cats:X.cats,series:[{n:'Films RT',c:'#fdba74',v:fm},{n:'Films rejected',c:'#ef4444',v:rm}],line:{n:'Repair rate',c:'#7c3aed',v:fm.map((v,i)=>v?rm[i]/v:null),fmt:v=>PC(v,1),tgt:TG.rr}}),{cls:'c8',sub:F.y==='All'?'by year':'by month',c:'#ea580c'})
    +card('Repair rate vs target',gauge(f?rj/f:0,TG.rr,{dir:'min',max:.05,c:'#ea580c',fmt:v=>PC(v,2)})+`<div class="badge3"><div style="--g:${GR.orange[1]}"><b>${N(rj)}</b>films rejected</div><div style="--g:${GR.cyan[1]}"><b>${N(f)}</b>films RT</div><div style="--g:${GR.violet[1]}"><b>${N(sum(a,r=>r.wd))}</b>welder-months</div></div>`,{cls:'c4',c:'#ea580c'})
@@ -221,12 +221,12 @@ PAGES['insp/weld']=()=>{
 
 /* ================= WELDER PERFORMANCE CARD ================= */
 PAGES['insp/card']=()=>{
-  const ys=[...new Set(D.WRRW.map(r=>r.y))].sort(),a=D.WRRW.filter(r=>F.y==='All'||r.y===F.y);
+  const ys=[...new Set(D.WRRW.map(r=>r.y))].sort(),a=D.WRRW.filter(r=>(F.y==='All'||r.y===F.y)&&pass(r));
   const W=[...new Set(a.map(r=>r.id))].map(id=>{const x=a.filter(r=>r.id===id);const f=sum(x,r=>r.f),rj=sum(x,r=>r.rj);return {id,nm:x[0].nm,st:[...new Set(x.map(r=>r.st))].join(', '),f,rj,rate:f?rj/f:0}}).filter(w=>w.f>0);
   const grade=w=>w.rate===0?'A+':w.rate<=TG.rr?'A':w.rate<=TG.rr*2?'B':'C',GC={'A+':'#10b981',A:'#22c55e',B:'#f59e0b',C:'#ef4444'};
   const top=W.filter(w=>w.rate===0).sort((x,y)=>y.f-x.f).slice(0,3),watch=W.filter(w=>w.f>=10&&w.rate>TG.rr*2).sort((x,y)=>y.rate-x.rate);
   const G=['A+','A','B','C'];
-  return fbar({years:ys,c:'#f97316'})
+  return fbar({src:'WRRW',years:ys,c:'#f97316'})
   +`<div class="kgrid">${kt({t:'Welders tested',g:'orange',i:'people',v:W.length,s:'with radiographed films'})}${kt({t:'Zero-repair welders',g:'green',i:'star',v:W.filter(w=>w.rate===0).length,s:'grade A+'})}${kt({t:'On target',g:'teal',i:'check',v:W.length?W.filter(w=>w.rate<=TG.rr).length/W.length:null,pct:1,s:'repair rate ≤ 1.5%'})}${kt({t:'Watch list',g:'red',i:'find',v:watch.length,s:'10+ films and over 3%'})}</div>`
   +cg(card('Best performers',`<div class="awards" style="grid-template-columns:repeat(3,1fr)">${top.map((w,i)=>`<div class="aw" style="background:${['linear-gradient(140deg,#7a5a0b,#d97706)','linear-gradient(140deg,#334155,#94a3b8)','linear-gradient(140deg,#7c2d12,#ea580c)'][i]}"><span class="tagw">#${i+1} · ${esc(w.id)}</span><h3 style="font-size:19px">${esc(w.nm)}</h3><p style="margin:0;opacity:.9">${N(w.f)} films · zero repairs<br>${esc(w.st)}</p></div>`).join('')||empty()}</div>`,{cls:'c12',sub:'most films with no repair',c:'#d97706'})
    +card('Grade distribution',donut(G.map(g=>({n:'Grade '+g,v:W.filter(w=>grade(w)===g).length,c:GC[g]})),{sub:'welders'}),{cls:'c5',c:'#f97316'})
@@ -248,12 +248,12 @@ PAGES['insp/welders']=()=>{
 PAGES.cust=()=>{
   const a=flt(D.CFB),X=ax(YEARS('CFB')),mo=flt(D.CFB,{noM:1}),S=['Email Appreciation','Customer Satisfaction Survey','Complaint','Achievements','Feedback'],SC2=['#10b981','#0ea5e9','#ef4444','#f59e0b','#a855f7'];
   const sv=a.filter(r=>r.sc==='Customer Satisfaction Survey'&&r.v!=null),ys=YEARS('CFB');
-  return fbar({years:ys,month:1,clients:D.CFB.map(r=>r.cl),ext:1,cat:1,c:'#059669'})
+  return fbar({src:'CFB',years:ys,month:1,c:'#059669'})
   +`<div class="kgrid">${kt({t:'All feedback',g:'navy',i:'fb',v:a.length,s:yl()})}${S.slice(0,4).map((s,i)=>kt({t:s.replace('Customer Satisfaction ',''),g:['green','cyan','red','amber'][i],i:['star','check','find','award'][i],v:a.filter(r=>r.sc===s).length,s:i===2?'answered and tracked':i===1?N(sv.length)+' scored':''})).join('')}${kt({t:'Customer satisfaction',g:'teal',i:'trend',v:sv.length?sum(sv,r=>r.v)/sv.length:null,pct:1,tgt:TG.cs,s:'average survey score'})}</div>`
   +cg(card('Feedback over time',colChart({cats:X.cats,stack:1,series:S.map((s,i)=>({n:s,c:SC2[i],v:ser(mo,X,()=>1,r=>r.sc===s)}))}),{cls:'c8',c:'#059669'})
    +card('Feedback type',donut(S.map((s,i)=>({n:s,v:a.filter(r=>r.sc===s).length,c:SC2[i]})),{sub:'records'}),{cls:'c4',c:'#059669'})
    +card('Client summary',hbar(grp(a,r=>r.cl).slice(0,10).map(x=>({n:x.n,parts:S.map(s=>a.filter(r=>r.cl===x.n&&r.sc===s).length)})),{keys:S.map((s,i)=>({n:s,c:SC2[i]})),lw:140}),{cls:'c7',c:'#059669'})
-   +card('Satisfaction by year',lineChart({cats:ys,series:[{n:'Average score',c:'#059669',v:ys.map(y=>{const x=D.CFB.filter(r=>r.y===y&&r.sc==='Customer Satisfaction Survey'&&r.v!=null);return x.length?sum(x,r=>r.v)/x.length:null})}],fmt:v=>PC(v,0),max:1,tgt:TG.cs,labels:1}),{cls:'c5',c:'#059669'})
+   +card('Satisfaction by year',lineChart({cats:ys,series:[{n:'Average score',c:'#059669',v:ys.map(y=>{const x=D.CFB.filter(r=>r.y===y&&r.sc==='Customer Satisfaction Survey'&&r.v!=null&&pass(r));return x.length?sum(x,r=>r.v)/x.length:null})}],fmt:v=>PC(v,0),max:1,tgt:TG.cs,labels:1}),{cls:'c5',c:'#059669'})
    +card('Process',hbar(grp(a,r=>r.p),{c:'#14b8a6',max:8,lw:150,w:440}),{cls:'c5',c:'#14b8a6'})
    +card('Survey scores',sv.length?tbl([{l:'Date',k:'d',f:fd},{l:'Client',k:'cl'},{l:'WON',k:'w'},{l:'Score',k:'v',n:1,f:v=>pill(PC(v,0),v>=TG.cs?'#10b981':v>=.8?'#f59e0b':'#ef4444'),sum:false}],sv,{sk:0,lim:8}):empty('No scored surveys in this period.'),{cls:'c7',c:'#0ea5e9'})
       +card('Complaints and open items',(()=>{const L=a.filter(r=>/complain/i.test(r.sc||'')||(r.s&&!/clos|complet|cancel/i.test(r.s))).sort((x,y)=>x.d<y.d?1:-1).slice(0,10);return L.length?`<div class="list">${L.map(r=>li('/r/CFB?q='+encodeURIComponent(r.uid||''),/complain/i.test(r.sc||'')?'#e11d48':'#d97706',String(r.d||'').slice(8,10),MN[+String(r.d||'').slice(5,7)-1]||'',(r.sc||'Feedback')+' · '+(r.cl||''),String(r.ds||r.p||'').slice(0,110),st(r.s))).join('')}</div>`:empty('No complaints or open items in this period.')})(),{cls:'c12',sub:'complaints and anything not yet closed',c:'#e11d48'})
@@ -263,13 +263,13 @@ PAGES.cust=()=>{
 /* ================= TRAINING ================= */
 PAGES['people/training']=()=>{
   const a=flt(D.TRN),X=ax(YEARS('TRN')),mo=flt(D.TRN,{noM:1}),due=a.filter(r=>r.d<=TODAY),S=['Training','Awareness','Assessment'];
-  return fbar({years:YEARS('TRN'),month:1,cat:1,c:'#0284c7'})
+  return fbar({src:'TRN',years:YEARS('TRN'),month:1,c:'#0284c7'})
   +`<div class="kgrid">${kt({t:'Planned sessions',g:'navy',i:'cal',v:a.length,s:yl()})}${kt({t:'Conducted',g:'green',i:'check',v:a.filter(r=>r.done).length,s:'held and recorded'})}${kt({t:'Pending',g:'orange',i:'inbox',v:a.filter(r=>r.pend).length,s:'past the planned date'})}${kt({t:'Completion',g:'teal',i:'trend',v:due.length?due.filter(r=>r.done).length/due.length:null,pct:1,tgt:TG.tc,s:'of sessions due to date'})}${kt({t:'Participants',g:'cyan',i:'people',v:sum(a,r=>r.n),s:N(sum(a,r=>r.n*r.h))+' training man-hours'})}</div>`
   +cg(card('Planned vs conducted',colChart({cats:X.cats,series:[{n:'Planned',c:'#bae6fd',v:ser(mo,X)},{n:'Conducted',c:'#0284c7',v:ser(mo,X,()=>1,r=>r.done)}],line:{n:'Participants',c:'#f97316',v:ser(mo,X,r=>r.n),fmt:N}}),{cls:'c8',c:'#0284c7'})
    +card('Session type',donut(S.map((s,i)=>({n:s,v:a.filter(r=>r.sc===s).length,c:['#0284c7','#14b8a6','#a855f7'][i]})),{sub:'sessions'}),{cls:'c4',c:'#0284c7'})
    +card('Process / location',hbar(grp(a,r=>r.p).slice(0,10).map(x=>({n:x.n,parts:[a.filter(r=>r.p===x.n&&r.done).length,a.filter(r=>r.p===x.n&&!r.done).length]})),{keys:[{n:'Conducted',c:'#0284c7'},{n:'Not yet',c:'#cbd5e1'}],lw:150}),{cls:'c6',c:'#0284c7'})
    +card('Top subjects',hbar(grp(a.filter(r=>r.sj),r=>trunc(r.sj,40)),{c:'#14b8a6',max:10,lw:220}),{cls:'c6',c:'#14b8a6'})
-      +card('Pending trainings',(()=>{const L=D.TRN.filter(r=>!r.a&&r.d&&r.d<=TODAY&&r.y===CUR&&!/cancel/i.test(r.s||'')).sort((x,y)=>x.d<y.d?-1:1);return L.length?`<div class="list" style="max-height:380px;overflow:auto">${L.map(r=>li('/r/TRN?q='+encodeURIComponent(r.uid||''),'#d97706',ago(r.d),'d late',r.sj||r.uid,(r.sc||'')+' · '+(r.p||'')+' · planned '+fd(r.d),pill('pending','#d97706'))).join('')}</div>`:empty('No trainings past their plan date.')})(),{cls:'c6',sub:'plan date passed, '+CUR,c:'#d97706'})
+      +card('Pending trainings',(()=>{const L=D.TRN.filter(r=>pass(r)&&!r.a&&r.d&&r.d<=TODAY&&r.y===CUR&&!/cancel/i.test(r.s||'')).sort((x,y)=>x.d<y.d?-1:1);return L.length?`<div class="list" style="max-height:380px;overflow:auto">${L.map(r=>li('/r/TRN?q='+encodeURIComponent(r.uid||''),'#d97706',ago(r.d),'d late',r.sj||r.uid,(r.sc||'')+' · '+(r.p||'')+' · planned '+fd(r.d),pill('pending','#d97706'))).join('')}</div>`:empty('No trainings past their plan date.')})(),{cls:'c6',sub:'plan date passed, '+CUR,c:'#d97706'})
    +live('Trainer summary','/api/stats/section/training?'+qy(),d=>(d.byTrainer||[]).length?tbl([{l:'Conducted by',k:'k'},{l:'Sessions',k:'n',n:1,heat:'13,148,136'},{l:'Participants',k:'p',n:1}],d.byTrainer,{sk:1}):'',{cls:'c6',sub:'sessions conducted',c:'#0d9488'})
    +card('Training register',tbl([{l:'UID',k:'uid'},{l:'Planned',k:'d',f:fd},{l:'Held',k:'a',f:fd},{l:'Type',k:'sc'},{l:'Cat.',k:'c'},{l:'WON',k:'w'},{l:'Process',k:'p'},{l:'Subject',k:'sj',f:v=>esc(trunc(v||'',70))},{l:'Participants',k:'n',n:1},{l:'Hours',k:'h',n:1},{l:'Status',k:'done',f:(v,r)=>st(v?'Conducted':r.pend?'Pending':'Planned')}],a,{sk:1,lim:12,foot:1}),{cls:'c12',c:'#0284c7'}));
 };
@@ -381,11 +381,11 @@ PAGES['culture/performer']=()=>`<div class="awards" style="margin-bottom:18px"><
 /* ================= WELDER OF THE MONTH ================= */
 PAGES['culture/welder']=()=>{
   const a=flt(D.AWD).filter(r=>r.c==='Welder of the Month'),ys=YEARS('AWD'),X=ax(ys),mo=flt(D.AWD,{noM:1}).filter(r=>r.c==='Welder of the Month');
-  const sel=a.filter(r=>r.s==='Selected'),rep=grp(D.AWD.filter(r=>r.s==='Selected'),r=>r.wn+(r.wid?' ('+r.wid+')':'')).filter(x=>x.v>1);
-  return fbar({years:ys,month:1,c:'#db2777'})
+  const sel=a.filter(r=>r.s==='Selected'),rep=grp(D.AWD.filter(r=>r.s==='Selected'&&pass(r)),r=>r.wn+(r.wid?' ('+r.wid+')':'')).filter(x=>x.v>1);
+  return fbar({src:'AWD',years:ys,month:1,c:'#db2777'})
   +`<div class="kgrid">${kt({t:'Nominations',g:'violet',i:'people',v:a.filter(r=>r.s==='Nominated').length,s:yl()})}${kt({t:'Winners',g:'pink',i:'star',v:sel.length,s:'Welder of the Month'})}${kt({t:'Selection rate',g:'amber',i:'trend',v:a.length?sel.length/a.length:null,pct:1,s:'winners ÷ all entries'})}${kt({t:'Repeat winners',g:'orange',i:'award',v:rep.length,s:'all years'})}</div>`
   +cg(card('Nominated vs selected',colChart({cats:X.cats,series:[{n:'Nominated',c:'#c4b5fd',v:ser(mo,X,()=>1,r=>r.s==='Nominated')},{n:'Selected',c:'#db2777',v:ser(mo,X,()=>1,r=>r.s==='Selected')}]}),{cls:'c8',c:'#db2777'})
-   +card('Latest winners',`<div class="list">${D.AWD.filter(r=>r.s==='Selected').sort((x,y)=>x.d<y.d?1:-1).slice(0,6).map(r=>`<div class="li" style="--c:#db2777"><div class="dt">${MN[+r.d.slice(5,7)-1]}<small>${r.d.slice(0,4)}</small></div><div><b>${esc(r.wn)}</b><span>${esc(r.wid||'')} ${r.pj?'· '+esc(r.pj):''}</span></div><span class="r">${ic('star','width:18px;height:18px;color:#f59e0b')}</span></div>`).join('')}</div>`,{cls:'c4',c:'#db2777'})
+   +card('Latest winners',`<div class="list">${D.AWD.filter(r=>r.s==='Selected'&&pass(r)).sort((x,y)=>x.d<y.d?1:-1).slice(0,6).map(r=>`<div class="li" style="--c:#db2777"><div class="dt">${MN[+r.d.slice(5,7)-1]}<small>${r.d.slice(0,4)}</small></div><div><b>${esc(r.wn)}</b><span>${esc(r.wid||'')} ${r.pj?'· '+esc(r.pj):''}</span></div><span class="r">${ic('star','width:18px;height:18px;color:#f59e0b')}</span></div>`).join('')}</div>`,{cls:'c4',c:'#db2777'})
    +card('Repeat winners',rep.length?hbar(rep,{c:'#f59e0b',lw:240}):empty('No repeat winners yet.'),{cls:'c6',c:'#f59e0b'})
    +card('Ceremonies',`<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">${[11,12,13,20,21,50].map(i=>`<img src="/api/public/photo/${i}" alt="" loading="lazy" data-zoom="/api/public/photo/${i}" data-cap="Welder of the Month ceremony" style="width:100%;aspect-ratio:1.3;object-fit:cover;border-radius:12px;cursor:zoom-in">`).join('')}</div>`,{cls:'c6',c:'#db2777'})
       +live('Nominations by site','/api/stats/section/awards?'+qy(),d=>(d.bySite||[]).length?hbar(d.bySite.map(x=>({n:x.k,parts:[x.selected||0,(x.nominated||0)-(x.selected||0)]})),{keys:[{n:'Selected',c:'#db2777'},{n:'Nominated only',c:'#f9a8d4'}],lw:150}):'',{cls:'c6',sub:'nominated vs selected',c:'#db2777'})
@@ -423,7 +423,7 @@ const HC={Healthy:'#10b981',Watch:'#f59e0b','At risk':'#ef4444'};
 PAGES.wo=arg=>{
   if(arg)return woDetail(arg);
   const W=woIndex().sort((a,b)=>b.recs-a.recs);
-  return fbar({years:ALLY,clients:D.FND.map(r=>r.cl).concat(D.AUD.map(r=>r.cl)),c:'#0891b2'})
+  return fbar({src:'WO',years:ALLY,c:'#0891b2'})
   +`<div class="kgrid">${kt({t:'Work orders with records',g:'cyan',i:'brief',v:W.length,s:yl()})}${['Healthy','Watch','At risk'].map((h,i)=>kt({t:h,g:['green','amber','red'][i],i:['check','cal','find'][i],v:W.filter(o=>o.h===h).length,s:['no open findings, rates on target','one flag raised','two or more flags'][i]})).join('')}</div>`
   +cg(card('Health',donut(['Healthy','Watch','At risk'].map(h=>({n:h,v:W.filter(o=>o.h===h).length,c:HC[h]})),{sub:'work orders'}),{cls:'c4',c:'#0891b2'})
       +live('Work orders missing from the master','/api/stats/workorders',d=>(d.unregistered||[]).length?`<p class="note" style="margin:0 0 8px">These WONs are used in register records but are not in the Work Order master. Add them in the Admin panel so health and client details show.</p><div class="otools">${d.unregistered.slice(0,60).map(u=>`<a class="pillchip" href="/app/wo/${esc(u.won)}" style="text-decoration:none">${esc(u.won)} · ${u.linked} records</a>`).join('')}</div>`:'',{cls:'c12',sub:'WON master gaps',c:'#f97316'})

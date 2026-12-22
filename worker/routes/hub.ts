@@ -20,21 +20,19 @@ const Q: Record<string, [string[], string]> = {
   AUD: [['uid', 'd', 'a', 's', 'c', 'sc', 'e', 'w', 'cl', 'p', 'r', 'pj', 'au', 'ae'],
     `SELECT uid, substr(plan_date,1,10) d, substr(actual_date,1,10) a, status s, category c, sub_category sc, ext_int e, won w, client cl, process p, report_no r,
       ${J('project')} pj, ${J('auditor')} au, ${J('auditee')} ae FROM records WHERE register='AUD' AND deleted=0`],
-  TRN: [['uid', 'd', 'a', 's', 'c', 'sc', 'w', 'p', 'sj', 'n', 'h'],
-    `SELECT uid, substr(plan_date,1,10) d, substr(actual_date,1,10) a, status s, category c, sub_category sc, won w, process p, substr(${J('subject')},1,90) sj, num1 n, num2 h
+  TRN: [['uid', 'd', 'a', 's', 'c', 'sc', 'w', 'p', 'sj', 'n', 'h', 'e', 'loc', 'by', 'rs', 'pd'],
+    `SELECT uid, substr(plan_date,1,10) d, substr(actual_date,1,10) a, status s, category c, sub_category sc, won w, process p, substr(${J('subject')},1,90) sj, num1 n, num2 h,
+      ext_int e, ${J('location')} loc, ${J('conducted_by')} "by", ${J('reason')} rs, substr(${J('plan_doc')},1,60) pd
      FROM records WHERE register='TRN' AND deleted=0`],
   CFB: [['uid', 'd', 's', 'c', 'sc', 'e', 'w', 'cl', 'p', 'r', 'v', 'ds'],
     `SELECT uid, substr(plan_date,1,10) d, status s, category c, sub_category sc, ext_int e, won w, client cl, process p, report_no r, num1 v, substr(${J('description')},1,150) ds
      FROM records WHERE register='CFB' AND deleted=0`],
-  NFI: [['d', 'a', 's', 'sc', 'w', 'r', 'ins', 'loc', 'itp'],
+  NFI: [['d', 'a', 's', 'sc', 'w', 'r', 'ins', 'loc', 'itp', 'tpi', 'po', 'res'],
     `SELECT substr(plan_date,1,10) d, substr(actual_date,1,10) a, status s, sub_category sc, won w, report_no r, ${J('inspector')} ins, substr(${J('location')},1,60) loc,
-      substr(${J('itp_desc')},1,60) itp FROM records WHERE register='NFI' AND deleted=0`],
-  RFI: [['m', 'p', 'cl', 'w', 's', 'n'],
-    `SELECT substr(COALESCE(actual_date,plan_date),1,7) m, process p, client cl, won w, UPPER(COALESCE(status,'')) s, COUNT(*) n
-     FROM records WHERE register='RFI' AND deleted=0 GROUP BY 1,2,3,4,5`],
-  RFII: [['y', 'i', 'n', 'rj'],
-    `SELECT substr(COALESCE(actual_date,plan_date),1,4) y, ${J('inspector')} i, COUNT(*) n, SUM(CASE WHEN UPPER(status) LIKE 'REJECT%' THEN 1 ELSE 0 END) rj
-     FROM records WHERE register='RFI' AND deleted=0 GROUP BY 1,2 HAVING n > 20`],
+      substr(${J('itp_desc')},1,60) itp, client tpi, substr(${J('po_no')},1,40) po, finding_type res FROM records WHERE register='NFI' AND deleted=0`],
+  RFI: [['m', 'p', 'cl', 'w', 's', 'cu', 'n'],
+    `SELECT substr(COALESCE(actual_date,plan_date),1,7) m, process p, client cl, won w, UPPER(COALESCE(status,'')) s, UPPER(TRIM(${J('inspector')})) cu, COUNT(*) n
+     FROM records WHERE register='RFI' AND deleted=0 GROUP BY 1,2,3,4,5,6`],
   WRR: [['m', 'st', 'wt', 'w', 'f', 'rj', 'jr', 'jw', 'lm', 'lr', 'wd'],
     `SELECT substr(actual_date,1,7) m, process st, category wt, won w, SUM(COALESCE(num1,0)) f, SUM(COALESCE(num2,0)) rj, SUM(COALESCE(num3,0)) jr,
       SUM(COALESCE(${J('joints_welded')},0)) jw, SUM(COALESCE(${J('lm_welded')},0)) lm, SUM(COALESCE(${J('lm_rej')},0)) lr, COUNT(DISTINCT report_no) wd
@@ -75,7 +73,8 @@ hubRoutes.get('/data', async (c) => {
   requirePerm(c, 'dashboard', 'view');
   return cached(c.env, 'hub:data', async () => {
     const keys = Object.keys(Q);
-    const stmts = keys.map((k) => c.env.DB.prepare(`SELECT json_group_array(json_array(${Q[k][0].join(',')})) AS j FROM (${Q[k][1]})`));
+    // "by" is a reserved word in SQL, so column names are quoted.
+    const stmts = keys.map((k) => c.env.DB.prepare(`SELECT json_group_array(json_array(${Q[k][0].map((c) => `"${c}"`).join(',')})) AS j FROM (${Q[k][1]})`));
     stmts.push(c.env.DB.prepare(FORMS), c.env.DB.prepare(ITT), c.env.DB.prepare("SELECT substr(MAX(updated_at),1,10) AS at FROM records WHERE deleted=0"));
     const res = await c.env.DB.batch<{ j?: string; at?: string }>(stmts);
     const part = (i: number) => (res[i].results[0]?.j as string) || '[]';
