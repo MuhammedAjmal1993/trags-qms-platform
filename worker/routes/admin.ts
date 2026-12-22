@@ -47,6 +47,8 @@ adminRoutes.put('/users/:id', async (c) => {
     await c.env.DB.prepare('UPDATE users SET password_hash = ?, password_salt = ?, must_change_pw = 1, failed_logins = 0, locked_until = NULL WHERE id = ?').bind(hash, salt, id).run();
     await c.env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(id).run();
   }
+  // A new password or a closed account also ends the sign-in with registered devices.
+  if (b.password || b.active === 0 || b.active === false) await c.env.DB.prepare('DELETE FROM passkeys WHERE user_id = ?').bind(id).run();
   await logAudit(c, 'user.update', 'user', id, { ...b, password: b.password ? '***' : undefined });
   return c.json({ ok: true });
 });

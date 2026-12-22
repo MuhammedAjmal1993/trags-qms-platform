@@ -253,4 +253,13 @@ export const MIGRATIONS: { id: number; sql: string[] }[] = [
       `CREATE TABLE IF NOT EXISTS create_requests (id TEXT PRIMARY KEY, record_id INTEGER, at TEXT NOT NULL) WITHOUT ROWID`,
     ],
   },
+  {
+    // Fingerprint and Face ID sign-in (worker/passkey.ts).
+    id: 11,
+    sql: [
+      `CREATE TABLE IF NOT EXISTS passkeys (id TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, public_key BLOB NOT NULL, counter INTEGER NOT NULL DEFAULT 0, name TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now')), last_used TEXT)`,
+      `CREATE INDEX IF NOT EXISTS ix_passkeys_user ON passkeys(user_id)`,
+      `CREATE TABLE IF NOT EXISTS passkey_challenges (challenge TEXT PRIMARY KEY, purpose TEXT NOT NULL, user_id INTEGER, expires_at TEXT NOT NULL)`,
+    ],
+  },
 ];

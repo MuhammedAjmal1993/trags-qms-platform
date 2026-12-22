@@ -2,6 +2,8 @@ import { Hono } from 'hono';
 import { getCookie, setCookie, deleteCookie } from 'hono/cookie';
 import { type AppEnv, type Env, type SessionUser, HttpError, hashPassword, verifyPassword, passwordProblems, randomToken, sha256, timingSafeEqual } from '../lib';
 
+import { passkeyRoutes } from '../passkey';
+
 export const SESSION_COOKIE = 'tqms_session';
 const SESSION_HOURS = 12;
 
@@ -24,6 +26,7 @@ async function createSession(c: any, userId: number) {
 }
 
 export const authRoutes = new Hono<AppEnv>();
+authRoutes.route('/passkey', passkeyRoutes({ session: (c) => loadSession(c.env, getCookie(c, SESSION_COOKIE)), open: createSession }));
 
 authRoutes.get('/status', async (c) => {
   const n = await c.env.DB.prepare('SELECT COUNT(*) AS n FROM users').first<{ n: number }>();
