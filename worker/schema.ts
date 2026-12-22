@@ -224,4 +224,14 @@ export const MIGRATIONS: { id: number; sql: string[] }[] = [
       `CREATE INDEX IF NOT EXISTS ix_format_records ON format_records(format_id, updated_at) WHERE deleted = 0`,
     ],
   },
+  {
+    // Which registers changed: raised by the database itself, so no way of writing can be forgotten. Pages recount only those.
+    id: 9,
+    sql: [
+      `CREATE TABLE IF NOT EXISTS register_versions (register TEXT PRIMARY KEY, v INTEGER NOT NULL) WITHOUT ROWID`,
+      "DELETE FROM api_cache", // answers stored in the older way
+      ...[['INSERT', ['NEW']], ['UPDATE', ['NEW', 'OLD']], ['DELETE', ['OLD']]].map(([on, rows]) => `CREATE TRIGGER IF NOT EXISTS trg_register_${String(on).toLowerCase()} AFTER ${on} ON records
+        BEGIN ${(rows as string[]).map((r, i) => `INSERT INTO register_versions (register, v) SELECT ${r}.register, 1 ${i ? 'WHERE OLD.register <> NEW.register' : 'WHERE 1'} ON CONFLICT(register) DO UPDATE SET v = v + 1;`).join(' ')} END`),
+    ],
+  },
 ];

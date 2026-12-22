@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import { cached } from '../cache';
+import { byParts, cached } from '../cache';
 import { type AppEnv, type Env, HttpError, requirePerm, logAudit, getConfig, getConfigs, can } from '../lib';
 import { insertRecord, updateRecord, nextNumber, runSyncRules } from '../core';
 import { MODULE_OF_REGISTER, type RegisterConfig } from '../../shared/registers';
@@ -14,10 +14,10 @@ recordRoutes.get('/registers', async (c) => {
   const user = c.get('user');
   const cfgs = await getConfigs(c.env);
   // Counted once per data change, not on every page: this reads the whole table. `latest` is the newest year with records.
-  const cm: Record<string, { n: number; y: string | null; u: number }> = await (await cached(c.env, 'register-counts', async () => {
-    const r = await c.env.DB.prepare("SELECT register, COUNT(*) AS n, MAX(CASE WHEN substr(COALESCE(plan_date, actual_date, close_date),1,4) <= strftime('%Y','now') THEN substr(COALESCE(plan_date, actual_date, close_date),1,4) END) AS y, SUM(COALESCE(plan_date, actual_date, close_date, '') = '') AS u FROM records WHERE deleted = 0 GROUP BY register").all<any>();
-    return JSON.stringify(Object.fromEntries(r.results.map((x) => [x.register, { n: x.n, y: x.y, u: x.u }])));
-  })).json();
+  const cm: Record<string, { n: number; y: string | null; u: number }> = await (await cached(c.env, 'register-counts', async (env) => {
+    const rows = await byParts(env, "SELECT register, COUNT(*) AS n, MAX(CASE WHEN substr(COALESCE(plan_date, actual_date, close_date),1,4) <= strftime('%Y','now') THEN substr(COALESCE(plan_date, actual_date, close_date),1,4) END) AS y, SUM(COALESCE(plan_date, actual_date, close_date, '') = '') AS u FROM records <where> GROUP BY register");
+    return JSON.stringify(Object.fromEntries(rows.map((x) => [x.register, { n: x.n, y: x.y, u: x.u }])));
+  }, { parts: true })).json();
   return c.json([...cfgs.values()].filter((r) => can(user, mod(r.code), 'view')).map((r) => ({ ...r, count: cm[r.code]?.n || 0, latest: cm[r.code]?.y || null, undated: cm[r.code]?.u || 0 })));
 });
 
@@ -72,7 +72,7 @@ recordRoutes.get('/records/:code', async (c) => {
     const r = await c.env.DB.prepare(`SELECT id, seq, data, updated_at, source FROM records WHERE ${where.join(' AND ')} ORDER BY seq LIMIT ?`).bind(...args, limit).all<any>();
     // Stored data is already JSON: concatenate instead of parse + stringify (keeps CPU low on the free plan).
     return '{"register":' + JSON.stringify(cfg.code) + ',"rows":[' + r.results.map((x) => `{"id":${x.id},"seq":${x.seq},"updated_at":"${x.updated_at}","source":${JSON.stringify(x.source)},"data":${x.data}}`).join(',') + ']}';
-  });
+  }, { registers: [cfg.code] });
 });
 
 recordRoutes.post('/records/:code', async (c) => {
@@ -244,9 +244,11 @@ recordRoutes.post('/records/:code/resync', async (c) => {
 recordRoutes.post('/records/:code/clear', async (c) => {
   const code = c.req.param('code');
   requirePerm(c, 'admin', 'delete');
-  const n = await c.env.DB.prepare("UPDATE records SET deleted = 1, updated_by = ?, updated_at = datetime('now') WHERE register = ? AND deleted = 0").bind(c.get('user').id, code).run();
-  await logAudit(c, 'record.clear', code, null, { rows: n.meta.changes });
-  return c.json({ ok: true, cleared: n.meta.changes });
+  // Counted before: the number of changes reported by the update also includes the change notes of the database.
+  const n = Number(await c.env.DB.prepare('SELECT COUNT(*) AS n FROM records WHERE register = ? AND deleted = 0').bind(code).first('n')) || 0;
+  await c.env.DB.prepare("UPDATE records SET deleted = 1, updated_by = ?, updated_at = datetime('now') WHERE register = ? AND deleted = 0").bind(c.get('user').id, code).run();
+  await logAudit(c, 'record.clear', code, null, { rows: n });
+  return c.json({ ok: true, cleared: n });
 });
 
 recordRoutes.get('/records/:code/duplicates', async (c) => {

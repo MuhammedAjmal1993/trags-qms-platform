@@ -47,10 +47,10 @@ monthlyRoutes.get('/:month/issues', async (c) => {
 monthlyRoutes.get('/:month', async (c) => {
   requirePerm(c, 'reports', 'view');
   const month = checkMonth(c.req.param('month')), cutoff = checkCutoff(c.req.query('cutoff'), month);
-  return cached(c.env, `monthly:${month}:${cutoff}:${today()}`, async () => {
-    const baseline = await readBaseline(c.env, month), m = await master(c.env);
-    return JSON.stringify({ report: await buildReport(c.env, month, cutoff, baseline?.ids ?? null), texts: await readTexts(c.env, month), baseline: baseline && { count: baseline.ids.length, at: baseline.at }, sources: await sources(c.env), master: m && { file: m.r2_key, at: m.updated_at } });
-  });
+  return cached(c.env, `monthly:${month}:${cutoff}:${today()}`, async (env) => {
+    const baseline = await readBaseline(env, month), m = await master(env);
+    return JSON.stringify({ report: await buildReport(env, month, cutoff, baseline?.ids ?? null), texts: await readTexts(env, month), baseline: baseline && { count: baseline.ids.length, at: baseline.at }, sources: await sources(env), master: m && { file: m.r2_key, at: m.updated_at } });
+  }, { parts: true });
 });
 monthlyRoutes.put('/:month/text', async (c) => {
   requirePerm(c, 'reports', 'edit');

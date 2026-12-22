@@ -1,7 +1,7 @@
-import { WORK_ORDERS_SQL } from '../workorders';
+import { workOrders } from '../workorders';
 import { Hono } from 'hono';
 import { type AppEnv, type Env, HttpError, requirePerm, can } from '../lib';
-import { cached } from '../cache';
+import { byParts, cached } from '../cache';
 import { buildSection, welderCard } from './sections';
 const ck = (c: any) => new URL(c.req.url).pathname + new URL(c.req.url).search;
 
@@ -190,7 +190,7 @@ export async function buildDashboard(env: Env, f: Filt) {
 
 statRoutes.get('/section/:name', async (c) => {
   requirePerm(c, 'dashboard', 'view');
-  return cached(c.env, ck(c), async () => JSON.stringify(await buildSection(c.env, c.req.param('name'), filt(c.req.query()))));
+  return cached(c.env, ck(c), async (env) => JSON.stringify(await buildSection(env, c.req.param('name'), filt(c.req.query()))), { parts: true });
 });
 
 statRoutes.get('/welder/:id', async (c) => {
@@ -204,16 +204,16 @@ statRoutes.get('/welder/:id', async (c) => {
 
 statRoutes.get('/dashboard', async (c) => {
   requirePerm(c, 'dashboard', 'view');
-  return cached(c.env, ck(c), async () => JSON.stringify(await buildDashboard(c.env, filt(c.req.query()))));
+  return cached(c.env, ck(c), async (env) => JSON.stringify(await buildDashboard(env, filt(c.req.query()))), { parts: true });
 });
 
-statRoutes.get('/filters', async (c) => cached(c.env, ck(c), async () => {
-  const clients = await q(c.env, "SELECT DISTINCT client FROM records WHERE deleted=0 AND client IS NOT NULL AND client <> '' ORDER BY client", []);
-  const wons = await q(c.env, "SELECT w.won, w.client, w.title, w.project_no FROM work_orders w ORDER BY w.won", []);
-  const recWons = await q(c.env, "SELECT DISTINCT won FROM records WHERE deleted=0 AND won IS NOT NULL ORDER BY won", []);
-  const years = await q(c.env, "SELECT DISTINCT substr(COALESCE(plan_date, actual_date),1,4) AS y FROM records WHERE deleted=0 AND COALESCE(plan_date, actual_date) IS NOT NULL ORDER BY y DESC", []);
-  return JSON.stringify({ clients: clients.map((r: any) => r.client), workorders: wons, wons: recWons.map((r: any) => r.won), years: years.map((r: any) => r.y).filter((y: string) => /^\d{4}$/.test(y)) });
-}));
+const distinct = (rows: any[], k: string) => [...new Set(rows.map((r) => r[k] as string))].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+
+statRoutes.get('/filters', async (c) => cached(c.env, ck(c), async (env) => {
+  const wons = await q(env, "SELECT w.won, w.client, w.title, w.project_no FROM work_orders w ORDER BY w.won", []);
+  const rows = await byParts(env, "SELECT DISTINCT client, won, substr(COALESCE(plan_date, actual_date),1,4) AS y FROM records <where>");
+  return JSON.stringify({ clients: distinct(rows.filter((r) => r.client), 'client'), workorders: wons, wons: distinct(rows.filter((r) => r.won !== null), 'won'), years: distinct(rows.filter((r) => /^\d{4}$/.test(r.y ?? '')), 'y').reverse() });
+}, { parts: true }));
 
 // Health of one work order from its linked records.
 async function health(env: Env, won: string) {
@@ -238,11 +238,7 @@ async function health(env: Env, won: string) {
 
 statRoutes.get('/workorders', async (c) => {
   requirePerm(c, 'workorders', 'view');
-  return cached(c.env, ck(c), async () => {
-  const rows = await q(c.env, WORK_ORDERS_SQL, []);
-  const orphan = await q(c.env, `SELECT won, COUNT(*) AS linked FROM records WHERE deleted=0 AND won IS NOT NULL AND won NOT IN (SELECT won FROM work_orders) GROUP BY won ORDER BY linked DESC`, []);
-  return JSON.stringify({ workorders: rows, unregistered: orphan });
-  });
+  return cached(c.env, ck(c), async (env) => JSON.stringify(await workOrders(env)), { parts: true });
 });
 
 statRoutes.get('/wo/:won', async (c) => {
@@ -285,8 +281,7 @@ statRoutes.get('/monthly', async (c) => {
 });
 
 // ---- Home: pending actions, upcoming items, project health ---------------------------
-statRoutes.get('/home', async (c) => cached(c.env, ck(c), async () => {
-  const env = c.env;
+statRoutes.get('/home', async (c) => cached(c.env, ck(c), async (env) => {
   const today = new Date().toISOString().slice(0, 10);
   const plus = (d: number) => new Date(Date.now() + d * 86400000).toISOString().slice(0, 10);
   const minus = (d: number) => new Date(Date.now() - d * 86400000).toISOString().slice(0, 10);
@@ -312,16 +307,21 @@ statRoutes.get('/home', async (c) => cached(c.env, ck(c), async () => {
        FROM records WHERE register='FND' AND deleted=0 AND NOT (${CLOSED}) AND won IS NOT NULL GROUP BY won`, today),
     S(`SELECT won, SUM(COALESCE(num1,0)) AS films, SUM(COALESCE(num2,0)) AS rej FROM records WHERE register='WRR' AND deleted=0 AND actual_date >= ? AND won IS NOT NULL GROUP BY won`, minus(90)),
     S(`SELECT won, COUNT(*) AS n, SUM(CASE WHEN UPPER(status) LIKE 'REJECT%' THEN 1 ELSE 0 END) AS rej FROM records WHERE register='RFI' AND deleted=0 AND COALESCE(actual_date, plan_date) >= ? AND won IS NOT NULL GROUP BY won`, minus(90)),
-    S(`SELECT r.won, MAX(COALESCE(r.actual_date, r.plan_date)) AS last, COUNT(*) AS n, w.client, w.title, w.project_no, w.health_override FROM records r LEFT JOIN work_orders w ON w.won = r.won
-       WHERE r.deleted=0 AND r.won IS NOT NULL AND r.won <> '1010010' AND COALESCE(r.actual_date, r.plan_date) >= ? GROUP BY r.won ORDER BY last DESC LIMIT 40`, minus(180)),
+    S('SELECT won, client, title, project_no, health_override FROM work_orders'),
     S(`SELECT value FROM settings WHERE key='wrr_target'`),
-    S(`SELECT register, COUNT(*) AS n FROM records WHERE deleted=0 GROUP BY register`),
     S(`SELECT COUNT(*) AS n FROM submissions WHERE status='Pending'`),
   ]);
   const R = (i: number) => res[i].results as any[];
+  const counts = await byParts(env, 'SELECT register, COUNT(*) AS n FROM records <where> GROUP BY register');
+  // Work orders with a record in the last 180 days, latest first.
+  const wo = new Map(R(12).map((x) => [x.won, x])), active = new Map<string, { won: string; last: string; n: number }>();
+  for (const x of await byParts(env, "SELECT won, MAX(COALESCE(actual_date, plan_date)) AS last, COUNT(*) AS n FROM records <where> AND won IS NOT NULL AND won <> '1010010' AND COALESCE(actual_date, plan_date) >= ? GROUP BY won", minus(180))) {
+    const a = active.get(x.won); active.set(x.won, a ? { won: x.won, last: a.last > x.last ? a.last : x.last, n: a.n + x.n } : x);
+  }
+  const recent = [...active.values()].sort((a, b) => (a.last < b.last ? 1 : a.last > b.last ? -1 : a.won < b.won ? -1 : 1)).slice(0, 40).map((x) => ({ client: null, title: null, project_no: null, health_override: null, ...wo.get(x.won), ...x }));
   const target = Number(R(13)[0]?.value || 0.015);
   const f = new Map(R(9).map((x) => [x.won, x])), w = new Map(R(10).map((x) => [x.won, x])), r = new Map(R(11).map((x) => [x.won, x]));
-  const projects = R(12).map((p) => {
+  const projects = recent.map((p: any) => {
     const a = f.get(p.won) || { open: 0, ncr: 0, over90: 0 }, b = w.get(p.won), d = r.get(p.won);
     const reasons: string[] = []; let level = 0;
     if (a.ncr) { reasons.push(`${a.ncr} open NCR`); level = Math.max(level, a.ncr >= 3 ? 2 : 1); }
@@ -337,9 +337,9 @@ statRoutes.get('/home', async (c) => cached(c.env, ck(c), async () => {
   return JSON.stringify({
     pending: { audits: R(0), findings: R(1)[0], overdueFindings: R(2), trainings: R(3), trainingsCount: R(4)[0]?.n ?? 0, mrmActions: R(5) },
     upcoming: { audits: R(6), events: R(7), expiries: R(8) },
-    projects, counts: Object.fromEntries(R(14).map((x) => [x.register, x.n])), review: R(15)[0]?.n ?? 0,
+    projects, counts: Object.fromEntries(counts.map((x) => [x.register, x.n]).sort()), review: R(14)[0]?.n ?? 0,
   });
-}));
+}, { parts: true }));
 
 // ---- Insights: compact datasets built as JSON inside D1 (no per-row JS work) ---------
 statRoutes.get('/insights', async (c) => {
@@ -378,12 +378,12 @@ statRoutes.get('/photos', async (c) => {
 });
 
 // Per-register totals for hub overview tiles.
-statRoutes.get('/hubcounts', async (c) => cached(c.env, ck(c), async () => {
+statRoutes.get('/hubcounts', async (c) => cached(c.env, ck(c), async (env) => {
   const today = new Date().toISOString().slice(0, 10);
-  const r = await c.env.DB.prepare(`SELECT register, COUNT(*) AS total,
+  const rows = await byParts(env, `SELECT register, COUNT(*) AS total,
       SUM(CASE WHEN LOWER(COALESCE(status,'')) IN ('closed','cancelled','completed','done','verified','implemented','conducted','approved','awc','minutes issued','resigned','terminated','transferred','archived','inactive') THEN 0 ELSE 1 END) AS open,
       SUM(CASE WHEN due_date IS NOT NULL AND due_date < ? AND LOWER(COALESCE(status,'')) NOT IN ('closed','cancelled','completed','done','verified','implemented','inactive') THEN 1 ELSE 0 END) AS overdue,
       MAX(updated_at) AS last
-    FROM records WHERE deleted = 0 GROUP BY register`).bind(today).all();
-  return JSON.stringify(r.results);
-}));
+    FROM records <where> GROUP BY register`, today);
+  return JSON.stringify(rows.sort((a, b) => (a.register < b.register ? -1 : 1)));
+}, { parts: true }));

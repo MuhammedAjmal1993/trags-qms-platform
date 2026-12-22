@@ -3,7 +3,7 @@
 // strings: no per-row parsing, which keeps the request inside the free plan's CPU limit.
 import { Hono } from 'hono';
 import { type AppEnv, requirePerm } from '../lib';
-import { cached } from '../cache';
+import { byParts, cached } from '../cache';
 import { TEAMS, IAR_EXAMPLE } from '../hubfixed';
 
 export const hubRoutes = new Hono<AppEnv>();
@@ -71,15 +71,15 @@ export const HUB_SQL = { Q, FORMS, ITT };
 
 hubRoutes.get('/data', async (c) => {
   requirePerm(c, 'dashboard', 'view');
-  return cached(c.env, 'hub:data', async () => {
+  return cached(c.env, 'hub:data', async (env) => {
     const keys = Object.keys(Q);
     // "by" is a reserved word in SQL, so column names are quoted.
-    const stmts = keys.map((k) => c.env.DB.prepare(`SELECT json_group_array(json_array(${Q[k][0].map((c) => `"${c}"`).join(',')})) AS j FROM (${Q[k][1]})`));
-    stmts.push(c.env.DB.prepare(FORMS), c.env.DB.prepare(ITT), c.env.DB.prepare("SELECT substr(MAX(updated_at),1,10) AS at FROM records WHERE deleted=0"));
-    const res = await c.env.DB.batch<{ j?: string; at?: string }>(stmts);
+    const stmts = keys.map((k) => env.DB.prepare(`SELECT json_group_array(json_array(${Q[k][0].map((c) => `"${c}"`).join(',')})) AS j FROM (${Q[k][1]})`));
+    stmts.push(env.DB.prepare(FORMS), env.DB.prepare(ITT));
+    const res = await env.DB.batch<{ j?: string; at?: string }>(stmts);
     const part = (i: number) => (res[i].results[0]?.j as string) || '[]';
     const data = keys.map((k, i) => `${JSON.stringify(k)}:{"c":${JSON.stringify(Q[k][0])},"r":${part(i)}}`).join(',');
-    const at = (res[keys.length + 2].results[0]?.at as string) || new Date().toISOString().slice(0, 10);
+    const at = (await byParts(env, 'SELECT substr(MAX(updated_at),1,10) AS at FROM records <where>')).map((r) => r.at as string).filter(Boolean).sort().at(-1) || new Date().toISOString().slice(0, 10);
     return `{"at":${JSON.stringify(at)},"data":{${data}},"forms":${part(keys.length)},"itt":${part(keys.length + 1)},"teams":${JSON.stringify(TEAMS)},"iar":${JSON.stringify(IAR_EXAMPLE)}}`;
-  });
+  }, { parts: true });
 });

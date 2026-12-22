@@ -24,8 +24,8 @@ qualityRoutes.get('/audit-hub', async (c) => {
   if (!may.audits && !may.findings) throw new HttpError(403, 'You do not have access to Audit & Findings.');
   const year = String(new Date().getUTCFullYear());
   const key = `audit-hub:${year}:${new Date().toISOString().slice(0, 10)}:${Number(may.audits)}${Number(may.findings)}${Number(may.feedback)}`;
-  return cached(c.env, key, async () => {
-    const db = c.env.DB;
+  return cached(c.env, key, async (env) => {
+    const db = env.DB;
     // Every query filters on the record's own year (plan / issue date), so no earlier year is counted.
     const Y = (sql: string) => db.prepare(sql).bind(year);
     const FND = "FROM records WHERE register='FND' AND deleted=0 AND substr(plan_date,1,4) = ?";
@@ -54,7 +54,7 @@ qualityRoutes.get('/audit-hub', async (c) => {
       feedback: may.feedback ? rows(6) : null,
       lessons: may.findings ? rows(7) : null,
     });
-  });
+  }, { parts: true });
 });
 
 // Evaluation methodology for the Quality Performer of the Year, as supplied by QA/QC (sections A to F).
