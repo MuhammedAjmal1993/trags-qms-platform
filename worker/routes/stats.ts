@@ -1,3 +1,4 @@
+import { WORK_ORDERS_SQL } from '../workorders';
 import { Hono } from 'hono';
 import { type AppEnv, type Env, HttpError, requirePerm, can } from '../lib';
 import { cached } from '../cache';
@@ -238,12 +239,7 @@ async function health(env: Env, won: string) {
 statRoutes.get('/workorders', async (c) => {
   requirePerm(c, 'workorders', 'view');
   return cached(c.env, ck(c), async () => {
-  const rows = await q(c.env, `SELECT w.*,
-      (SELECT COUNT(*) FROM records r WHERE r.won=w.won AND r.deleted=0) AS linked,
-      (SELECT COUNT(*) FROM records r WHERE r.won=w.won AND r.deleted=0 AND r.register='FND' AND NOT (LOWER(COALESCE(r.status,'')) IN ('closed','cancelled') OR (r.plan_date IS NOT NULL AND r.plan_date < strftime('%Y','now') || '-01-01'))) AS open_findings,
-      (SELECT COUNT(*) FROM records r WHERE r.won=w.won AND r.deleted=0 AND r.register='FND' AND UPPER(r.finding_type)='NCR' AND NOT (LOWER(COALESCE(r.status,'')) IN ('closed','cancelled') OR (r.plan_date IS NOT NULL AND r.plan_date < strftime('%Y','now') || '-01-01'))) AS open_ncr,
-      (SELECT MAX(COALESCE(r.actual_date, r.plan_date)) FROM records r WHERE r.won=w.won AND r.deleted=0) AS last_activity
-    FROM work_orders w ORDER BY last_activity DESC NULLS LAST, w.won`, []);
+  const rows = await q(c.env, WORK_ORDERS_SQL, []);
   const orphan = await q(c.env, `SELECT won, COUNT(*) AS linked FROM records WHERE deleted=0 AND won IS NOT NULL AND won NOT IN (SELECT won FROM work_orders) GROUP BY won ORDER BY linked DESC`, []);
   return JSON.stringify({ workorders: rows, unregistered: orphan });
   });
