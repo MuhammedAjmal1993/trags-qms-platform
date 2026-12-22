@@ -14,15 +14,16 @@ export interface Spec {
   won: string; ref: string; dim: string; least: boolean; rate: boolean; words: string[]; analysis: boolean; kpi: boolean; overview: boolean; latest: boolean; guess: boolean; crit: string; wrr: '' | 'best' | 'worst';
 }
 
-const DONE = "('closed','cancelled','completed','conducted','done','verified','implemented','approved','accepted','held','minutes issued','awc','inactive')";
+const DONE = "('closed','cancelled','completed','conducted','done','verified','implemented','approved','accepted','held','minutes issued','awc','inactive','expired','cancel','signed')";
 const PAST = new Set(['FND', 'AUD', 'TRN']);              // records of a finished year count as closed / completed
-const NOYEAR = new Set(['CRT', 'WLD', 'RSK', 'OPP', 'LLR', 'PCR', 'PPL', 'TLB']); // short lists: every year unless one is named
+const NOYEAR = new Set(['CRT', 'WLD', 'RSK', 'OPP', 'LLR', 'PCR', 'PPL', 'TLB', 'WQT', 'POR', 'SIP', 'DOS', 'CAI', 'SIN', 'KPR']); // short lists: every year unless one is named
 const D = 'COALESCE(plan_date, actual_date, close_date)';
 const J = (k: string) => `json_extract(data,'$.${k}')`;
 const NOUN: Record<string, [string, string]> = {
   FND: ['finding', 'findings'], AUD: ['audit', 'audits'], NFI: ['source inspection (NFI)', 'source inspections (NFI)'], RFI: ['RFI', 'RFIs'], TRN: ['training', 'trainings'],
   WRR: ['weekly weld repair record', 'weekly weld repair records'], CFB: ['customer feedback record', 'customer feedback records'], RSK: ['risk', 'risks'], OPP: ['opportunity', 'opportunities'],
   LLR: ['lesson learnt', 'lessons learnt'], CRT: ['certificate', 'certificates'], AWD: ['welder award nomination', 'welder award nominations'], WLD: ['welder', 'welders'],
+  WQT: ['welder qualification (WQT)', 'welder qualifications (WQT)'], POR: ['PO review', 'PO reviews'], SIP: ['source inspection PO item', 'source inspection PO items'], DOS: ['dossier status entry', 'dossier status entries'], CAI: ['corrective action follow-up', 'corrective action follow-ups'], SIN: ['client instruction', 'client instructions'], KPR: ['project KPI report', 'project KPI reports'],
 };
 const TYPE: Record<string, [string, string]> = { NCR: ['NCR', 'NCRs'], OBSERVATION: ['observation', 'observations'], AFI: ['area for improvement', 'areas for improvement'] };
 // Fields searched for the words of a question, and the text shown on a result.
@@ -31,8 +32,9 @@ const TEXT: Record<string, string[]> = {
   NFI: ['itp_activity', 'itp_desc', 'location', 'inspector', 'comments', 'remarks'], RFI: ['activity', 'location', 'inspector', 'remarks'], TRN: ['subject', 'location', 'conducted_by', 'reason', 'remarks'],
   WRR: ['welder_name', 'emp_no', 'qc', 'defect_type'], CFB: ['description', 'action', 'remarks'], RSK: ['description', 'owner', 'cause'], OPP: ['description', 'benefit'], LLR: ['description', 'situation', 'action', 'project_title'],
   CRT: ['certification', 'body', 'scope'], AWD: ['winner', 'craft', 'nominator'], WLD: ['name', 'emp_no', 'qc'],
+  WQT: ['name', 'emp_no', 'wps', 'position', 'mat1', 'code'], POR: ['originator', 'comments', 'reviewer'], SIP: ['item', 'product', 'manufacturer', 'supplier', 'tag_no'], DOS: ['title', 'engineer', 'dc', 'remarks'], CAI: ['action'], SIN: ['title', 'required_action', 'owner'], KPR: ['location'],
 };
-const SHOW: Record<string, string> = { FND: 'description', AUD: 'project', NFI: 'itp_desc', RFI: 'activity', TRN: 'subject', WRR: 'welder_name', CFB: 'description', RSK: 'description', OPP: 'description', LLR: 'description', CRT: 'certification', AWD: 'winner', WLD: 'name' };
+const SHOW: Record<string, string> = { FND: 'description', AUD: 'project', NFI: 'itp_desc', RFI: 'activity', TRN: 'subject', WRR: 'welder_name', CFB: 'description', RSK: 'description', OPP: 'description', LLR: 'description', CRT: 'certification', AWD: 'winner', WLD: 'name', WQT: 'name', POR: 'comments', SIP: 'item', DOS: 'title', CAI: 'action', SIN: 'title', KPR: 'location' };
 // What a question can be grouped by: column per register.
 const DIMS: Record<string, { label: string; cols: Record<string, string> }> = {
   process: { label: 'process / department', cols: { FND: 'process', AUD: 'process', TRN: 'process', CFB: 'process', RSK: 'process', LLR: 'process', RFI: 'process', NFI: 'sub_category', WRR: 'process' } },
@@ -63,6 +65,7 @@ const pct = (a: number, b: number, d = 1) => (b ? `${((a / b) * 100).toFixed(d)}
 const key = (v: string) => v.toLowerCase().replace(/[^a-z0-9]/g, '');
 
 const REG_RE: [RegExp, string, string?][] = [
+  [/\b(wqts?|wpqs?|welders? qualifications?|qualified welders?|qualifications?)\b/, 'WQT'], [/\b(po reviews?|purchase orders? reviews?|purchase orders?)\b/, 'POR'], [/\b(dossiers?)\b/, 'DOS'], [/\b(corrective action (implementation|log|follow.?ups?)s?)\b/, 'CAI'], [/\b(client instructions?|standing instructions?|si register)\b/, 'SIN'], [/\b(po items?)\b/, 'SIP'],
   [/\b(ncrs?|non.?conformances?|non.?conformit(y|ies))\b/, 'FND', 'NCR'], [/\b(observations?|obs)\b/, 'FND', 'OBSERVATION'], [/\b(afis?|ofis?|areas? (for|of) improvements?|opportunit(y|ies) for improvements?)\b/, 'FND', 'AFI'], [/\bfindings?\b/, 'FND'],
   [/\b(weld(er|ing)? repairs?|repair rates?|films?|radiograph\w*|welders? performance|(best|worst|top) (performing )?welders?|welders?.*(repair|reject))\b/, 'WRR'], [/\b(awards?|welders? of the month|nominat\w+)\b/, 'AWD'],
   [/\b(nfis?|source inspections?|third.?party|tpis?|notifications? for inspection)\b/, 'NFI'], [/\b(rfis?|inspection requests?|requests? for inspections?|inspections?)\b/, 'RFI'], [/\baudits?\b/, 'AUD'], [/\btrainings?\b/, 'TRN'],
@@ -93,7 +96,7 @@ export function parse(q0: string, today = iso(new Date())): Spec {
 
   if (has(/\b(overdue|late|delayed|past due|beyond due)\b/)) s.status = 'overdue';
   else if (has(/\b(not (yet )?(closed|conducted|completed|done)|open|opened|pending|outstanding|unclosed|ongoing|remaining)\b/)) s.status = 'open';
-  else { const m = q.match(/\b(rejected|rejections?|cancelled|canceled|postponed|planned|conducted|approved|awc|inactive|active|nominated|selected|winners?|closed|completed)\b/); if (m) s.status = /^reject/.test(m[1]) ? 'rejected' : /^cancel/.test(m[1]) ? 'cancelled' : /^winner/.test(m[1]) ? 'selected' : m[1] === 'completed' ? 'closed' : m[1]; }
+  else { const m = q.match(/\b(rejected|rejections?|cancelled|canceled|postponed|planned|conducted|approved|awc|inactive|valid|expired|active|nominated|selected|winners?|closed|completed)\b/); if (m) s.status = /^reject/.test(m[1]) ? 'rejected' : /^cancel/.test(m[1]) ? 'cancelled' : /^winner/.test(m[1]) ? 'selected' : m[1] === 'completed' ? 'closed' : m[1]; }
   cut(/\b(rejected|rejections?|cancelled|canceled|postponed|planned|conducted|approved|awc|inactive|active|nominated|selected|winners?|unclosed|ongoing|remaining|beyond)\b/);
   if (has(/\bexternal\b/) && !has(/\binternal\b/)) s.ext = 'EXTERNAL'; else if (has(/\binternal\b/) && !has(/\bexternal\b/)) s.ext = 'INTERNAL';
   const both = has(/\bexternal\b/) && has(/\binternal\b/);
@@ -212,11 +215,11 @@ function toHit(r: any, today: string): Hit {
   r = Object.fromEntries(Object.entries(r).map(([k, v]) => [k, typeof v === 'string' && /^\s*(n\/?a|nil|-+)\s*$/i.test(v) ? null : v]));
   const text = String(r.text || '').replace(/\s+/g, ' ').trim(), date = r.plan_date || r.actual_date;
   const past = PAST.has(r.register) && String(date || '') < `${today.slice(0, 4)}-01-01`;
-  const title = r.register === 'FND' ? [r.finding_type, r.uid].filter(Boolean).join(' ') + (r.fno && r.fno !== r.uid ? ` · ${r.fno}` : '') : ['CRT', 'AWD', 'WLD'].includes(r.register) ? [text, r.report_no].filter(Boolean).join(' · ') : [r.report_no || r.uid, r.register === 'AUD' ? r.process : ''].filter(Boolean).join(' · ') || text.slice(0, 60) || `Record ${r.id}`;
+  const title = r.register === 'FND' ? [r.finding_type, r.uid].filter(Boolean).join(' ') + (r.fno && r.fno !== r.uid ? ` · ${r.fno}` : '') : ['CRT', 'AWD', 'WLD', 'WQT'].includes(r.register) ? [text, r.report_no].filter(Boolean).join(' · ') : [r.report_no || r.uid, r.register === 'AUD' ? r.process : ''].filter(Boolean).join(' · ') || text.slice(0, 60) || `Record ${r.id}`;
   const age = r.register === 'FND' && !past && /open/i.test(r.status || '') && r.plan_date ? `open ${Math.max(0, Math.round((Date.parse(today) - Date.parse(r.plan_date)) / 86400000))} days` : past ? (r.register === 'FND' ? 'Closed' : 'Completed') : r.status || (['AUD', 'TRN'].includes(r.register) ? (r.actual_date ? 'Conducted' : 'Planned') : 'no status recorded');
-  const due = r.register === 'CRT' && r.due_date ? `expires ${nice(r.due_date)}` : '';
+  const due = (r.register === 'CRT' || r.register === 'WQT') && r.due_date ? `expires ${nice(r.due_date)}` : '';
   return { register: r.register, name: REGISTERS.find((x) => x.code === r.register)?.name || r.register, id: r.id, title: title.slice(0, 90), to: `/r/${r.register}?id=${r.id}&year=${String(date || '').slice(0, 4) || 'all'}`,
-    sub: [age, nice(date), due, r.ext_int && String(r.ext_int).toLowerCase(), r.won && `WON ${r.won}`, r.client, r.register === 'FND' ? r.process : '', r.loc, ['CRT', 'AWD', 'WLD'].includes(r.register) ? '' : text.slice(0, 150)].filter(Boolean).join(' · ') };
+    sub: [age, nice(date), due, r.ext_int && String(r.ext_int).toLowerCase(), r.won && `WON ${r.won}`, r.client, r.register === 'FND' ? r.process : '', r.loc, ['CRT', 'AWD', 'WLD', 'WQT'].includes(r.register) ? '' : text.slice(0, 150)].filter(Boolean).join(' · ') };
 }
 
 function listLink(s: Spec, total: number): Link {
@@ -307,6 +310,17 @@ async function welders(env: Env, s: Spec, today: string): Promise<Exact> {
   return { answer: head + list, links: [{ label: 'Open the weld repair dashboard', to: '/app/weld/repair' }, listLink({ ...s, status: '' }, 2)], results: [], total: rows.length, analysis: s.analysis, spec: s, facts: head + list };
 }
 
+async function expiringWelders(env: Env, s: Spec, now: string, to: string): Promise<Exact> {
+  const { sql, args } = whereOf({ ...s, status: 'valid', from: '', to: '', years: [] }, now);
+  const [n, r] = await env.DB.batch<any>([
+    env.DB.prepare(`SELECT COUNT(*) AS valid, COUNT(DISTINCT report_no) AS w, SUM(due_date BETWEEN ? AND ?) AS soon, SUM(due_date < ?) AS past FROM records WHERE ${sql}`).bind(now, to, now, ...args),
+    env.DB.prepare(`SELECT ${COLS('WQT')} FROM records WHERE ${sql} AND due_date BETWEEN ? AND ? ORDER BY due_date LIMIT 30`).bind(...args, now, to),
+  ]);
+  const t = n.results[0] || {};
+  const answer = `**${N(t.soon || 0)} welder qualifications** expire by ${nice(to)}. ${N(t.valid || 0)} qualifications of ${N(t.w || 0)} welders are marked valid${t.past ? `; ${N(t.past)} of them already have an expiry date in the past, so check their status` : ''}.${t.soon > 30 ? '\n\nThe first 30 are listed below by expiry date.' : ''}`;
+  return { answer, links: [{ label: 'Open the qualification matrix', to: '/r/WQT?year=all&fst=valid' }], results: r.results.map((x: any) => toHit(x, now)), total: t.soon || 0, analysis: false, spec: s, facts: answer };
+}
+
 /** The exact answer, or null when the question is not one the registers can answer directly. */
 export async function exactAnswer(env: Env, user: SessionUser, questions: string[], now = iso(new Date())): Promise<Exact | null> {
   const s = parseTurns(questions, now), Y = now.slice(0, 4);
@@ -320,9 +334,12 @@ export async function exactAnswer(env: Env, user: SessionUser, questions: string
   // The latest year is the default, as on the register pages; a work order is answered over all years.
   if (!s.years.length && !s.from && !s.all && !s.won && !NOYEAR.has(s.reg)) s.years = [Y];
   if (s.reg === 'WRR' && (!s.dim || s.wrr)) return welders(env, s, now);
-  const expiring = s.reg === 'CRT' && /expir|renew|due|valid/.test(questions[questions.length - 1].toLowerCase());
+  const expiring = (s.reg === 'CRT' || s.reg === 'WQT') && /expir|renew|due|valid/.test(questions[questions.length - 1].toLowerCase());
   if (expiring) { s.words = s.words.filter((w) => !/expir|renew|valid|soon|next/.test(w)); s.status = ''; }
 
+  // Welder qualifications: the ones that still count, expiring within 90 days unless a period is given.
+  if (expiring && s.reg === 'WQT') { const lim = iso(new Date(Date.parse(now) + 90 * 86400000)); return expiringWelders(env, s, now, s.from && s.to > now ? s.to : lim); }
+  if (s.reg === 'WQT' && s.status === 'active') s.status = 'valid';
   const { sql, args } = whereOf(s, now), all = whereOf(s, now, { status: true });
   const order = expiring ? 'due_date ASC' : s.status === 'overdue' ? `${D} ASC` : `${D} DESC, id DESC`;
   const dims = s.analysis && !s.dim ? ['process', 'location', 'issue', 'cause'].filter((d) => DIMS[d].cols[s.reg]) : s.dim && DIMS[s.dim].cols[s.reg] ? [s.dim] : [];
@@ -358,7 +375,7 @@ export async function exactAnswer(env: Env, user: SessionUser, questions: string
     else if (sts.length > 1 || sts[0]?.st !== 'No status') b.push(`- Status: ${sts.slice(0, 6).map((r) => `${N(r.n)} ${String(r.st).toLowerCase()}`).join(', ')}`);
   }
   if (s.rate && ['AUD', 'TRN'].includes(s.reg)) { const due = sts.reduce((a, r) => a + (r.due || 0), 0), dn = sts.reduce((a, r) => a + (r.duec || 0), 0); b.push(`- Completion: **${pct(dn, due)}** (${N(dn)} of ${N(due)} planned up to today)`); }
-  if (s.reg === 'TRN') { const t: any = res[0].results[0]; if (t?.s1) b.push(`- Participants: ${N(Math.round(t.s1))}; training time: ${N(Math.round(t.s2 || 0))} hours`); }
+  if (s.reg === 'TRN') { const t: any = res[0].results[0]; if (t?.s1) b.push(`- Participants: ${N(Math.round(t.s1))}${t.s2 >= 1 ? `; training time: ${N(Math.round(t.s2))} hours` : ""}`); }
   if (s.reg === 'RFI' && (s.rate || s.status === 'rejected')) { const g = (x: string) => sts.filter((r) => String(r.st).toLowerCase() === x).reduce((a, r) => a + r.n, 0); b.push(`- Rejection rate: **${pct(g('rejected'), base - g('cancelled'), 2)}** of ${N(base - g('cancelled'))} RFIs, cancelled ones left out (target ≤ 2%)`); }
   if (s.status === 'open' && base > total) b.push(`- That is ${pct(total, base)} of the ${N(base)} ${noun({ ...s, status: '' }, base)} ${sc}`);
   if (!s.type && s.reg === 'FND') b.push(`- Type: ${tally('t').map(([k, n]) => `${N(n)} ${(TYPE[k] || [k, k])[n === 1 ? 0 : 1]}`).join(', ')}`);

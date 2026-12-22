@@ -53,7 +53,7 @@ function isOverdue(cfg: RegisterConfig, r: Row): boolean {
 export default function RegisterPage() {
   const { code = '' } = useParams();
   const [sp, setSp] = useSearchParams();
-  const { can, toast, refreshRegisters } = useApp();
+  const { can, toast, refreshRegisters, registers } = useApp();
   const module = MODULE_OF_REGISTER[code] || 'findings';
   const [cfg, setCfg] = useState<RegisterConfig | null>(null);
   const [rows, setRows] = useState<Row[]>([]);
@@ -61,7 +61,10 @@ export default function RegisterPage() {
   const [q, setQ] = useState(sp.get('q') || '');
   // The latest year always opens first; another year or all years is used only when the address asks for it.
   const urlYear = sp.get('year');
-  const year = urlYear === null || urlYear === 'latest' ? String(CURRENT_YEAR) : urlYear === 'all' ? '' : urlYear;
+  // A register that has stopped (or has nothing yet this year) opens at its own latest year instead of an empty page.
+  const newest = registers.find((r) => r.code === code)?.latest;
+  const latest = newest && Number(newest) < CURRENT_YEAR - 1 ? newest : String(CURRENT_YEAR);
+  const year = urlYear === null || urlYear === 'latest' ? latest : urlYear === 'all' ? '' : urlYear;
   const [loadedYear, setLoadedYear] = useState<string | null>(null);
   const setYear = (y: string) => {
     const p = new URLSearchParams(sp); p.set('year', y || 'all'); p.delete('id'); setSf(null); setSp(p, { replace: true });

@@ -26,8 +26,20 @@ export interface SheetInfo { name: string; rows: number; headerRow: number; head
 export async function readWorkbook(file: File) {
   const X = await ExcelJS();
   const wb = new X.Workbook();
-  await wb.xlsx.load(await file.arrayBuffer());
-  return wb;
+  const buf = await file.arrayBuffer();
+  try { await wb.xlsx.load(buf); return wb; } catch (e) {
+    // The reader stops at a filter by colour, icon or top 10 left on in Excel. The filter is not data: open the file without it.
+    if (!/unexpected xml node/i.test(String((e as Error)?.message))) throw e;
+    const { unzipSync, zipSync, strFromU8, strToU8 } = await import('fflate');
+    const z = unzipSync(new Uint8Array(buf));
+    for (const p of Object.keys(z)) if (/^xl\/(worksheets|tables)\/[^/]+\.xml$/.test(p)) {
+      const x = strFromU8(z[p]), y = x.replace(/<filterColumn\b(?:[^>]*\/>|[\s\S]*?<\/filterColumn>)/g, '');
+      if (y !== x) z[p] = strToU8(y);
+    }
+    const again = new X.Workbook();
+    await again.xlsx.load(zipSync(z, { level: 0 }).buffer as ArrayBuffer);
+    return again;
+  }
 }
 
 // Find the header row: the row (within the first 12) that matches the most register labels.

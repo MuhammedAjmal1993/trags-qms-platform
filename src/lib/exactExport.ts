@@ -9,7 +9,7 @@ type Meta = { code: string; name: string; sheet: string; hr: number; last: strin
 type Data = Record<string, any>;
 
 /** Registers with a template of their own workbook. */
-export const EXACT = new Set(['AUD', 'FND', 'RSK', 'OPP', 'LLR', 'CFB', 'WRR', 'RFI', 'TRN', 'NFI', 'CRT', 'AWD']);
+export const EXACT = new Set(['AUD', 'FND', 'RSK', 'OPP', 'LLR', 'CFB', 'WRR', 'RFI', 'TRN', 'NFI', 'CRT', 'AWD', 'WQT', 'SIP', 'POR', 'DOS', 'CAI', 'KPR', 'SIN']);
 const MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 // Characters Excel does not accept in a cell are left out.
 const esc = (s: string) => s.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');

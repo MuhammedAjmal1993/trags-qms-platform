@@ -217,6 +217,13 @@ assistantRoutes.post('/assistant', async (c) => {
   if (signedIn && !procedural) {
     try { exact = await exactAnswer(c.env, user!, history.filter((m) => m.role === 'user').map((m) => m.content)); } catch (e) { console.error('assistant exact', e); }
     if (exact?.answer && !exact.analysis) return c.json({ answer: exact.answer, links: exact.links, results: exact.results, source: 'search' } satisfies Reply);
+    // The words of the question are in no record: show the closest records by meaning, and say so.
+    if (exact && !exact.answer && exact.spec.words.length) {
+      const reg = exact.spec.reg, near = EMBED_REGISTERS.includes(reg) ? await semanticRecords(c.env, user!, q, [reg], 8).catch(() => [] as SemHit[]) : [];
+      const words = exact.spec.words.join(' ');
+      if (near.length) return c.json({ answer: `No record contains the words “${words}” with these conditions. These ${near.length} are the closest in meaning, from all years; check whether they fit.`, links: exact.links, results: near.map((h, i) => ({ ...h, n: i + 1 })), source: 'search' } satisfies Reply);
+      return c.json({ answer: `No record contains the words “${words}” with these conditions. Try fewer words, or ask for “all years”.`, links: exact.links, results: [], source: 'search' } satisfies Reply);
+    }
     if (exact?.answer) return c.json({ answer: await withAnalysis(c.env, q, exact), links: exact.links, results: exact.results.slice(0, 12).map((r, i) => ({ ...r, n: i + 1 })), source: 'ai' } satisfies Reply);
   }
   if (fixed) return c.json(fixed);
