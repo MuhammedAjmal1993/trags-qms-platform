@@ -22,7 +22,7 @@
 // Usage: node sync-registers.mjs [--config sync.config.json] [--dry] [--force "02- Finding Register.xlsx"]
 //        [--skip "08- RFI Register.xlsx"]   leave this file for a later run
 //        [--list-due]                       only print the files that would sync today
-import { readFileSync, writeFileSync, existsSync, readdirSync, statSync, appendFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, renameSync, existsSync, readdirSync, statSync, appendFileSync, mkdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { join, dirname, resolve } from 'node:path';
 import type { RegisterConfig } from '../../shared/registers';
@@ -46,6 +46,9 @@ const here = dirname(confPath);
 const statePath = join(here, 'sync-state.json');
 const logPath = join(here, 'sync.log');
 const rowsPath = (code: string) => join(here, 'sync-rows', `${code}.json`);
+// Written beside the old file and then renamed, so that a power cut never leaves half a file.
+const save = (path: string, text: string) => { writeFileSync(`${path}.new`, text); renameSync(`${path}.new`, path); };
+const knownRows = (path: string): Known => { try { return JSON.parse(readFileSync(path, 'utf8')); } catch { return {}; } };
 const dryOnly = args.includes('--dry');
 const force = new Set(args.filter((_, i) => args[i - 1] === '--force'));
 const skip = new Set(args.filter((_, i) => args[i - 1] === '--skip'));
@@ -198,14 +201,14 @@ async function main() {
     if (read.length && !rows.length) { log(`HOLD  ${name} → ${code}: none of the ${read.length} rows could be used. Check the column headers.`); note(name, code, 'held', 'None of the rows could be used. Check the column headers.'); continue; }
 
     const info = { sheet: sheet.name, newest: newestEntry(code, rows, new Date().toISOString().slice(0, 10)), rows: rows.length, leftOut: skipped.noKey + skipped.olderKey + skipped.repeatedKey };
-    const known: Known = !force.has(name) && existsSync(rowsPath(code)) ? JSON.parse(readFileSync(rowsPath(code), 'utf8')) : {};
+    const known: Known = force.has(name) ? {} : knownRows(rowsPath(code));
     const picked = pickChanged(cfg, rows, known);
     const repeated = new Set(repeatedKeys);
     const gone = picked.gone.filter((k) => !repeated.has(k)); // a repeated key is still in the file
     const goneText = gone.length ? `${gone.length} row${gone.length > 1 ? 's are' : ' is'} no longer in the file (kept on the website): ${gone.slice(0, 5).join('; ')}${gone.length > 5 ? ' ...' : ''}.` : '';
     if (goneText) log(`NOTE  ${name} → ${code}: ${goneText}`);
     // Remembered only after the rows are on the website, so a failed upload sends them again.
-    const remember = () => { mkdirSync(join(here, 'sync-rows'), { recursive: true }); writeFileSync(rowsPath(code), JSON.stringify(picked.next)); };
+    const remember = () => { mkdirSync(join(here, 'sync-rows'), { recursive: true }); save(rowsPath(code), JSON.stringify(picked.next)); };
     const batches = chunkRows(cfg, picked.send, 200);
 
     // 1) Dry run: count only.
@@ -213,6 +216,8 @@ async function main() {
     const tot = { inserted: 0, updated: 0, unchanged: same, total: same };
     for (const batch of batches) {
       const r = await api(`/api/sync/${code}/bulk`, { rows: batch, file: name, matchBy: matchBy(code), dry: true });
+      // An older website matches by report number only and would add planned audits a second time.
+      if (matchBy(code) === 'uid-first' && r.matchBy !== 'uid-first') throw new Error('The website is an older version that cannot match these rows. Nothing was written.');
       for (const k of Object.keys(tot) as (keyof typeof tot)[]) tot[k] += r[k];
     }
     // A month of RFIs is far more than a day's, so monthly registers may have a wider limit.
@@ -259,7 +264,7 @@ async function main() {
       note(name, code, 'error', `${e.message || e} (${next})`);
     }
   }
-  if (!dryOnly) writeFileSync(statePath, JSON.stringify(state, null, 2));
+  if (!dryOnly) save(statePath, JSON.stringify(state, null, 2));
   if (!changed) log('No changed registers.');
   await send?.();
 }

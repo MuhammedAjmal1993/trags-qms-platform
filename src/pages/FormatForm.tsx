@@ -126,7 +126,7 @@ function Page({ id, rec, from }: { id: string; rec: number; from: string }) {
         <h2>{f.id} {f.title} <small>R{f.rev}</small> <span className={`chip ${FORMAT_CHIP[status]}`}>{STATUS_LABEL[status]}</span></h2>
       </div>
       <div className="ff-tools card no-print">
-        <label className="f ff-q">Form name or report number<input value={shown} maxLength={120} disabled={ro} placeholder="Taken from the report number" onChange={(e) => { setName(e.target.value); setDirty(true); nameRef.current = e.target.value; remember(); }} /></label>
+        <label className="f ff-q">Form name or report number<input value={shown} maxLength={120} disabled={ro || busy === 'save'} placeholder="Taken from the report number" onChange={(e) => { setName(e.target.value); setDirty(true); nameRef.current = e.target.value; remember(); }} /></label>
         <div className="acts">
           {!ro && !stopped && <button className="primary" disabled={!!busy || (!dirty && !!rec)} onClick={save}><Save size={15} aria-hidden /> {busy === 'save' ? 'Saving' : dirty || !rec ? 'Save' : 'Saved'}</button>}
           <button disabled={!!busy || stopped} onClick={file}><Download size={15} aria-hidden /> {busy === 'file' ? 'Preparing' : `Download ${f.kind}`}</button>
@@ -134,19 +134,19 @@ function Page({ id, rec, from }: { id: string; rec: number; from: string }) {
           {rec > 0 && !stopped && <Link className="btn" to={`/formats/${encodeURIComponent(id)}`}><FilePlus2 size={15} aria-hidden /> New</Link>}
           {rec > 0 && can('documents', 'delete') && <button disabled={!!busy} aria-label="Delete this saved form" title="Delete this saved form" onClick={() => setAsk(true)}><Trash2 size={15} aria-hidden /></button>}
         </div>
-        {saved.length > 0 && <label className="f">Saved forms<select value={rec || ''} onChange={(e) => nav(`/formats/${encodeURIComponent(id)}${e.target.value ? `?rec=${e.target.value}` : ''}`)}><option value="">{rec ? 'New form' : 'Open a saved form'}</option>{saved.map((r) => <option key={r.id} value={r.id}>{r.name || `Form ${r.id}`} ({dateOf(r.updated_at)})</option>)}</select></label>}
+        {saved.length > 0 && <label className="f">Saved forms<select value={rec || ''} disabled={busy === 'save'} onChange={(e) => nav(`/formats/${encodeURIComponent(id)}${e.target.value ? `?rec=${e.target.value}` : ''}`)}><option value="">{rec ? 'New form' : 'Open a saved form'}</option>{saved.map((r) => <option key={r.id} value={r.id}>{r.name || `Form ${r.id}`} ({dateOf(r.updated_at)})</option>)}</select></label>}
       </div>
       {status === 'DRAFT' && <p className="ff-note no-print">This format is a draft. The QA/QC Manager must approve it before it is used for project records.</p>}
       {status === 'WITHDRAWN' && <p className="ff-note no-print">This format is withdrawn. New forms cannot be started with it.</p>}
       {old && <p className="ff-note no-print">This form was started with revision R{meta!.revision}. The download uses the present revision R{f.rev}: check all entries.</p>}
-      {restored && <p className="ff-note info no-print">Entries you did not save are back on this form. <button className="sm" onClick={reset}>Discard them</button></p>}
+      {restored && <p className="ff-note info no-print">Entries you did not save are back on this form. <button className="sm" disabled={!!busy} onClick={reset}>Discard them</button></p>}
       {note && <p className="ff-note info no-print" role="status">{note}</p>}
       {(f.warn || hand.length > 0) && <details className="ff-warn no-print"><summary>Points to check in this format</summary><ul>{hand.length > 0 && <li>Write by hand in the downloaded file: {hand.join(', ')}.</li>}{f.warn?.map((w) => <li key={w}>{w}</li>)}</ul></details>}
       <div className="ff-view no-print">
         {form.sheets.length > 1 && <div className="tabs" role="tablist">{form.sheets.map((s, i) => <button key={s.name + i} role="tab" aria-selected={i === tab} className={i === tab ? 'on' : ''} onClick={() => setTab(i)}>{s.name}</button>)}</div>}
         <div className="seg" role="group" aria-label="View"><button aria-pressed={!list} className={list ? '' : 'on'} onClick={() => setList(false)}>TRAGS layout</button><button aria-pressed={list} className={list ? 'on' : ''} onClick={() => setList(true)}>List</button></div>
       </div>
-      <div ref={stage} className={list ? 'ff-fields card' : 'ff-stage'}>
+      <div ref={stage} inert={busy === 'save'} className={list ? 'ff-fields card' : 'ff-stage'}>
         <div className={list ? '' : 'ff-sheet'} style={list ? undefined : { zoom }} onInput={onInput} onClick={onClick} dangerouslySetInnerHTML={html} />
       </div>
       <p className="muted small no-print">The downloaded {f.kind} file is the controlled TRAGS format with your entries in it. Signatures stay blank and are signed on the document.</p>

@@ -12,7 +12,7 @@ import { REGISTERS } from '../../shared/registers';
 const FILE = '21_Inspection Log Register.xlsx';
 let dir: string, server: Server, site: string, program: string;
 let calls: { path: string; body: any }[] = [];
-let failWrites = false;
+let failWrites = false, oldSite = false;
 
 before(async () => {
   dir = mkdtempSync(join(tmpdir(), 'trags-sync-'));
@@ -24,7 +24,7 @@ before(async () => {
       if (q.url === '/api/sync/config') return answer(REGISTERS);
       if (q.url === '/api/sync-report/pending') return answer({ retry: false });
       calls.push({ path: q.url!, body });
-      if (/bulk$/.test(q.url!)) return failWrites && !body.dry ? answer({ error: 'broken' }, 400) : answer({ inserted: 0, updated: body.rows.length, unchanged: 0, total: body.rows.length });
+      if (/bulk$/.test(q.url!)) return failWrites && !body.dry ? answer({ error: 'broken' }, 400) : answer({ inserted: 0, updated: body.rows.length, unchanged: 0, total: body.rows.length, ...(oldSite ? {} : { matchBy: body.matchBy }) });
       answer({ ok: true });
     });
   });
@@ -116,4 +116,21 @@ test('a held or failed daily file is reported as held or failed, not as never up
   failWrites = false; await run(); assert.match((await run()).report.registers[0].result, /updated|no changes/);
   const wb = new ExcelJS.Workbook(); const ws = wb.addWorksheet('Data-2026'); ws.addRow(['Something', 'Else', 'Entirely']); ws.addRow([1, 2, 3]); writeFileSync(join(folder, FILE), Buffer.from(await wb.xlsx.writeBuffer()));
   const held = (await run()).report.registers[0]; assert.deepEqual([held.result, held.newest], ['held', '2026-11-20']);
+});
+
+test('a cut-off list of sent rows does not stop the register: all rows are compared again', async () => {
+  await start(); await register(three); await run();
+  writeFileSync(join(folder, 'sync-rows', 'NFI.json'), '{"N-1":"ab');
+  await register([three[0], ['N-2', 'Closed', '2026-11-20'], three[2]]);
+  const r = await run(); assert.doesNotMatch(r.out, /ERROR/); assert.deepEqual(r.written, ['N-1', 'N-2', 'N-3']);
+});
+test('an older website that cannot match audits by UID gets no audits', async () => {
+  await start(); const file = '01- Audit Plan Register.xlsx'; oldSite = true;
+  writeFileSync(join(folder, 'sync.config.json'), JSON.stringify({ site, folder, files: { [file]: 'AUD' } }));
+  const wb = new ExcelJS.Workbook(); const ws = wb.addWorksheet('Data-2026');
+  ws.addRow(['UID', 'Sub Category', 'Plan Date of Audit', 'Audit Report No.', 'Department/ Function/Process', 'Actual Date of Audit']);
+  ws.addRow(['002-01-26', 'Audit', new Date('2026-12-30'), null, 'Store', null]);
+  writeFileSync(join(folder, file), Buffer.from(await wb.xlsx.writeBuffer()));
+  const r = await run(); oldSite = false;
+  assert.match(r.out, /ERROR.*older version/); assert.equal(calls.filter((c) => /bulk$/.test(c.path) && !c.body.dry).length, 0);
 });

@@ -161,3 +161,52 @@ test('entries that may be cut in the file are named', () => {
   const go = (c: string) => roomy({}, { n: [['v', SHEET, c]] }, { n: LONG }, {}, { [SHEET]: one }).cut;
   assert.deepEqual(go('A1'), ['n']); assert.deepEqual(go('A2'), []);
 });
+
+// The number formats of the real blanks: what Excel shows must be what was typed.
+const FMT = ['General', '0', '0%', '0.00%', '0.0', '#,##0', '0.00;-0.00;;@', '# ?/?'];
+const numStyles = `<styleSheet ${X}><numFmts count="3"><numFmt numFmtId="164" formatCode="0.0"/><numFmt numFmtId="165" formatCode="0.00;-0.00;;@"/><numFmt numFmtId="170" formatCode="# ?/?"/></numFmts><cellXfs count="8">${[0, 1, 9, 10, 164, 3, 165, 170].map((n) => `<xf numFmtId="${n}" fontId="0" borderId="2" xfId="0"/>`).join('')}</cellXfs></styleSheet>`;
+const typed = (format: string, v: string) => {
+  const s = `<worksheet ${X}><cols><col min="1" max="4" width="20"/></cols><sheetData><row r="1"><c r="A1" s="${FMT.indexOf(format)}"/></row></sheetData></worksheet>`;
+  const r = run(xl({ [SHEET]: s, 'xl/styles.xml': numStyles }), def({ n: [['v', SHEET, 'A1']] }), { n: v }), st = r.get('xl/styles.xml');
+  const c = r.get(SHEET).match(/<c r="A1" s="(\d+)"[^>]*>(.*?)<\/c>/)!, xfs = st.match(/<cellXfs[\s\S]*<\/cellXfs>/)![0].match(/<xf\b[^>]*>/g)!, xf = xfs[+c[1]], id = xf.match(/numFmtId="(\d+)"/)![1];
+  assert.equal(Number(st.match(/<cellXfs count="(\d+)"/)![1]), xfs.length); assert.equal(Number(st.match(/<numFmts count="(\d+)"/)![1]), st.match(/<numFmt\b/g)!.length);
+  assert.match(xf, /borderId="2"/, 'the cell keeps its border and letters');
+  return { v: c[2].replace(/<\/?v>/g, ''), format: st.match(new RegExp(`numFmtId="${id}" formatCode="([^"]*)"`))?.[1] ?? id, same: st === numStyles };
+};
+test('a percentage is typed as a person reads it: 65 stays 65%', () => {
+  assert.deepEqual(typed('0%', '65'), { v: '0.65', format: '9', same: true });
+  assert.deepEqual(typed('0.00%', '2.5'), { v: '0.025', format: '10', same: true });
+  assert.deepEqual(typed('0%', '2.5'), { v: '0.025', format: '0.0%', same: false });
+});
+test('decimals are never rounded away by the format of the cell', () => {
+  assert.deepEqual(typed('0', '12'), { v: '12', format: '1', same: true });
+  assert.deepEqual(typed('0', '12.5'), { v: '12.5', format: '0.0', same: false });
+  assert.deepEqual(typed('#,##0', '1234.75'), { v: '1234.75', format: '2', same: false });
+  assert.deepEqual(typed('0.0', '8.25'), { v: '8.25', format: '2', same: false });
+});
+test('clause 8.10 does not become 8.1, and a long number is not shown as 1.2E+11', () => {
+  assert.deepEqual(typed('General', '8.10'), { v: '8.10', format: '2', same: false });
+  assert.deepEqual(typed('General', '8.1'), { v: '8.1', format: '0', same: true });
+  assert.deepEqual(typed('General', '123456789012'), { v: '123456789012', format: '1', same: false });
+});
+test('a zero is shown also where the format hides it; fractions show the typed number', () => {
+  assert.deepEqual(typed('0.00;-0.00;;@', '0'), { v: '0', format: '1', same: false });
+  assert.deepEqual(typed('0.00;-0.00;;@', '-3.5'), { v: '-3.5', format: '165'.replace('165', '0.00;-0.00;;@'), same: true });
+  assert.deepEqual(typed('# ?/?', '1.3'), { v: '1.3', format: '0.0', same: false });
+});
+test('in a narrow cell Excel cannot round a number: it is a text, or keeps its decimals where the sheet calculates', () => {
+  const go = (v: string, more = '', view = '', st = 0, w = 4) => { const s = `<worksheet ${X}>${view}<cols><col min="1" max="4" width="${w}"/></cols><sheetData><row r="1"><c r="A1" s="${st}"/>${more}</row></sheetData></worksheet>`; const r = run(xl({ [SHEET]: s, 'xl/styles.xml': numStyles }), def({ n: [['v', SHEET, 'A1']] }), { n: v }); return { c: r.get(SHEET).match(/<c r="A1".*?<\/c>/)![0], st: r.get('xl/styles.xml'), cut: r.cut }; };
+  assert.match(go('12.5').c, /t="inlineStr".*>12\.5</); assert.match(go('2.5', '', '', 2).c, /t="inlineStr".*>2\.5%</);
+  const f = go('12.5', '<c r="B1"><f>A1*2</f></c>'); assert.match(f.c, /<v>12\.5<\/v>/); assert.doesNotMatch(f.c, /s="0"/); assert.match(f.st, /formatCode="0\.0"/); assert.deepEqual(f.cut, ['n']);
+  assert.match(go('12.5', '', '', 0, 12).c, /<c r="A1" s="0"><v>12\.5</);
+  assert.match(go('0', '', '<sheetViews><sheetView showZeros="0" workbookViewId="0"/></sheetViews>', 0, 12).c, /t="inlineStr".*>0</);
+  assert.match(go('1234567', '', '', 5, 9).c, /t="inlineStr".*>1234567</, 'the format adds two commas');
+});
+test('in a cell printed sideways the row height counts, not the column width', () => {
+  const go = (ht: number) => run(xl({ [SHEET]: `<worksheet ${X}><cols><col min="1" max="1" width="30"/></cols><sheetData><row r="1" ht="${ht}"><c r="A1" s="0"/></row></sheetData></worksheet>`, 'xl/styles.xml': numStyles.replace('<xf numFmtId="0" fontId="0" borderId="2" xfId="0"/>', '<xf numFmtId="0" fontId="0" borderId="2" xfId="0"><alignment textRotation="90"/></xf>') }), def({ n: [['v', SHEET, 'A1']] }), { n: '1234.56' }).get(SHEET);
+  assert.match(go(20), /t="inlineStr"/); assert.match(go(120), /<v>1234\.56</);
+});
+test('a number that is wider than its cell is named', () => {
+  const s = `<worksheet ${X}><cols><col min="1" max="4" width="3"/></cols><sheetData><row r="1"><c r="A1"/></row></sheetData></worksheet>`;
+  assert.deepEqual(roomy({}, { n: [['v', SHEET, 'A1']] }, { n: '1234567' }, {}, { [SHEET]: s }).cut, ['n']);
+});

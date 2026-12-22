@@ -21,9 +21,9 @@ docRoutes.get('/files', async (c) => {
   const user = c.get('user');
   const area = key.split('/')[0];
   let ok = false;
-  if (area === 'documents' || area === 'templates' || area === 'plans' || area === 'signoffs') ok = can(user, 'documents', 'view') || can(user, 'plans', 'view');
+  if (area === 'templates' && can(user, 'reports', 'view') && (await c.env.DB.prepare("SELECT 1 AS x FROM templates WHERE code = 'MONTHLY' AND r2_key = ?").bind(key).first())) ok = true;
+  else if (area === 'documents' || area === 'templates' || area === 'plans' || area === 'signoffs') ok = can(user, 'documents', 'view') || can(user, 'plans', 'view');
   else if (area === 'reports') ok = can(user, 'reports', 'view');
-  else if (area === 'templates' && can(user, 'reports', 'view') && (await c.env.DB.prepare("SELECT 1 AS x FROM templates WHERE code = 'MONTHLY' AND r2_key = ?").bind(key).first())) ok = true;
   else if (area === 'uploads') ok = can(user, 'ingest', 'view');
   else if (area === 'submissions' || area === 'public') ok = true;
   else if (area === 'attachments') ok = can(user, MODULE_OF_REGISTER[key.split('/')[1]] || 'findings', 'view');

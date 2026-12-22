@@ -6,7 +6,7 @@ import { importStep } from './importer';
 import { getCookie } from 'hono/cookie';
 import { type AppEnv, HttpError } from './lib';
 import { ensureSchema } from './core';
-import { bumpVersion } from './cache';
+import { bumpVersion, changesData } from './cache';
 import { publicRoutes } from './routes/public';
 import { authRoutes, loadSession, SESSION_COOKIE } from './routes/auth';
 import { adminRoutes } from './routes/admin';
@@ -44,7 +44,7 @@ app.use('/api/*', async (c, next) => {
   c.header('X-Content-Type-Options', 'nosniff');
   await next();
   // Any successful data change invalidates cached dashboards.
-  if (!['GET', 'HEAD', 'OPTIONS'].includes(c.req.method) && c.res.status < 400 && !c.req.path.startsWith('/api/auth') && c.req.path !== '/api/public/assistant') await bumpVersion(c.env);
+  if (changesData(c.req.method, c.req.path, c.res.status)) await bumpVersion(c.env);
 });
 
 app.route('/api/public', publicRoutes);

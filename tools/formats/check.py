@@ -1,14 +1,20 @@
 """Reads the filled formats back with a second program and compares them with the controlled files.
-Usage: python -X utf8 tools/formats/check.py "<Revised-Draft folder>" <pack folder> <filled folder>
+Usage: python -X utf8 tools/formats/check.py "<Revised-Draft folder>" <pack folder> <filled folder> [numbers]
 Checks: every value stands in its own place; no other text, formula, style, merge or part of the file has changed."""
 import sys, os, re, json, zipfile, collections, concurrent.futures as cf
+from decimal import Decimal
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from lxml import etree
 import addresses as a
 TICKS = '✓þ'
 
 
-def shown(f, i): return {'check': '✓', 'date': '22-Dec-2026', 'number': str(1000 + i)}.get(f['type'], f'v{i}')
+NUMS = ['12.5', '8.10', '65', '0', '123456789012', '1234.56', '-3.5'] if sys.argv[4:] == ['numbers'] else None
+
+
+def shown(f, i):
+    if NUMS and f['type'] not in ('check', 'date', 'signature'): return NUMS[i % 7]
+    return {'check': '✓', 'date': '22-Dec-2026', 'number': str(1000 + i)}.get(f['type'], f'v{i}')
 
 
 def cells(z, part, strings):
@@ -20,6 +26,21 @@ def cells(z, part, strings):
     for e in root:
         if e.tag != a.S + 'sheetData': other.append(etree.tostring(e))
     return out, other, [(r.get('r'), r.get('hidden'), r.get('s')) for r in root.iter(a.S + 'row')]
+
+
+def styles(A, Z):
+    """The filled file may add copies of cell styles that differ in the number format only. Returns new style -> old styles, and the formats of all."""
+    if 'xl/styles.xml' not in A.namelist(): return {}, []
+    ra, rz = etree.fromstring(A.read('xl/styles.xml')), etree.fromstring(Z.read('xl/styles.xml'))
+    def key(x): return (tuple(sorted((k, v) for k, v in x.attrib.items() if k not in ('numFmtId', 'applyNumberFormat'))), b''.join(etree.tostring(c) for c in x))
+    xa, xz = list(ra.find(a.S + 'cellXfs')), list(rz.find(a.S + 'cellXfs')); fm = {n.get('numFmtId'): n.get('formatCode') for n in rz.iter(a.S + 'numFmt')}
+    assert [etree.tostring(x) for x in xa] == [etree.tostring(x) for x in xz[:len(xa)]], 'old styles changed'
+    for r in (ra, rz):
+        for t in ('cellXfs', 'numFmts'):
+            e = r.find(a.S + t)
+            if e is not None: r.remove(e)
+    assert etree.tostring(ra) == etree.tostring(rz), 'styles file changed'
+    return {str(i): {str(j) for j, y in enumerate(xa) if key(y) == key(x)} for i, x in enumerate(xz) if i >= len(xa)}, [fm.get(x.get('numFmtId'), {'9': '0%', '10': '0.00%'}.get(x.get('numFmtId'), '')) for x in xz]
 
 
 def joined(other, d, part):
@@ -39,7 +60,7 @@ def one(j):
         A = zipfile.ZipFile(f"{root}/{m['kind']}/{m['file']}"); Z = zipfile.ZipFile(f"{out}/{m['id']}.{m['ext']}")
         if set(A.namelist()) != set(Z.namelist()): bad.append(f'parts differ: {set(A.namelist()) ^ set(Z.namelist())}')
         diff = [p for p in A.namelist() if p in Z.namelist() and A.read(p) != Z.read(p)]
-        use = {str(x) for v in d['map'].values() for q in v for x in q[1:3]} | {'xl/workbook.xml'}
+        use = {str(x) for v in d['map'].values() for q in v for x in q[1:3]} | {'xl/workbook.xml', 'xl/styles.xml'}
         for p in diff:
             if p not in use: bad.append('changed without reason: ' + p)
             if not p.endswith('.vml'): etree.fromstring(Z.read(p))
@@ -49,7 +70,7 @@ def one(j):
             for q in d['map'].get(f['key'], []):
                 if f['type'] != 'signature': want[(q[1], q[2]) if q[0] not in 'cs' else (q[0], *q[1:])].append((q, f, i))
         if m['kind'] == 'Excel':
-            sa, sz = S(A), S(Z)
+            sa, sz = S(A), S(Z); copy, code = styles(A, Z)
             for part in {k[0] for k in want if k[0] not in ('c', 's')}:
                 x, ox, rx = cells(A, part, sa); y, oy, ry = cells(Z, part, sz)
                 ox, oy = joined(ox, d, part), joined(oy, d, part)
@@ -58,13 +79,15 @@ def one(j):
                 for ref in set(x) | set(y):
                     w = want.get((part, ref)); p, q = x.get(ref, (None, None, None)), y.get(ref)
                     if q is None: bad.append(f'{ref} lost'); continue
-                    if p[1] != q[1] or p[2] != q[2]: bad.append(f'{ref} style or formula changed')
+                    if (p[1] != q[1] and not (w and (p[1] or '0') in copy.get(q[1], ()))) or p[2] != q[2]: bad.append(f'{ref} style or formula changed')
                     if not w:
                         if p != q: bad.append(f'{ref} changed: {p[0]!r} -> {q[0]!r}')
                         continue
                     if p[2] is not None: continue
                     for (k, f, i) in w:
                         n += 1; s = shown(f, i); v = q[0] or ''
+                        if k[0] == 'v' and re.fullmatch(r'-?[\d.]+(e-?\d+)?', v) and '%' in re.sub(r'"[^"]*"', '', code[int(q[1] or 0)]) and re.fullmatch(r'-?[\d.]+', s) and Decimal(v) * 100 == Decimal(s): v = s
+                        if k[0] == 'v' and v == s + '%' and '%' in code[int(q[1] or 0)]: v = s
                         ok = {'v': v == s or (f['type'] == 'date' and v == '46378'), 't': v == '✓', 'w': v == 'þ', 'l': v.startswith(p[0] or '') and s in v[len(p[0] or ''):], 'u': s in v}[k[0]]
                         if not ok: bad.append(f'{ref} {f["key"]}: {v!r}, expected {s!r}')
             for k, w in want.items():

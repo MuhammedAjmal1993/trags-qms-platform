@@ -42,9 +42,10 @@ syncRoutes.post('/:code/bulk', async (c) => {
   const cfg = await getConfig(c.env, code);
   const body = await c.req.json<{ rows: Record<string, unknown>[]; file?: string; dry?: boolean; matchBy?: string }>();
   const rows = Array.isArray(body.rows) ? body.rows.slice(0, 200) : [];
-  const res = await bulkUpsert(c.env, cfg, rows, 'upsert', SYNC_USER, null, undefined, body.matchBy === 'uid-first' ? 'uid-first' : 'key', !!body.dry);
+  const matchBy = body.matchBy === 'uid-first' ? 'uid-first' : 'key';
+  const res = await bulkUpsert(c.env, cfg, rows, 'upsert', SYNC_USER, null, undefined, matchBy, !!body.dry);
   if (!body.dry) await audit(c, 'sync.bulk', code, { file: body.file, ...res });
-  return c.json(res);
+  return c.json({ ...res, matchBy }); // the program stops when the rows were not matched the way it asked for
 });
 
 // Finish a register: recompute Audit Plan finding counts (same as the Upload Center), and record the run.

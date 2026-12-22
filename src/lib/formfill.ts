@@ -37,10 +37,21 @@ export function fillParts(src: Record<string, Uint8Array>, def: FillDef, values:
   const get = (p: string) => { if (!text.has(p)) { if (!src[p]) throw new Error(`The stored format is incomplete (${p}).`); text.set(p, strFromU8(src[p])); } return text.get(p)!; };
   const items = wanted(def, values);
   const set = (p: string, t: string) => void text.set(p, t);
-  if (def.kind === 'Excel') excel(items, get, set, notPlaced, grown, (p) => !!src[p], def, cut); else word(items, get, set);
+  if (def.kind === 'Excel') excel(items, get, set, notPlaced, grown, (p) => !!src[p], def, cut, () => Object.keys(src).filter((p) => /^xl\/worksheets\/[^/]+\.xml$/.test(p))); else word(items, get, set);
   for (const [p, t] of text) if (t !== strFromU8(src[p])) parts[p] = strToU8(t);
   return { parts, notPlaced: [...notPlaced], grown: [...grown], cut: [...cut] };
 }
+/** True when a cell with this number format shows the typed number itself: not rounded, hidden, or as a fraction. */
+export function showsAsTyped(code: string, v: string): boolean {
+  const dec = v.split('.')[1]?.length ?? 0;
+  if (!code || /^general$/i.test(code)) return String(Number(v)) === v && v.length <= 11;
+  const parts = code.replace(/"[^"]*"|\\.|\[[^\]]*\]|_.|\*./g, '').split(';'), n = Number(v);
+  const p = n < 0 && parts.length > 1 ? parts[1] : n === 0 && parts.length > 2 ? parts[2] : parts[0];
+  if (!/[0#?]/.test(p) || /[/@eymdhs]|general/i.test(p) || /,\s*(%|$|\.)/.test(p.trim())) return false;
+  const [whole, rest = ''] = p.split('.'), places = rest.replace(/[^0#?]/g, '');
+  return places.length >= dec && !(/0$/.test(v) && dec > (places.match(/0/g)?.length ?? 0)) && !(n === 0 && !/0/.test(whole + places));
+}
+const NUM: Record<string, string> = { 1: '0', 2: '0.00', 3: '#,##0', 4: '#,##0.00', 9: '0%', 10: '0.00%', 11: '0.00E+00', 12: '# ?/?', 13: '# ??/??', 37: '#,##0', 38: '#,##0', 39: '#,##0.00', 40: '#,##0.00', 41: '#,##0', 42: '#,##0', 43: '#,##0.00', 44: '#,##0.00', 45: 'mm:ss', 46: 'h:mm:ss', 47: 'mm:ss', 48: '0.0E+0' };
 type Get = (p: string) => string;
 type Set_ = (p: string, t: string) => void;
 type Items = ReturnType<typeof wanted>;
@@ -51,7 +62,7 @@ const T = /<t(?:\s[^>]*)?>([\s\S]*?)<\/t>|<t\s*\/>/g;
 const plain = (si: string) => [...si.replace(/<rPh\b[\s\S]*?<\/rPh>/g, '').matchAll(T)].map((m) => unesc(m[1] ?? '')).join('');
 const tEl = (s: string) => `<t xml:space="preserve">${esc(s)}</t>`;
 
-function excel(items: Items, get: Get, set: Set_, notPlaced: Set<string>, grown: Set<string>, has: (p: string) => boolean, def: Pick<FillDef, 'wide' | 'fit'>, cut: Set<string>) {
+function excel(items: Items, get: Get, set: Set_, notPlaced: Set<string>, grown: Set<string>, has: (p: string) => boolean, def: Pick<FillDef, 'wide' | 'fit'>, cut: Set<string>, sheets: () => string[]) {
   const byPart = new Map<string, Map<string, { f: FillField; v: string | boolean; a: Addr }[]>>();
   const ticks: { v: boolean; a: Addr }[] = [];
   const put = (part: string, cell: string, e: { f: FillField; v: string | boolean; a: Addr }) => { const m = byPart.get(part) ?? new Map(); byPart.set(part, m); m.set(cell, [...(m.get(cell) ?? []), e]); };
@@ -72,12 +83,38 @@ function excel(items: Items, get: Get, set: Set_, notPlaced: Set<string>, grown:
   const style = (s?: string) => {
     const xf = xfs[+(s ?? 0)] ?? '', id = attr(xf.match(/^<xf\b[^>]*>/)?.[0] ?? '', 'numFmtId') ?? '0', code = (custom.get(id) ?? '').replace(/"[^"]*"|\\.|\[[^\]]*\]/g, '');
     const known: Record<string, number> = { 14: 10, 15: 9, 16: 6, 17: 6, 22: 16 };
-    return { chars: known[id] ?? Math.max(6, (custom.get(id) ?? '').split(';')[0].replace(/\[[^\]]*\]|[\\"@]/g, '').replace(/m{4,}/gi, 'mmmmmmmmm').replace(/d{4,}/gi, 'ddddddddd').length), date: (+id >= 14 && +id <= 22) || /[dmy]/i.test(code), text: id === '49' || code === '@', wrap: /wrapText="(1|true)"/.test(xf), size: sizes[+(attr(xf.match(/^<xf\b[^>]*>/)?.[0] ?? '', 'fontId') ?? 0)] ?? 11, font: fonts[+(attr(xf.match(/^<xf\b[^>]*>/)?.[0] ?? '', 'fontId') ?? 0)] ?? 'Arial' };
+    return { chars: known[id] ?? Math.max(6, (custom.get(id) ?? '').split(';')[0].replace(/\[[^\]]*\]|[\\"@]/g, '').replace(/m{4,}/gi, 'mmmmmmmmm').replace(/d{4,}/gi, 'ddddddddd').length), date: (+id >= 14 && +id <= 22) || /[dmy]/i.test(code), text: id === '49' || code === '@', wrap: /wrapText="(1|true)"/.test(xf), size: sizes[+(attr(xf.match(/^<xf\b[^>]*>/)?.[0] ?? '', 'fontId') ?? 0)] ?? 11, side: /\stextRotation="(?!0")\d+"/.test(xf), font: fonts[+(attr(xf.match(/^<xf\b[^>]*>/)?.[0] ?? '', 'fontId') ?? 0)] ?? 'Arial' };
+  };
+  // A typed number stays a number, so that Excel can calculate with it. Where the format of the cell would show another
+  // number (12.5 as 13, clause 8.10 as 8.1), the cell gets a copy of its style with the right number of decimals.
+  const added: string[] = [], newFormats: string[] = [], copies = new Map<string, string>();
+  let sums: boolean | undefined; // does any sheet of the file calculate?
+  const calculates = () => (sums ??= sheets().some((p) => /<f[\s>/]/.test(get(p))));
+  const number = (v: string, s: string | undefined, room: number, size: number, zeros: boolean): { s?: string; v: string; text?: string; tight?: boolean } | null => {
+    const xf = xfs[+(s ?? 0)]; if (!xf) return null;
+    const id = attr(xf.match(/^<xf\b[^>]*>/)![0], 'numFmtId') ?? '0', code = custom.get(id) ?? NUM[id] ?? '', pct = code.replace(/"[^"]*"|\\./g, '').includes('%');
+    const val = pct ? String(Number(`${v}e-2`)) : v;
+    const own = showsAsTyped(code, v), dec = v.split('.')[1]?.length ?? 0;
+    const [whole, rest = ''] = code.replace(/"[^"]*"|\\./g, '').split(';')[0].split('.'), n = v.split('.')[0].length;
+    const long = n + (own && whole.includes(',') ? Math.floor((n - 1) / 3) : 0) + Math.max(dec, own ? (rest.match(/0/g)?.length ?? 0) : 0) + (dec || (own && /0/.test(rest)) ? 1 : 0) + (pct ? 1 : 0);
+    // Column widths are counted in letters of the first font of the file. Too narrow, Excel rounds or shows ####.
+    const need = (wider: number) => (long * wider + 1) * size / (sizes[0] || 11) > room, tight = need(1.25); // 1.25: bold and wide letters
+    if ((!zeros && Number(v) === 0) || (tight && !calculates())) return { s, v: val, text: pct ? `${v}%` : v, tight };
+    if (own && !(dec && need(1.8) && (!code || /general/i.test(code)))) return { s, v: val, tight };
+    const want = `0${dec ? `.${'0'.repeat(dec)}` : ''}${pct ? '%' : ''}`, known = `${s ?? 0}|${want}`;
+    if (!copies.has(known)) {
+      let fmt = Object.entries({ 1: '0', 2: '0.00', 9: '0%', 10: '0.00%' }).find((x) => x[1] === want)?.[0] ?? [...custom].find((x) => x[1] === want)?.[0];
+      if (!fmt) { fmt = String(Math.max(199, ...[...custom.keys()].map(Number)) + 1); custom.set(fmt, want); newFormats.push(`<numFmt numFmtId="${fmt}" formatCode="${want}"/>`); }
+      added.push(xf.replace(/^<xf\b[^>]*>/, (t) => setAttr(setAttr(t, 'numFmtId', fmt!), 'applyNumberFormat', '1')));
+      copies.set(known, String(xfs.length + added.length - 1));
+    }
+    return { s: copies.get(known), v: val, tight };
   };
   let changed = false;
   for (const [part, cells] of byPart) {
     let xml = get(part);
     const cols = [...(xml.match(/<cols>[\s\S]*?<\/cols>/)?.[0] ?? '').matchAll(/<col\b[^>]*>/g)].map((m) => ({ a: +attr(m[0], 'min')!, b: +attr(m[0], 'max')!, w: attr(m[0], 'hidden') === '1' ? 0 : +(attr(m[0], 'width') ?? 9.14) }));
+    const zeros = !/<sheetView\b[^>]*\sshowZeros="(0|false)"/.test(xml);
     const fmt = xml.match(/<sheetFormatPr\b[^>]*>/)?.[0] ?? '', dw = +(attr(fmt, 'defaultColWidth') ?? 9.14), dh = +(attr(fmt, 'defaultRowHeight') ?? 15);
     const width = (c: number) => cols.find((x) => c >= x.a && c <= x.b)?.w ?? dw;
     const merges = new Map([...xml.matchAll(/<mergeCell ref="([A-Z]+\d+):([A-Z]+\d+)"/g)].map((m) => [m[1], split(m[2])]));
@@ -113,10 +150,16 @@ function excel(items: Items, get: Get, set: Set_, notPlaced: Set<string>, grown:
           out = `${c0} t="inlineStr"><is>${runs ? runs.join('') : `<r>${tEl(label)}</r>`}<r>${font}${tEl(gap + val)}</r></is></c>`;
         } else out = runs ? `${c0} t="inlineStr"><is>${runs.join('')}<r>${rpr}${tEl(gap + val)}</r></is></c>` : `${c0} t="inlineStr"><is>${tEl(label + gap + val)}</is></c>`; shown = label + gap + val;
       } else {
-        const v = e.v; shown = kind === 'w' ? 'þ' : v === true ? TICK : str(e.f, v);
+        const v = e.v; let num: ReturnType<typeof number> = null, room = span(cell);
+        // Printed sideways, the height counts: about 6 points a letter.
+        if (look.side) { room = 0; for (let r = p.r; r <= (merges.get(cell) ?? p).r; r++) room += height(r) / 6; }
+        shown = kind === 'w' ? 'þ' : v === true ? TICK : str(e.f, v);
         const iso = e.f.type === 'date' && /^\d{4}-\d\d-\d\d$/.test(String(v));
         if (iso && look.date && (look.chars + 1) * look.size / 11 <= span(cell)) out = `${c0}><v>${Math.round(Date.parse(`${v}T00:00:00Z`) / 864e5) + 25569}</v></c>`;
-        else if (typeof v === 'string' && kind === 'v' && !iso && !look.text && !look.date && /^-?(0|[1-9]\d{0,14})(\.\d{1,10})?$/.test(v.trim())) out = `${c0}><v>${v.trim()}</v></c>`;
+        else if (typeof v === 'string' && kind === 'v' && !iso && !look.text && !look.date && /^-?(0|[1-9]\d{0,14})(\.\d{1,10})?$/.test(v.trim()) && (num = number(v.trim(), s, room, look.size, zeros))) {
+          if (num.text) { shown = num.text; out = `${c0} t="inlineStr"><is>${tEl(shown)}</is></c>`; } else out = `<c r="${cell}"${num.s !== undefined ? ` s="${num.s}"` : ''}><v>${num.v}</v></c>`;
+          if (num.tight && (!num.text || shown.length * look.size / (sizes[0] || 11) > room)) cut.add(e.f.key);
+        }
         else out = `${c0} t="inlineStr"><is>${tEl(shown)}</is></c>`;
       }
       if (old) row = row.replace(old, () => out);
@@ -155,6 +198,12 @@ function excel(items: Items, get: Get, set: Set_, notPlaced: Set<string>, grown:
       else { const end = xml.indexOf('</sheetData>') + 12, k = xml.slice(end).search(/<(phoneticPr|conditionalFormatting|dataValidations|hyperlinks|printOptions|pageMargins|pageSetup|headerFooter|rowBreaks|colBreaks|customProperties|cellWatches|ignoredErrors|smartTags|drawing|legacyDrawing|legacyDrawingHF|picture|oleObjects|controls|webPublishItems|tableParts|extLst)\b|<mc:AlternateContent|<\/worksheet>/); xml = `${xml.slice(0, end + k)}<mergeCells count="${joined.length}">${add}</mergeCells>${xml.slice(end + k)}`; }
     }
     set(part, xml);
+  }
+  if (added.length) {
+    let t = st.replace(/<cellXfs\b[^>]*>/, (x) => setAttr(x, 'count', String(xfs.length + added.length))).replace('</cellXfs>', () => `${added.join('')}</cellXfs>`);
+    if (newFormats.length) t = /<numFmts\b[^>]*>[\s\S]*?<\/numFmts>/.test(t) ? t.replace(/<numFmts\b[^>]*>/, (x) => setAttr(x, 'count', String((t.match(/<numFmt\b/g) ?? []).length + newFormats.length))).replace('</numFmts>', () => `${newFormats.join('')}</numFmts>`)
+      : t.replace(/<styleSheet\b[^>]*>/, (x) => `${x}<numFmts count="${newFormats.length}">${newFormats.join('')}</numFmts>`);
+    set('xl/styles.xml', t);
   }
   if (changed) {
     const b = get('xl/workbook.xml');
