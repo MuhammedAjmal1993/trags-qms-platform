@@ -1,6 +1,6 @@
 # TRAGS Quality Platform: Redesign Proposal
 
-22-Dec-2026. For approval. Nothing in this proposal is built yet.
+22-Dec-2026. **Approved by the user on 22-Dec-2026** with the recommendations of section 11. Still open: the PQP approver (needed in stage 7).
 
 It extends the approved app design (`2026-12-22-qms-app-design.md`). That design stays valid; section 12 here replaces its build order.
 
@@ -55,7 +55,7 @@ It extends the approved app design (`2026-12-22-qms-app-design.md`). That design
 
 ## 4. Two tracks
 
-Each record belongs to one track. It is chosen once, when the record is created, and follows from the WON (1010010 = corporate).
+Each record belongs to one track. **Corrected after approval:** the track comes from the column Primary Category (QMS / PROJECT) of the register, not from the WON. In the present data, 182 QMS audits and 218 QMS findings carry a project WON, because a QMS audit can take place at a project. Only where a register has no such column does the WON decide (1010010 = corporate). Where neither exists, the record shows "Track not set"; nothing is guessed.
 
 | | Corporate QMS | Project |
 |---|---|---|
