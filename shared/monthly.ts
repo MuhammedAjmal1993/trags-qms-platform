@@ -73,9 +73,12 @@ export function monthlyReport(input: MonthlyInput): MonthlyReport {
   const cancelled = (r: Row) => /^cancel/i.test(str(r.status));
 
   // ---- Audits, surveillances, walkabouts ----
-  const aPlan = rows.AUD.filter((r) => !cancelled(r) && (day(r.plan_date).startsWith(month) || planned.has(r.id)));
-  const aDone = rows.AUD.filter((r) => !cancelled(r) && inMonth(r.actual_date));
+  // Planned = held in the month + in the plan and still open, as in the issued reports (17 = 10 held + 7 deferred).
+  // An activity held before the month belongs to the earlier month; one held from an older plan counts as added.
   const notHeld = (r: Row) => !day(r.actual_date) || day(r.actual_date).slice(0, 7) > month || day(r.actual_date) > cutoff;
+  const open = (r: Row) => (day(r.plan_date).startsWith(month) || planned.has(r.id)) && notHeld(r);
+  const inPlan = (r: Row) => !cancelled(r) && (inMonth(r.actual_date) || open(r));
+  const aPlan = rows.AUD.filter(inPlan), aDone = rows.AUD.filter((r) => !cancelled(r) && inMonth(r.actual_date));
   count('audits.planned', 'AUD', aPlan); count('audits.conducted', 'AUD', aDone); count('audits.pending', 'AUD', aPlan.filter(notHeld));
   fig('audits.completion', 'AUD', ratio(aDone.length, aPlan.length), aDone);
   for (const k of ['surveillance', 'audit', 'qwa', 'other']) {
@@ -114,7 +117,7 @@ export function monthlyReport(input: MonthlyInput): MonthlyReport {
   fig('findings.change', 'FND', before ? (lists.trend[5].value - before) / before : null, issued(last));
 
   // ---- Training ----
-  const tPlan = rows.TRN.filter((r) => !cancelled(r) && (day(r.plan_date).startsWith(month) || planned.has(r.id)));
+  const tPlan = rows.TRN.filter(inPlan);
   const tDone = rows.TRN.filter((r) => !cancelled(r) && inMonth(r.actual_date));
   const people = sum(tDone, (r) => num(r.participants));
   count('training.planned', 'TRN', tPlan); count('training.held', 'TRN', tDone); count('training.pending', 'TRN', tPlan.filter(notHeld));

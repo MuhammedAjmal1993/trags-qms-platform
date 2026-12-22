@@ -35,5 +35,12 @@ else writeFileSync(join(dirname(a[a.indexOf('--config') + 1]), 'args.txt'), a.sl
   Check 'the server file is not changed' 'server' (Get-Content (Join-Path $srv 'newer-here.xlsx'))
   Check 'the upload is told what was kept and what is missing' '--kept|newer-here.xlsx|--copy-failed|missing.xlsx' (Get-Content (Join-Path $app 'args.txt'))
   Check 'the kept file is in the log' 'True' ((Get-Content (Join-Path $app 'sync.log') -Raw) -match 'KEPT\s+newer on this PC: newer-here.xlsx')
+  # A part of the program is missing: nothing may be copied or uploaded.
+  File $loc 'newer-here.xlsx' 'pc' $dec; Remove-Item (Join-Path $app 'args.txt'), (Join-Path $app 'copy-rule.ps1')
+  & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $app 'run-sync.ps1') -ServerFolder $srv | Out-Null
+  Check 'without copy-rule.ps1 the run stops' '1' $LASTEXITCODE
+  Check 'without copy-rule.ps1 the newer PC file stays' 'pc' (Get-Content (Join-Path $loc 'newer-here.xlsx'))
+  Check 'without copy-rule.ps1 nothing is uploaded' 'False' (Test-Path (Join-Path $app 'args.txt'))
+  Check 'the reason is in the log' 'True' ((Get-Content (Join-Path $app 'sync.log') -Raw) -match 'copy-rule.ps1 is missing')
 } finally { Remove-Item -Recurse -Force $t }
 if ($script:bad) { Write-Host "$script:bad failed"; exit 1 } else { Write-Host 'all passed' }

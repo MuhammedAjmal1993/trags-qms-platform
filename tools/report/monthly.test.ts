@@ -9,10 +9,10 @@ const input = (rows: Partial<MonthlyInput['rows']>, o: Partial<MonthlyInput> = {
 const figs = (rows: Partial<MonthlyInput['rows']>, o: Partial<MonthlyInput> = {}) => monthlyReport(input(rows, o)).figures;
 const v = (f: any, k: string) => { if (!(k in f)) throw new Error('no figure ' + k); return f[k].value; };
 
-test('audits: planned by plan date, conducted by actual date up to the cut-off', () => {
+test('audits: conducted by actual date up to the cut-off, planned is conducted plus still open', () => {
   const f = figs({ AUD: [aud('Audit', '2026-11-05', '2026-11-06'), aud('Surveillance', '2026-11-30', '2026-12-07'), aud('QWA', '2026-10-30', '2026-11-02'), aud('Audit', '2026-12-05')] });
-  assert.deepEqual([v(f, 'audits.planned'), v(f, 'audits.conducted'), v(f, 'audits.audit.conducted'), v(f, 'audits.qwa.conducted'), v(f, 'audits.pending')], [2, 2, 1, 1, 1]);
-  assert.equal(v(f, 'audits.completion'), 1);
+  assert.deepEqual([v(f, 'audits.planned'), v(f, 'audits.conducted'), v(f, 'audits.audit.conducted'), v(f, 'audits.qwa.conducted'), v(f, 'audits.pending')], [3, 2, 1, 1, 1]);
+  assert.equal(v(f, 'audits.completion'), 2 / 3);
 });
 test('an audit moved to next month stays planned when it was in the plan saved on the 1st', () => {
   const moved = aud('Audit', '2026-12-30'), done = aud('Audit', '2026-11-05', '2026-11-05');
@@ -39,7 +39,7 @@ test('change against last month; no percentage when last month was zero', () => 
 test('training: held, people and planned but not yet held', () => {
   const t = (plan: string, actual: string | undefined, n?: number, process = 'HR') => row({ plan_date: plan, actual_date: actual, participants: n, process, subject: 'Topic', status: actual ? 'Conducted' : '' });
   const r = monthlyReport(input({ TRN: [t('2026-11-30', '2026-11-30', 20), t('2026-08-15', '2026-11-21', 15, 'Store'), t('2026-11-30', undefined), t('2026-11-30', '2026-12-10', 9)] }));
-  assert.deepEqual(['planned', 'held', 'people', 'pending', 'functions'].map((k) => v(r.figures, 'training.' + k)), [3, 2, 35, 2, 2]);
+  assert.deepEqual(['planned', 'held', 'people', 'pending', 'functions'].map((k) => v(r.figures, 'training.' + k)), [4, 2, 35, 2, 2]);
   assert.equal(v(r.figures, 'training.average'), 17.5);
   assert.deepEqual(r.lists.sessions.map((s) => s.value), [20, 15]);
 });

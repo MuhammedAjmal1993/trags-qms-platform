@@ -73,14 +73,16 @@ export default function MonthlyReport() {
   };
   useEffect(() => { setIssue(null); if (month && cutoff >= `${month}-01`) load(); else setErr('The cut-off date is before the report month.'); }, [month, cutoff]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const report = issue?.issue.report ?? draft?.report, texts = issue?.issue.texts ?? draft?.texts;
+  // While another month or cut-off is loading, the old draft is not shown, edited or saved under the new name.
+  const current = !!draft && draft.report.month === month && draft.report.cutoff === cutoff;
+  const report = issue?.issue.report ?? (current ? draft?.report : undefined), texts = issue?.issue.texts ?? draft?.texts;
   const deck = useMemo(() => (report && texts ? monthlyDeck(report, texts) : null), [report, texts]);
   const built = useMemo(() => { if (!deck || !master) return null; try { const r = fillPptx(master.bytes, deck.fill); return { ...r, slides: slidesOf(r.file), error: '' }; } catch (e: any) { return { file: null, slides: [], unknown: [], missing: [], error: e.message as string }; } }, [deck, master]);
 
   useEffect(() => {
     if (!printing) return;
     const css = document.createElement('style'); css.textContent = '@page { size: 13.333in 7.5in; margin: 0 }'; document.head.append(css); document.body.classList.add('mr-printing');
-    const title = document.title; document.title = `TRAGS Monthly QA QC Report - ${longMonth(month)}`;
+    const title = document.title; document.title = `TRAGS Monthly QA QC Report - ${longMonth(report?.month ?? month)}`;
     const t = setTimeout(() => { window.print(); setPrinting(false); }, 150);
     return () => { clearTimeout(t); css.remove(); document.body.classList.remove('mr-printing'); document.title = title; };
   }, [printing]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -90,7 +92,7 @@ export default function MonthlyReport() {
   useEffect(() => { const n = nav.current, b = n?.children[slide - 1] as HTMLElement | undefined; if (n && b) n.scrollLeft = b.offsetLeft - n.offsetLeft - (n.clientWidth - b.offsetWidth) / 2; }, [slide]);
 
   const save = async (e: EditableText, value: string | null) => {
-    if (!draft || value === e.value || (value === null && !(e.key in draft.texts))) return;
+    if (!draft || !current || value === e.value || (value === null && !(e.key in draft.texts))) return;
     const before = draft.texts, next = { ...before }; if (value === null) delete next[e.key]; else next[e.key] = value;
     setDraft({ ...draft, texts: next });
     try { await api.put(`/api/monthly/${month}/text`, { field: e.key, value }); } catch (x: any) { setDraft((d) => (d ? { ...d, texts: before } : d)); toast(`Not saved: ${x.message}`, 'err'); }
@@ -120,16 +122,16 @@ export default function MonthlyReport() {
     } catch (e: any) { toast(e.message, 'err'); } finally { setBusy(''); }
   };
 
-  const warnings = draft ? [...draft.sources.filter((s) => s.state !== 'Up to date').map((s) => `${s.name}: ${s.state}${s.note ? `. ${s.note}` : ''}`), ...draft.report.notes.map(noteText)] : [];
+  const warnings = draft && current ? [...draft.sources.filter((s) => s.state !== 'Up to date').map((s) => `${s.name}: ${s.state}${s.note ? `. ${s.note}` : ''}`), ...draft.report.notes.map(noteText)] : [];
   const mine = deck?.editable.filter((e) => e.slide === slide) ?? [], groups = SLIDES[slide - 1].groups;
-  const ready = !!built?.file && !busy;
+  const ready = !!built?.file && !busy && !err;
   return (
     <div className="mr">
       <div className="card mr-bar no-print">
         <label className="f">Report month<input type="month" value={month} max={today.slice(0, 7)} onChange={(e) => e.target.value && setMonth(e.target.value)} /></label>
         <label className="f">Cut-off date<input type="date" value={cutoff} max={today} onChange={(e) => e.target.value && setCutoff(e.target.value)} /></label>
         <div className="mr-acts">
-          <button disabled={!ready} onClick={() => (issue?.issue.file ? window.open(fileUrl(issue.issue.file, true)) : saveBlob(new Blob([built!.file as unknown as BlobPart], { type: PPTX }), fileName(month, issue ? ` (Issue ${issue.issue.issue_no})` : ' (draft)')))}><Download size={16} aria-hidden /> PowerPoint</button>
+          <button disabled={!ready} onClick={() => (issue?.issue.file ? window.open(fileUrl(issue.issue.file, true)) : saveBlob(new Blob([built!.file as unknown as BlobPart], { type: PPTX }), fileName(report!.month, issue ? ` (Issue ${issue.issue.issue_no})` : ' (draft)')))}><Download size={16} aria-hidden /> PowerPoint</button>
           <button disabled={!ready} onClick={() => setPrinting(true)}><Printer size={16} aria-hidden /> PDF</button>
           {can('reports', 'approve') && !issue && <button className="primary" disabled={!ready || !draft} onClick={() => setAsking(true)}><FileCheck2 size={16} aria-hidden /> {busy === 'issue' ? 'Issuing…' : 'Issue report'}</button>}
         </div>
@@ -154,7 +156,7 @@ export default function MonthlyReport() {
           </section>
           <aside className="mr-side no-print">
             {issue && <Changes issue={issue.issue} now={issue.now} />}
-            {!issue && draft && <div className="card"><h2>Check before you issue</h2>
+            {!issue && draft && current && <div className="card"><h2>Check before you issue</h2>
               <ul className="mr-src">{draft.sources.map((s) => <li key={s.code}><div><b>{s.name}</b><span className="muted small">{s.newest ? `Last entry ${longDay(s.newest)}` : 'Last entry date not known'}</span></div><span className={`chip ${CHIP[s.state] ?? ''}`}>{s.state}</span></li>)}</ul>
               {draft.report.notes.map((n) => <p key={n.register} className="mr-note">{noteText(n)}</p>)}
               <p className="muted small">{draft.baseline ? `The plan of this month was saved on ${longDay(draft.baseline.at.slice(0, 10))} with ${draft.baseline.count} audits and trainings.` : 'No plan was saved at the start of this month. An audit moved to another month is not counted as planned.'}</p></div>}

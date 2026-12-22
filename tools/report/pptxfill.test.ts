@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
-import { fillPptx, readNames, slidesOf, type FillData } from '../../src/lib/pptxfill';
+import { fillPptx, readNames, slidesOf, textWidth, type FillData } from '../../src/lib/pptxfill';
 
 const PT = 12700;
 const shape = (id: number, name: string, [x, y, w, h]: number[], body = '', fill = '1F5BE0', geom = '<a:prstGeom prst="roundRect"><a:avLst/></a:prstGeom>') =>
@@ -101,4 +102,16 @@ test('short bars keep the small corner radius of the master', () => {
 test('the preview shows the page number and the letter spacing', () => {
   const body = '<p:txBody><a:bodyPr/><a:p><a:fld id="{1}" type="slidenum"><a:rPr sz="1200" spc="150"/><a:t>2</a:t></a:fld><a:r><a:rPr sz="1200"/><a:t> / 10</a:t></a:r></a:p></p:txBody>';
   const runs = slidesOf(deck(shape(2, 'Text 1', [0, 0, 50, 16], body)))[0].shapes[0].text!.runs; assert.deepEqual(runs.map((r) => r.text), ['2', ' / 10']); assert.deepEqual(runs.map((r) => r.spacing), [1.5, 0]);
+});
+test('long names on one line stay in their place', () => {
+  const site = 'Ras Laffan Industrial City North Field Expansion Workshop'; const d = { text: { 'winners.1.sub': `T-967 · ${site}`, 'winners.2.sub': 'T-1 · Site A' }, values: {}, donuts: {}, notes: {} };
+  const master = new Uint8Array(readFileSync('public/report/monthly-master.pptx')), all = slidesOf(fillPptx(master, d).file), words = JSON.stringify(all);
+  const line = words.match(/T-967[^"]*/)![0];
+  assert.ok(line.endsWith('…') && textWidth(line, 12, false) <= 200, line); assert.ok(words.includes('T-1 · Site A'));
+});
+test('line breaks and invisible characters in own words cannot damage the file or overflow the card', () => {
+  const vt = String.fromCharCode(11), nul = String.fromCharCode(0), master = new Uint8Array(readFileSync('public/report/monthly-master.pptx'));
+  const file = fillPptx(master, { text: { 'lesson1.p1.text': `one${vt}two${nul}\nthree\r\n\nfour`, footer: ['A\tB', ' C'] }, values: {}, donuts: {}, notes: { 1: `note${vt}one` } }).file;
+  const words = JSON.stringify(slidesOf(file)); assert.ok(words.includes('one two three four'), 'words on one line'); assert.ok(words.includes('A B'));
+  const z = unzipSync(file); for (const [k, v] of Object.entries(z)) if (k.endsWith('.xml')) assert.ok(!/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(strFromU8(v)), k);
 });

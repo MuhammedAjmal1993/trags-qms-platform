@@ -59,9 +59,7 @@ export function monthlyDeck(report: MonthlyReport, edits: Record<string, string>
   const mix = (p: string) => dots([`${N(`audits.surveillance.${p}`)} surveillance`, `${N(`audits.audit.${p}`)} audit`, `${N(`audits.qwa.${p}`)} QWA`, N(`audits.other.${p}`) > 0 && `${N(`audits.other.${p}`)} other`]);
   text['audits.planned'] = n0(F('audits.planned')); text['audits.planned.sub'] = mix('planned'); text['audits.conducted'] = n0(F('audits.conducted')); text['audits.conducted.sub'] = mix('conducted');
   const waiting = N('audits.pending');
-  // Held in the month without being in its plan: named, or "8 / 10" next to "5 carried" looks like a mistake.
-  const extra = (area: 'audits' | 'training') => { const plan = new Set(report.figures[`${area}.planned`]?.ids), held = report.figures[`${area}.${area === 'audits' ? 'conducted' : 'held'}`]?.ids ?? []; return held.filter((i) => !plan.has(i)).length; };
-  const planText = (area: 'audits' | 'training', left: number, one: string, more: string, verb: string) => { const x = extra(area); if (left) return x ? `${x} extra · ${left} ${verb} to ${next}` : `${plural(left, one, more)} ${verb} to ${next}`; return N(`${area}.planned`) ? dots([`All planned ${more} held`, x > 0 && `${x} extra`]) : `No ${one} planned`; };
+  const planText = (area: 'audits' | 'training', left: number, one: string, more: string, verb: string) => (left ? `${plural(left, one, more)} ${verb} to ${next}` : N(`${area}.planned`) ? `All planned ${more} held` : `No ${one} planned`);
   text['audits.completion'] = pct(F('audits.completion')); text['audits.completion.sub'] = planText('audits', waiting, 'activity', 'activities', 'deferred');
   const [au, ...sources] = lists.sources;
   text['audits.findings'] = n0(au.value); text['audits.findings.sub'] = kinds(au.parts!);
@@ -95,9 +93,10 @@ export function monthlyDeck(report: MonthlyReport, edits: Record<string, string>
   text['training.people'] = n0(F('training.people')); text['training.people.sub'] = sessions ? `Avg ${n1(F('training.average'))} per session` : `No session in ${mon}`;
   text['training.delivered'] = pct(F('training.delivered'), 0); text['training.delivered.sub'] = !sessions ? `No session in ${mon}` : N('training.recorded') === sessions ? `All ${plural(sessions, 'session')} completed` : `${N('training.recorded')} of ${sessions} marked conducted`;
   text['training.functions'] = n0(F('training.functions')); text['training.functions.sub'] = lists.departments.map((d) => d.label).join(' · ') || 'None';
-  bars('sessions', lists.sessions, 4); for (let i = 0; i < 4; i++) { const s = lists.sessions[i]; text[`sessions.${i + 1}.sub`] = s ? dots([dm(s.ref), s.sub]) : ''; }
+  const small = lists.sessions.length > 4 ? lists.sessions.slice(3) : [], shownSessions: Item[] = small.length ? [...lists.sessions.slice(0, 3), { label: `Other (${small.length})`, value: small.reduce((t, x) => t + x.value, 0), sub: `${small.length} other sessions together` }] : lists.sessions;
+  bars('sessions', shownSessions, 4); for (let i = 0; i < 4; i++) { const s = shownSessions[i]; text[`sessions.${i + 1}.sub`] = s ? dots([dm(s.ref), s.sub]) : ''; }
   text['departments.badge'] = `${n0(F('training.people'))} total`; text['departments.total'] = n0(F('training.people')); ringOf('departments', lists.departments, 4);
-  notes[5] = `Source: 14-Training Register. ${plural(N('training.planned'), 'session')} planned, ${sessions} held, ${later} not yet held.${lists.sessions.length > 4 ? ` The slide shows the 4 largest of ${lists.sessions.length} sessions.` : ''} ${end}`;
+  notes[5] = `Source: 14-Training Register. ${plural(N('training.planned'), 'session')} planned, ${sessions} held, ${later} not yet held.${small.length ? ` Other: ${small.map((s) => s.label).join('; ')}.` : ''} ${end}`;
 
   // ---- 6: source inspection and RFI ----
   const wons = lists.nfi_wons;
@@ -117,7 +116,7 @@ export function monthlyDeck(report: MonthlyReport, edits: Record<string, string>
   text['badge.weld'] = report.notes.find((x) => x.register === 'WRR')?.text ?? (wTo ? `Data period: ${longMonth(wTo)}` : '');
   const w = (k: string, sub: string) => { text[k] = n0(F(k)); text[`${k}.sub`] = wTo ? sub : 'No data'; };
   w('weld.joints', `${n1(F('weld.inch'))} inch-dia`); w('weld.rt', `${n0(F('weld.accepted'))} accepted`);
-  w('weld.rejected', lists.reject_sites.length ? lists.reject_sites.slice(0, 3).map((s) => `${s.label} ${n0(s.parts![0])}`).join(' · ') : 'None');
+  w('weld.rejected', lists.reject_sites.length ? dots([...lists.reject_sites.slice(0, lists.reject_sites.length > 3 ? 2 : 3).map((s) => `${s.label} ${n0(s.parts![0])}`), lists.reject_sites.length > 3 && `${lists.reject_sites.length - 2} others ${n0(lists.reject_sites.slice(2).reduce((t, s) => t + s.parts![0], 0))}`]) : 'None');
   text['weld.films'] = n0(F('weld.films_rejected')); text['weld.films.sub'] = wTo ? `of ${n0(F('weld.films'))} films (${pct(F('weld.film_rate'), 2)})` : 'No data';
   text['weld.rate'] = pct(F('weld.joint_rate'), 2); text['weld.rate.sub'] = `YTD average ${pct(F('weld.ytd_rate'), 2)}`;
   text['weld.linear'] = pct(F('weld.linear_rate'), 2); text['weld.linear.sub'] = wTo ? `${n0(F('weld.repair_length'))} mm of ${n0(F('weld.circumference'))} mm` : 'No data';
@@ -126,7 +125,7 @@ export function monthlyDeck(report: MonthlyReport, edits: Record<string, string>
   const rates = wTo ? [...lists.reject_sites.slice(0, 3).map((s) => ({ label: s.label, value: s.rate ?? 0 })), { label: `${shortMonth(wTo)} overall`, value: N('weld.joint_rate') }, { label: `${wTo.slice(0, 4)} YTD`, value: N('weld.ytd_rate') }].sort((a, b) => a.value - b.value) : [];
   for (let i = 1; i <= 5; i++) { const r = rates[i - 1]; values[`rates.${i}`] = r?.value ?? null; text[`rates.${i}.n`] = r ? pct(r.value, 2) : ''; text[`rates.${i}.name`] = r?.label ?? ''; }
   const high = lists.reject_sites.filter((s) => (s.rate ?? 0) > N('weld.ytd_rate'));
-  own(7, 'weld.watch', 'Welding watch-points', !wTo ? '' : high.length ? `${and(high.slice(0, 3).map((s) => `${s.label} (${s.parts!.map(n0).join('/')})`))} ${high.length === 1 ? 'is' : 'are'} above the YTD rate${high.every((s) => s.parts![1] < 50) ? ', on small RT samples' : ''}.` : 'No site is above the YTD rate.', 'Watch-points:');
+  own(7, 'weld.watch', 'Welding watch-points', !wTo ? '' : high.length ? `${and([...high.slice(0, 3).map((s) => `${s.label} (${s.parts!.map(n0).join('/')})`), ...(high.length > 3 ? [`${high.length - 3} more`] : [])])} ${high.length === 1 ? 'is' : 'are'} above the YTD rate${high.every((s) => s.parts![1] < 50) ? ', on small RT samples' : ''}.` : 'No site is above the YTD rate.', 'Watch-points:');
   notes[7] = wTo ? `Source: 07-Welding Monitoring Register. All figures are ${longMonth(wTo)}, the latest month with data. YTD: ${n0(F('weld.ytd_joints'))} joints welded, ${n0(F('weld.ytd_rt'))} RT'd. ${end}` : `Source: 07-Welding Monitoring Register: no data. ${end}`;
 
   // ---- 8: customer feedback ----
@@ -138,9 +137,11 @@ export function monthlyDeck(report: MonthlyReport, edits: Record<string, string>
   text['title.feedback'] = `${year} YTD Feedback Mix`; text['feedback.total'] = n0(F('feedback.positive')); ringOf('feedback', lists.feedback, 3);
   text['title.highlights'] = `${monthName} Client Highlights`; text['highlights.badge'] = `${good.length} positive · ${plural(claims.length, 'claim')}`;
   // The fourth place is red in the master: it is only for a claim.
+  const more = good.length > 3 ? good.slice(2) : [], gather = [...new Set(more.map((x) => x.label))].join(', ');
   [good[0], good[1], good[2], claims[0]].forEach((h, i) => {
     const k = `highlights.${i + 1}`, name = i === 3 ? 'Claim' : `Client highlight ${i + 1}`;
-    own(8, k, `${name}: heading`, h ? `${h.label} — ${h.texts![0]}` : i === 0 && !claims.length ? `No client feedback in ${monthName}` : ''); own(8, `${k}.ref`, `${name}: reference and date`, h ? dots([h.texts![1], dm(h.ref)]) : ''); own(8, `${k}.text`, `${name}: text`, h?.sub ?? '');
+    if (i === 2 && more.length) { own(8, k, `${name}: heading`, `${more.length} more highlights`); own(8, `${k}.ref`, `${name}: reference and date`, ''); own(8, `${k}.text`, `${name}: text`, gather); return; }
+    own(8, k, `${name}: heading`, h ? `${h.label} — ${h.texts![0]}${i === 3 && claims.length > 1 ? ` (${claims.length - 1} more)` : ''}` : i === 0 && !claims.length ? `No client feedback in ${monthName}` : ''); own(8, `${k}.ref`, `${name}: reference and date`, h ? dots([h.texts![1], dm(h.ref)]) : ''); own(8, `${k}.text`, `${name}: text`, h?.sub ?? '');
   });
   notes[8] = `Source: 06-Customer Feedback Register. ${end}`;
 
@@ -153,18 +154,21 @@ export function monthlyDeck(report: MonthlyReport, edits: Record<string, string>
   text['awards.other'] = n0(F('awards.other')); text['awards.other.sub'] = N('awards.other') ? `In ${mon}` : `None recorded in ${mon}`;
   for (let i = 1; i <= 6; i++) { const s = lists.award_sites[i - 1]; text[`aw${i}`] = s?.label ?? ''; text[`aw${i}.n`] = s ? `${s.value} of ${s.of}` : ''; values[`aw${i}.won`] = s?.value ?? null; values[`aw${i}.rest`] = s ? s.of! - s.value : null; }
   text['title.winners'] = `${longMonth(aTo ?? month).split(' ')[0]} Award Winners`; text['winners.badge'] = scores.length ? dots([plural(scores.length, 'winner'), low === top && `${top}/15`]) : 'None yet';
-  for (let i = 1; i <= 5; i++) { const x = lists.winners[i - 1]; text[`winners.${i}`] = x?.label ?? (i === 1 ? 'No winner marked yet' : ''); text[`winners.${i}.sub`] = x?.sub ?? ''; }
+  const others = lists.winners.length > 5 ? lists.winners.slice(4) : [], winners: Pick<Item, 'label' | 'sub'>[] = others.length ? [...lists.winners.slice(0, 4), { label: `${others.length} more winners`, sub: '' }] : lists.winners;
+  for (let i = 1; i <= 5; i++) { const x = winners[i - 1]; text[`winners.${i}`] = x?.label ?? (i === 1 ? 'No winner marked yet' : ''); text[`winners.${i}.sub`] = x?.sub ?? ''; }
   own(9, 'awards.note', 'Note under the winners', '');
-  notes[9] = `Source: 30-Trade Award Master Register${aTo ? `, ${longMonth(aTo)}` : ''}. ${plural(N('awards.nominated'), 'nomination')}, ${plural(N('awards.selected'), 'award')}.${scores.length > 5 ? ` The slide shows 5 of ${scores.length} winners.` : ''} ${end}`;
+  notes[9] = `Source: 30-Trade Award Master Register${aTo ? `, ${longMonth(aTo)}` : ''}. ${plural(N('awards.nominated'), 'nomination')}, ${plural(N('awards.selected'), 'award')}.${others.length ? ` More winners: ${others.map((x) => dots([x.label, x.sub])).join('; ')}.` : ''} ${end}`;
 
   // ---- 10: lessons ----
   text['subtitle.lessons'] = `Lessons logged in ${monthName} and the preventive controls they trigger`;
-  text['lessons.k1'] = n0(F('lessons.count')); text['lessons.k1.label'] = 'Lessons Logged'; text['lessons.k1.sub'] = `In ${longMonth(month)}`;
+  text['lessons.k1'] = n0(F('lessons.count')); text['lessons.k1.label'] = 'Lessons Logged'; text['lessons.k1.sub'] = lists.lessons.length > 2 ? `2 of ${lists.lessons.length} are shown below` : `In ${longMonth(month)}`;
   const tiles: [string, string, string][] = [[n0(F('lessons.actions')), 'With Preventive Action', `Of ${N('lessons.count')} logged in ${mon}`], [n0(F('lessons.year')), 'Lessons This Year', `${span(month)} ${year}`], [n0(F('lessons.open')), 'Still Open', `Of ${N('lessons.year')} this year`]];
   tiles.forEach(([a, b, c], i) => { const k = `lessons.k${i + 2}`; own(10, k, `Card ${i + 2}: large text`, a); own(10, `${k}.label`, `Card ${i + 2}: name`, b); own(10, `${k}.sub`, `Card ${i + 2}: small text`, c); });
   [0, 1].forEach((i) => {
     const l = lists.lessons[i], k = `lesson${i + 1}`, name = `Lesson ${i + 1}`;
     own(10, k, `${name}: title`, l?.texts![0] ?? (i ? '' : `No lessons logged in ${monthName}`)); own(10, `${k}.badge`, `${name}: tag`, l ? `Logged ${dm(l.ref)}` : '');
+    // The tag grows to the left, towards the title.
+    const tag = String(text[`${k}.badge`]); if (tag.length > 18) text[`${k}.badge`] = `${tag.slice(0, 17).trimEnd()}…`;
     [['Incident', l?.label], ['Root cause', l?.sub], ['Preventive action', l?.texts![1]]].forEach(([h, t], j) => { own(10, `${k}.p${j + 1}`, `${name}: heading ${j + 1}`, t ? h! : ''); own(10, `${k}.p${j + 1}.text`, `${name}: text ${j + 1}`, t ?? ''); });
   });
   notes[10] = `Source: 05-Lesson Learnt Register.${lists.lessons.length > 2 ? ` The slide shows 2 of ${lists.lessons.length} lessons.` : ''} ${end}`;

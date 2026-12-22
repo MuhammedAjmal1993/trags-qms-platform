@@ -279,7 +279,7 @@ Two conclusions:
 ### 17.3 Rules for the figures
 | Figure | Rule |
 |---|---|
-| Planned | Plan saved on the 1st, plus items added in the month |
+| Planned | Held in the month, plus items of the plan (saved on the 1st, or added later) that are still open. As in the November report: 17 = 10 held + 7 deferred |
 | Conducted | Actual date in the month, up to the cut-off |
 | Audit findings / operational findings | Sub category Audit / all others |
 | Closure rate | Findings issued in the month and closed by the cut-off, divided by all issued in the month |

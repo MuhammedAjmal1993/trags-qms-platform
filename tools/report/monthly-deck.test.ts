@@ -57,9 +57,27 @@ test('every editable text is a field of the master', () => { const d = deck(full
 test('the watch-point names only sites above the year-to-date rate', () => { const w = T(deck(full), 'weld.watch'); assert.match(w, /Site G \(2\/29\)/); assert.ok(!/Fab/.test(w)); });
 test('each slide has speaker notes with its register and the cut-off', () => { const d = deck(full); for (let n = 1; n <= 10; n++) assert.match(d.fill.notes[n], /06 Dec 2026/); assert.match(d.fill.notes[7], /October 2026/); });
 test('decimals from Excel are rounded', () => assert.equal(T(deck({ WRR: [{ m: '2026-11', site: 'A', joints: 10, inch: 5802.7999, rt: 841.9996, acc: 836.9996, films: 1, rej: 0, circ: 1, rep: 0 }] }), 'weld.rt'), '842'));
-test('activities held without being in the plan of the month are named, so the counts can be followed', () => {
-  const trn = (plan: string, held?: string) => row({ plan_date: plan, actual_date: held, participants: 5, process: 'HR', subject: 'Topic' });
-  const d = deck({ TRN: [trn('2026-08-15', '2026-11-21'), trn('2026-09-15', '2026-11-21'), trn('2026-11-01', '2026-11-01'), trn('2026-11-30')], AUD: [row({ sub_category: 'Audit', plan_date: '2026-10-05', actual_date: '2026-11-04', report_no: 'A-1' }), row({ sub_category: 'Audit', plan_date: '2026-11-20', report_no: 'A-2' })] });
-  assert.equal(T(d, 'training.held'), '3 / 2'); assert.equal(T(d, 'training.held.sub'), '2 extra · 1 carried to Dec'); assert.equal(T(d, 'audits.completion.sub'), '1 extra · 1 deferred to Dec');
-  const all = deck({ TRN: [trn('2026-08-15', '2026-11-21'), trn('2026-11-01', '2026-11-01')] }); assert.equal(T(all, 'training.held.sub'), 'All planned sessions held · 1 extra');
+const trn = (plan: string, held?: string, o = {}) => row({ plan_date: plan, actual_date: held, participants: 5, process: 'HR', subject: 'Topic', ...o });
+test('planned is what was held plus what is still open, as in the November report, so it never passes 100%', () => {
+  const audit = (plan: string, held?: string) => row({ sub_category: 'Audit', plan_date: plan, actual_date: held, report_no: 'A' });
+  const d = deck({ TRN: [trn('2026-08-15', '2026-11-21'), trn('2026-09-15', '2026-11-21'), trn('2026-11-01', '2026-11-01'), trn('2026-11-30')], AUD: [audit('2026-10-05', '2026-11-04'), audit('2026-11-20'), audit('2026-11-03', '2026-10-27')] });
+  assert.equal(T(d, 'training.held'), '3 / 4'); assert.equal(T(d, 'training.held.sub'), '1 session carried to Dec'); assert.equal(T(d, 'kpi.people.sub'), '3 of 4 sessions held');
+  assert.equal(T(d, 'kpi.audits'), '1 / 2'); assert.equal(T(d, 'kpi.audits.sub'), '50.0% plan completion'); assert.equal(T(d, 'audits.completion.sub'), '1 activity deferred to Dec');
+  assert.equal(T(deck({ AUD: Array.from({ length: 5 }, (_, i) => audit(i < 2 ? '2026-11-05' : '2026-09-05', '2026-11-06')) }), 'kpi.audits.sub'), '100.0% plan completion');
+});
+test('a long lesson tag is shortened on the slide, and kept whole for editing', () => {
+  const d = deck({}, { 'lesson1.badge': 'Logged after the client meeting of 30 November' }); assert.equal(T(d, 'lesson1.badge'), 'Logged after the…');
+  assert.equal(d.editable.find((e) => e.key === 'lesson1.badge')!.value, 'Logged after the client meeting of 30 November');
+});
+test('lists longer than the slide end in a line that says how many more there are', () => {
+  const winner = (i: number) => ({ award: 'Welder of the Month', date: '2026-10-01', winner: `Welder ${i}`, welder_id: `T-${i}`, site: 'A', total: 15, status: 'Selected' });
+  const fb = (i: number, k: string) => ({ sub_category: k, id_date: '2026-11-01', client: `Client ${i}`, report_no: `${i}`, description: 'Good' });
+  const d = deck({ TRN: Array.from({ length: 8 }, (_, i) => trn('2026-11-01', '2026-11-02', { participants: 20 - i, subject: `Topic ${i}` })), AWD: many(9, winner), CFB: [...many(5, (i) => fb(i, 'Achievement')), ...many(2, (i) => fb(i + 10, 'Warranty Claim'))], LLR: many(4, (i) => ({ date: '2026-11-03', description: `L${i}` })) });
+  assert.deepEqual([T(d, 'sessions.3'), T(d, 'sessions.4'), T(d, 'sessions.4.n'), T(d, 'sessions.4.sub')], ['Topic 2', 'Other (5)', '75', '5 other sessions together']);
+  assert.deepEqual([T(d, 'winners.4'), T(d, 'winners.5')], ['Welder 3', '5 more winners']);
+  assert.deepEqual([T(d, 'highlights.2'), T(d, 'highlights.3'), T(d, 'highlights.3.text')], ['Client 1 — Achievement', '3 more highlights', 'Client 2, Client 3, Client 4']);
+  assert.equal(T(d, 'highlights.4'), 'Client 10 — Warranty Claim (1 more)'); assert.equal(T(d, 'lessons.k1.sub'), '2 of 4 are shown below');
+  const five = deck({ TRN: Array.from({ length: 4 }, () => trn('2026-11-01', '2026-11-02')), AWD: many(5, winner) }); assert.equal(T(five, 'sessions.4'), 'Topic'); assert.equal(T(five, 'winners.5'), 'Welder 4');
+  const w = (site: string, acc: number) => ({ m: '2026-11', site, joints: 100, inch: 1, rt: 100, acc, films: 1, rej: 0, circ: 1, rep: 0 });
+  assert.equal(T(deck({ WRR: [w('A', 90), w('B', 92), w('C', 94), w('D', 96)] }), 'weld.rejected.sub'), 'A 10 · B 8 · 2 others 10');
 });

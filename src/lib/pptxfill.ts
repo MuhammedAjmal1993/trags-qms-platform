@@ -14,7 +14,9 @@ export interface FillResult { file: Uint8Array; unknown: string[]; missing: stri
 const PT = 12700;
 const SHAPE = /<p:(sp|pic|cxnSp)\b[^>]*>[\s\S]*?<\/p:\1>/g;
 const BOX = /<a:off x="(-?\d+)" y="(-?\d+)"\s*\/>\s*<a:ext cx="(\d+)" cy="(\d+)"\s*\/>/;
-const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+/** One line of plain text: line breaks become spaces, and characters that would make the file unreadable are removed. */
+const plain = (s: string) => s.replace(/[\t\n\v\f\r\u0085\u2028\u2029]+/g, ' ').replace(/[\u0000-\u001f\u007f\ufffe\uffff]|[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g, '');
+const esc = (s: string) => plain(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const unesc = (s: string) => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(+n)).replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16))).replace(/&amp;/g, '&');
 const nameOf = (s: string) => unesc(s.match(/<p:cNvPr\b[^>]*?\bname="([^"]*)"/)?.[1] ?? '');
 const colorOf = (s?: string) => { const m = s?.match(/<a:srgbClr val="(\w{6})"/); return m ? `#${m[1]}` : null; };
@@ -77,7 +79,7 @@ function fit(t: string, width: number, height: number, size: number, bold: boole
 }
 const RUN = /<a:r>[\s\S]*?<\/a:r>/g;
 function setText(s: string, value: string | string[]): string {
-  const pieces = Array.isArray(value) ? [...value] : [value];
+  const pieces = (Array.isArray(value) ? value : [value]).map(plain);
   const box = boxOf(s)!, body = s.match(/<a:bodyPr\b[^>]*>/)?.[0] ?? '', first = s.match(/<a:rPr\b[^>]*>/)?.[0] ?? '';
   if (!/wrap="none"/.test(body)) {
     const inset = (k: string) => Number(body.match(new RegExp(`\\b${k}="(\\d+)"`))?.[1] ?? 91440);
@@ -87,8 +89,13 @@ function setText(s: string, value: string | string[]): string {
   }
   // A tag (coloured, centred, one line) takes the width of its text; its right edge stays.
   if (/wrap="none"/.test(body) && /algn="ctr"/.test(s) && /<\/a:prstGeom>\s*<a:solidFill>/.test(s)) {
-    const size = Number(first.match(/\bsz="(\d+)"/)?.[1] ?? 1800) / 100, w = (textWidth(pieces.join(''), size, /\bb="1"/.test(first)) + size * 1.6) * PT;
+    const size = Number(first.match(/\bsz="(\d+)"/)?.[1] ?? 1800) / 100, bold = /\bb="1"/.test(first);
+    const w = (textWidth(pieces.join(''), size, bold) + size * 1.6) * PT;
     s = place(s, [box[0] + box[2] - w, box[1], w, box[3]]);
+  }
+  // A line that ends at the right edge of its box may not run into the text on its left. Short boxes hold figures.
+  else if (/wrap="none"/.test(body) && /algn="r"/.test(s) && box[2] >= 100 * PT) {
+    const size = Number(first.match(/\bsz="(\d+)"/)?.[1] ?? 1800) / 100, all = pieces.join(''), cut = fit(all, box[2] / PT, size * 1.2, size, /\bb="1"/.test(first)); if (cut !== all) pieces.splice(0, pieces.length, cut);
   }
   const runs = s.match(RUN)?.length ?? 0;
   if (pieces.length > runs) pieces.splice(Math.max(runs - 1, 0), pieces.length, pieces.slice(Math.max(runs - 1, 0)).join(''));

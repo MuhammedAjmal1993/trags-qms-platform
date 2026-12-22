@@ -16,7 +16,11 @@ $keyFile = Join-Path $here 'sync-key.secure'
 if (-not (Test-Path $keyFile)) { Write-Log 'No sync key stored. Run setup-sync.ps1 first.'; exit 1 }
 
 # ---- Step 1: copy from server ----
-. (Join-Path $here 'copy-rule.ps1')
+# Without this part a newer file on this PC would be overwritten, so the run stops.
+$rule = Join-Path $here 'copy-rule.ps1'
+if (-not (Test-Path $rule)) { Write-Log 'copy-rule.ps1 is missing in this folder. Nothing copied or uploaded.'; exit 1 }
+. $rule
+if (-not (Get-Command Get-CopyAction -ErrorAction SilentlyContinue)) { Write-Log 'copy-rule.ps1 is damaged. Nothing copied or uploaded.'; exit 1 }
 $cfgPath = Join-Path $here 'sync.config.json'
 $script = Join-Path $here 'sync-registers.mjs'
 $cfg = Get-Content $cfgPath -Raw | ConvertFrom-Json
