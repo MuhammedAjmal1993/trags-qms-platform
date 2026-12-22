@@ -17,6 +17,8 @@ const Insights = L(() => import('./pages/Insights'));
 const RegisterPage = L(() => import('./pages/RegisterPage'));
 const Ingest = L(() => import('./pages/Ingest'));
 const Documents = L(() => import('./pages/Documents'));
+const Formats = L(() => import('./pages/Formats'));
+const FormatForm = L(() => import('./pages/FormatForm'));
 const Plans = L(() => import('./pages/Plans'));
 const Reports = L(() => import('./pages/Reports'));
 const RegisterSync = L(() => import('./pages/RegisterSync'));
@@ -101,6 +103,8 @@ function Shell() {
             <Route path="/ingest" element={<Ingest />} />
             <Route path="/reports" element={<Reports />} />
             <Route path="/documents" element={<Documents />} />
+            <Route path="/formats" element={<Formats />} />
+            <Route path="/formats/:id" element={<FormatForm />} />
             <Route path="/plans" element={<Plans />} />
             <Route path="/admin" element={<Admin />} />
             <Route path="/sync" element={<RegisterSync />} />

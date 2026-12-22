@@ -1,0 +1,135 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { strFromU8, strToU8 } from 'fflate';
+import { fillParts, type FillDef } from '../../src/lib/formfill';
+
+const X = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"';
+const SHEET = 'xl/worksheets/sheet1.xml';
+const styles = `<styleSheet ${X}><numFmts count="1"><numFmt numFmtId="164" formatCode="dd\\-mmm\\-yyyy"/></numFmts><cellXfs count="5"><xf numFmtId="0"/><xf numFmtId="164"/><xf numFmtId="0"><alignment horizontal="left" wrapText="1"/></xf><xf numFmtId="49"/><xf numFmtId="0" applyAlignment="1"><alignment horizontal="center"/></xf></cellXfs></styleSheet>`;
+const strings = `<sst ${X}><si><t>NCR No:</t></si><si><r><rPr><b/><sz val="10"/></rPr><t>Name</t></r><r><rPr><b/><sz val="10"/></rPr><t xml:space="preserve">: </t></r></si><si><t>Line ______ and ______ end</t></si><si><t>¨</t></si></sst>`;
+const book = `<workbook ${X}><sheets><sheet name="A" sheetId="1" r:id="rId1"/></sheets><calcPr calcId="1"/></workbook>`;
+const sheet = `<worksheet ${X}><sheetFormatPr defaultRowHeight="15"/><cols><col min="1" max="3" width="10" customWidth="1"/></cols><sheetData><row r="3" ht="15"><c r="A3" s="2" t="s"><v>0</v></c><c r="C3" s="2"/><c r="E3" s="1"/></row><row r="5"><c r="A5" s="4" t="s"><v>1</v></c><c r="B5" s="4" t="s"><v>2</v></c><c r="D5" t="s"><v>3</v></c><c r="F5"><f>C3+1</f><v>1</v></c></row></sheetData><mergeCells count="1"><mergeCell ref="C3:D3"/></mergeCells></worksheet>`;
+const xl = (over: Record<string, string> = {}) => Object.fromEntries(Object.entries({ 'xl/workbook.xml': book, 'xl/styles.xml': styles, 'xl/sharedStrings.xml': strings, [SHEET]: sheet, 'docProps/core.xml': '<x/>', ...over }).map(([k, v]) => [k, strToU8(v)]));
+const def = (map: FillDef['map'], types: Record<string, string> = {}): FillDef => ({ kind: 'Excel', map, fields: Object.keys(map).map((key) => ({ key, label: key, type: types[key] ?? 'text' })) });
+const run = (parts: Record<string, Uint8Array>, d: FillDef, v: Record<string, any>) => { const r = fillParts(parts, d, v); return { ...r, get: (p: string) => strFromU8(r.parts[p]) }; };
+
+test('a value goes into its own cell and keeps the style of the cell', () => {
+  const r = run(xl(), def({ no: [['v', SHEET, 'C3']] }), { no: 'NCR-1 & <2>' });
+  assert.match(r.get(SHEET), /<c r="C3" s="2" t="inlineStr"><is><t xml:space="preserve">NCR-1 &amp; &lt;2&gt;<\/t><\/is><\/c><c r="E3" s="1"\/>/);
+});
+test('nothing else in the file changes', () => {
+  const p = xl(), r = run(p, def({ no: [['v', SHEET, 'C3']] }), { no: 'A' });
+  for (const k of Object.keys(p)) if (k !== SHEET && k !== 'xl/workbook.xml') assert.deepEqual(r.parts[k], p[k], k);
+  assert.equal(r.get(SHEET).replace(/<c r="C3".*?<\/c>/, '<c r="C3" s="2"/>'), sheet);
+});
+test('an empty form comes back exactly as the blank format', () => {
+  const p = xl(), r = run(p, def({ no: [['v', SHEET, 'C3']] }), { no: '', other: 'x' });
+  for (const k of Object.keys(p)) assert.deepEqual(r.parts[k], p[k], k);
+});
+test('a date is an Excel date where the cell has a date format, otherwise a text', () => {
+  const r = run(xl(), def({ a: [['v', SHEET, 'E3']], b: [['v', SHEET, 'C3']] }, { a: 'date', b: 'date' }), { a: '2026-12-22', b: '2026-12-22' });
+  assert.match(r.get(SHEET), /<c r="E3" s="1"><v>46378<\/v><\/c>/);
+  assert.match(r.get(SHEET), /22-Dec-2026/);
+});
+test('a plain number stays a number; codes with a leading zero and text cells stay text', () => {
+  const r = run(xl(), def({ a: [['v', SHEET, 'C3']], b: [['v', SHEET, 'E9']] }), { a: '0012', b: '4021501' });
+  assert.match(r.get(SHEET), /<t xml:space="preserve">0012<\/t>/);
+  assert.match(r.get(SHEET), /<row r="9"><c r="E9"><v>4021501<\/v><\/c><\/row><\/sheetData>/);
+});
+test('a missing cell is added in the right order', () => {
+  const r = run(xl(), def({ a: [['v', SHEET, 'B3']], b: [['v', SHEET, 'A4']] }), { a: 'x', b: 'y' });
+  assert.match(r.get(SHEET), /r="A3".*r="B3".*r="C3".*<row r="4"><c r="A4".*<row r="5"/s);
+});
+test('a value after its label keeps the label and its letters', () => {
+  const r = run(xl(), def({ n: [['l', SHEET, 'A5']] }), { n: 'Rao' });
+  assert.match(r.get(SHEET), /<c r="A5" s="4" t="inlineStr"><is><r><rPr><b\/><sz val="10"\/><\/rPr><t>Name<\/t><\/r><r><rPr><b\/><sz val="10"\/><\/rPr><t xml:space="preserve">: <\/t><\/r><r><rPr><sz val="10"\/><\/rPr><t xml:space="preserve">Rao<\/t><\/r><\/is><\/c>/);
+});
+test('underscore lines are filled one by one', () => {
+  const r = run(xl(), def({ a: [['u', SHEET, 'B5', 0]], b: [['u', SHEET, 'B5', 1]] }), { b: 'two' });
+  assert.match(r.get(SHEET), /Line ______ and two end/);
+});
+test('boxes printed with the Wingdings font are ticked', () => {
+  assert.match(run(xl(), def({ a: [['w', SHEET, 'D5']] }, { a: 'check' }), { a: true }).get(SHEET), /<c r="D5" t="inlineStr"><is><t xml:space="preserve">þ<\/t>/);
+});
+test('an own tick cell gets a tick mark; formulas are never overwritten and are calculated again', () => {
+  const r = run(xl(), def({ a: [['t', SHEET, 'C3']], f: [['v', SHEET, 'F5']] }, { a: 'check' }), { a: true, f: '9' });
+  assert.match(r.get(SHEET), /✓/); assert.match(r.get(SHEET), /<f>C3\+1<\/f>/);
+  assert.match(r.get('xl/workbook.xml'), /<calcPr calcId="1" fullCalcOnLoad="1"\/>/);
+  assert.deepEqual(r.notPlaced, ['f']);
+});
+test('a form control is ticked in both places Excel reads', () => {
+  const ctl = 'xl/ctrlProps/ctrlProp1.xml', vml = 'xl/drawings/vmlDrawing1.vml';
+  const p = xl({ [ctl]: '<formControlPr objectType="CheckBox" noThreeD="1"/>', [vml]: '<xml><v:shape id="_x0000_s10" type="t"><x:ClientData ObjectType="Checkbox"><x:Anchor>1</x:Anchor><x:NoThreeD/></x:ClientData></v:shape><v:shape id="_x0000_s11" type="t"><x:ClientData ObjectType="Checkbox"><x:Anchor>2</x:Anchor><x:Checked>1</x:Checked></x:ClientData></v:shape></xml>' });
+  const d = def({ a: [['c', ctl, vml, '_x0000_s10']] }, { a: 'check' });
+  const r = run(p, d, { a: true });
+  assert.match(r.get(ctl), /objectType="CheckBox" checked="Checked"/);
+  assert.match(r.get(vml), /_x0000_s10"[^]*?<x:Anchor>1<\/x:Anchor><x:Checked>1<\/x:Checked>[^]*?_x0000_s11"/);
+  const off = run(r.parts, d, { a: false });
+  assert.doesNotMatch(off.get(ctl), /checked=/); assert.equal(off.get(vml).match(/<x:Checked>/g)!.length, 1);
+});
+test('a drawn square gets a black tick inside', () => {
+  const dr = 'xl/drawings/drawing1.xml';
+  const p = xl({ [dr]: '<xdr:wsDr><xdr:sp><xdr:nvSpPr><xdr:cNvPr id="7" name="R"/></xdr:nvSpPr><xdr:spPr/><xdr:style/><xdr:txBody><a:bodyPr anchor="t"/><a:p/></xdr:txBody></xdr:sp><xdr:sp><xdr:nvSpPr><xdr:cNvPr id="8" name="R"/></xdr:nvSpPr><xdr:spPr/></xdr:sp></xdr:wsDr>' });
+  const x = run(p, def({ a: [['s', dr, '7']], b: [['s', dr, '8']] }, { a: 'check', b: 'check' }), { a: true, b: true }).get(dr);
+  assert.equal(x.match(/✓/g)!.length, 2); assert.match(x, /<xdr:style\/><xdr:txBody>/); assert.match(x, /<xdr:spPr\/><xdr:txBody>/); assert.match(x, /srgbClr val="000000"/);
+});
+test('a long text makes its row taller and says so', () => {
+  const r = run(xl(), def({ a: [['v', SHEET, 'C3']] }, { a: 'textarea' }), { a: 'word '.repeat(60) });
+  const ht = Number(r.get(SHEET).match(/<row r="3" ht="([\d.]+)"/)![1]);
+  assert.ok(ht > 60, String(ht)); assert.match(r.get(SHEET), /<row r="3"[^>]*customHeight="1"/); assert.deepEqual(r.grown, ['a']);
+});
+test('signature fields are never filled', () => {
+  const p = xl(), r = run(p, def({ s: [['v', SHEET, 'C3']] }, { s: 'signature' }), { s: 'Rao' });
+  assert.deepEqual(r.parts[SHEET], p[SHEET]);
+});
+
+// ---------------- Word
+const DOC = 'word/document.xml';
+const para = (t: string, pr = '') => `<w:p w14:paraId="1">${pr}<w:r><w:rPr><w:b/><w:sz w:val="18"/></w:rPr><w:t>${t}</w:t></w:r></w:p>`;
+const wdoc = `<w:document><w:body>${para('Remarks:')}<w:tbl><w:tr><w:tc><w:tcPr/>${para('Client')}</w:tc><w:tc><w:tcPr/><w:p><w:pPr><w:jc w:val="center"/><w:rPr><w:sz w:val="16"/></w:rPr></w:pPr></w:p></w:tc><w:tc><w:p w:rsidR="1"/></w:tc></w:tr></w:tbl><w:p><w:r><w:t>To:</w:t></w:r><w:r><w:tab/><w:tab/><w:t>Date:</w:t></w:r></w:p><w:p><w:r><w:t>Emp ____</w:t></w:r><w:r><w:t>____ end</w:t></w:r></w:p></w:body></w:document>`;
+const word = (map: FillDef['map'], v: Record<string, any>, types: Record<string, string> = {}, doc = wdoc) => run({ [DOC]: strToU8(doc) }, { ...def(map, types), kind: 'Word' }, v).get(DOC);
+
+test('Word: an empty table cell takes the value with the letters set for that cell', () => {
+  assert.match(word({ a: [['v', DOC, 1]] }, { a: 'QE & Co' }), /<w:jc w:val="center"\/><w:rPr><w:sz w:val="16"\/><\/w:rPr><\/w:pPr><w:r><w:rPr><w:sz w:val="16"\/><\/w:rPr><w:t xml:space="preserve">QE &amp; Co<\/w:t><\/w:r><\/w:p>/);
+  assert.match(word({ a: [['v', DOC, 2]] }, { a: 'x' }), /<w:p w:rsidR="1"><w:r><w:t xml:space="preserve">x<\/w:t><\/w:r><\/w:p>/);
+});
+test('Word: a value after a label is not bold, and lines are kept', () => {
+  assert.match(word({ a: [['p', DOC, 0]] }, { a: 'one\ntwo' }), /Remarks:<\/w:t><\/w:r><w:r><w:rPr><w:sz w:val="18"\/><\/w:rPr><w:t xml:space="preserve"> one<\/w:t><w:br\/><w:t xml:space="preserve">two<\/w:t><\/w:r><\/w:p>/);
+});
+test('Word: labels on one line get their own value', () => {
+  const x = word({ to: [['n', DOC, 4, 0]], d: [['n', DOC, 4, 1]] }, { to: 'All', d: '2026-12-22' }, { d: 'date' });
+  assert.match(x, /To:<\/w:t><\/w:r><w:r><w:t xml:space="preserve"> All<\/w:t><\/w:r><w:r><w:tab\/><w:tab\/><w:t>Date:<\/w:t><\/w:r><w:r><w:t xml:space="preserve"> 22-Dec-2026/);
+});
+test('Word: a line of underscores that is split in the file is filled once', () => {
+  const x = word({ a: [['q', DOC, 5, 0]] }, { a: '1009' });
+  assert.match(x, /Emp 1009<\/w:t>/); assert.match(x, /<w:t[^>]*> end<\/w:t>/);
+});
+test('Word: symbols, check fields, check boxes, printed boxes and drawn squares are ticked', () => {
+  const d = '<w:document><w:p><w:r><w:sym w:font="Wingdings" w:char="F071"/></w:r><w:r><w:fldChar><w:ffData><w:checkBox><w:sizeAuto/><w:default w:val="0"/></w:checkBox></w:ffData></w:fldChar></w:r><w:sdt><w:sdtPr><w14:checkbox><w14:checked w14:val="0"/></w14:checkbox></w:sdtPr><w:sdtContent><w:r><w:t>☐</w:t></w:r></w:sdtContent></w:sdt><w:r><w:t>☐ Yes ☐ No</w:t></w:r><wps:wsp><wps:spPr/><wps:style/><wps:bodyPr lIns="9"/></wps:wsp></w:p></w:document>';
+  const x = word({ a: [['g', DOC, 'sym', 0]], b: [['g', DOC, 'fld', 0]], c: [['g', DOC, 'w14', 0]], d: [['g', DOC, 'chr', 1, 1]], e: [['g', DOC, 'wsp', 0]] }, { a: true, b: true, c: true, d: true, e: true }, { a: 'check', b: 'check', c: 'check', d: 'check', e: 'check' }, d);
+  assert.match(x, /w:char="F0FE"/); assert.match(x, /<w:default w:val="0"\/><w:checked\/><\/w:checkBox>/);
+  assert.match(x, /<w14:checked w14:val="1"\/>/); assert.match(x, /<w:sdtContent><w:r><w:t>☒<\/w:t>/); assert.match(x, /☐ Yes ☒ No/);
+  assert.match(x, /<wps:style\/><wps:txbx><w:txbxContent>[^]*✓[^]*<\/w:txbxContent><\/wps:txbx><wps:bodyPr/);
+});
+test('characters that would make the file unreadable are removed', () => {
+  assert.match(word({ a: [['v', DOC, 1]] }, { a: 'a\u0000b\u000bc\ud800d' }), />abcd</);
+});
+test('Word: a dotted line is filled like a line of underscores', () => {
+  const d = '<w:document><w:p><w:r><w:t>Emp No :……………….</w:t></w:r></w:p></w:document>';
+  assert.match(word({ a: [['q', DOC, 0, 0]] }, { a: '1009' }, {}, d), /Emp No :1009<\/w:t>/);
+});
+test('Word: a round choice is selected, and a choice that is already selected in the blank can be cleared', () => {
+  const d = '<w:document><w:p><w:r><w:t>◉ APPROVED ○ REJECTED</w:t></w:r></w:p></w:document>';
+  assert.match(word({ a: [['g', DOC, 'chr', 0, 0]], b: [['g', DOC, 'chr', 0, 1]] }, { a: false, b: true }, { a: 'check', b: 'check' }, d), /○ APPROVED ◉ REJECTED/);
+});
+test('empty letter runs of a label are left out: Excel refuses them in a filled cell', () => {
+  const p = xl({ 'xl/sharedStrings.xml': `<sst ${X}><si><t>x</t></si><si><r><t>Comments:</t></r><r><rPr><sz val="10"/></rPr><t/></r></si></sst>` });
+  assert.doesNotMatch(run(p, def({ n: [['l', SHEET, 'A5']] }), { n: 'ok' }).get(SHEET), /<t\/>|<t><\/t>/);
+});
+test('Word: an indent as wide as the cell is left out, so the entry can be read; a fitting one stays', () => {
+  const cell = (w: number, ind: string) => `<w:document><w:body><w:tbl><w:tr><w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/></w:tcPr><w:p><w:pPr><w:spacing w:line="480"/><w:ind ${ind}/></w:pPr></w:p></w:tc></w:tr></w:tbl></w:body></w:document>`;
+  const go = (w: number, ind: string, t = '12') => word({ c: [['v', DOC, 0]] }, { c: t }, {}, cell(w, ind));
+  assert.match(go(751, 'w:left="720"'), /w:line="480"\/><w:ind w:left="0"\/>[\s\S]*12</);
+  assert.match(go(751, 'w:left="720" w:hanging="720"'), /w:left="720" w:hanging="720"/);
+  assert.match(go(3000, 'w:left="720"'), /w:left="720"/);
+});

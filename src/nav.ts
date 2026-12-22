@@ -54,6 +54,7 @@ export const NAV: NavGroup[] = [
     r('PCR', 'Personnel Certifications', 'people', IdCard),
   ] },
   { id: 'h5', label: 'QMS Documents & Plans', color: '#60a5fa', items: [
+    { label: 'Formats & Digital Forms', to: '/formats', module: 'documents', icon: FileBarChart },
     { label: 'Document Library', to: '/documents', module: 'documents', icon: FolderOpen },
     r('CRT', 'Certification Tracker', 'documents', Award),
     r('DOS', 'Dossier Closeout', 'documents', FolderOpen),

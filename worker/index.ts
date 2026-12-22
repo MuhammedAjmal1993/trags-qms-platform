@@ -22,6 +22,7 @@ import { embedPending } from './search';
 import { embedRecords } from './recsearch';
 import { qualityRoutes } from './routes/quality';
 import { hubRoutes } from './routes/hub';
+import { formatRoutes } from './routes/formats';
 
 const app = new Hono<AppEnv>();
 
@@ -72,6 +73,7 @@ app.route('/api/quality', qualityRoutes);
 app.route('/api/hub', hubRoutes);
 app.route('/api/review', reviewRoutes);
 app.route('/api/monthly', monthlyRoutes);
+app.route('/api/formats', formatRoutes);
 app.route('/api', docRoutes);
 app.route('/api', recordRoutes);
 

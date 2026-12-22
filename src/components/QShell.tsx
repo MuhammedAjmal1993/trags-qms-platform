@@ -179,6 +179,7 @@ export function usePageTitle(regName: (code: string) => string): { title: string
   }
   const m = loc.pathname.match(/^\/r\/([A-Z0-9]+)/);
   if (m) return { title: regName(m[1]), sub: 'Register · add, edit, filter and export records. Exact duplicates are highlighted; red cells need review.' };
+  if (loc.pathname.startsWith('/formats')) return { title: 'Formats & digital forms', sub: 'Level 4 formats of the QMS: fill a form on screen, save it and download the TRAGS file.' };
   for (const h of Object.values(M.HUBS)) {
     if (h.href === loc.pathname) return { title: h.t, sub: h.d };
     const p = (h.pages || []).find((x) => x[1] === loc.pathname + loc.search) || (h.pages || []).find((x) => x[1].split('?')[0] === loc.pathname);

@@ -66,7 +66,7 @@ window.QMENU={
   plans:{t:'QMS Documents & Plans',c:'#1d4ed8',g:'linear-gradient(120deg,#172554,#1d4ed8 55%,#60a5fa)',i:'doc',m:'plans',d:'Quality objectives by year, risk and opportunity, management review actions, documents and certificates.',
    tabs:[['objectives','Quality objectives','chart'],['risk','Risk & opportunity','risk'],['mrm','Management review','check'],['docs','Procedures & forms','doc'],['certs','Certificate tracker','shield']],
    regs:[['RSK','Risk register','plans'],['OPP','Opportunity register','plans'],['ITT','ISO 9001:2026 transition','plans'],['MRM','Management review meetings','culture'],['MRA','MRM action tracker','culture'],['CRT','Certification tracker','documents'],['DOS','Project dossier closeout','documents'],['KPR','KPI register','plans'],['SIN','Client instructions (SI)','documents']],
-   pages:[['Document library','/documents','doc','documents'],['Certificates & expiry','/documents?tab=cert','shield','documents'],['Plans & objectives sign-off','/plans','check','plans']]},
+   pages:[['Formats & digital forms','/formats','table','documents'],['Document library','/documents','doc','documents'],['Certificates & expiry','/documents?tab=cert','shield','documents'],['Plans & objectives sign-off','/plans','check','plans']]},
   culture:{t:'Quality Culture',c:'#db2777',g:'linear-gradient(120deg,#831843,#db2777 50%,#f59e0b)',i:'star',m:'culture',d:'Quality Performer of the Year, Welder of the Month, initiatives, news, events and photos.',
    tabs:[['performer','Quality Performer','award'],['welder','Welder of the Month','star'],['news','TRAGS Times','news'],['photos','Photo library','cam']],
    regs:[['AWD','Recognition & awards','culture'],['INI','Initiative records','culture'],['NWS','Quality news','culture'],['EVT','Quality events','culture'],['QAM','Quality alerts & memos','culture'],['SPJ','Special jobs','culture'],['PHO','Photo records','culture']],
@@ -74,7 +74,7 @@ window.QMENU={
   wo:{t:'Projects & Work Orders',c:'#0891b2',g:'linear-gradient(120deg,#164e63,#0891b2 50%,#22d3ee)',i:'brief',m:'workorders',d:'Every register record linked to its work order, with a live quality health status.'},
   reports:{t:'Reports & Forms',c:'#334155',g:'linear-gradient(120deg,#0f172a,#334155 55%,#64748b)',i:'doc',m:'reports',d:'Controlled formats filled from register records, monthly reports, register exports and a year-in-review report.',
    tabs:[['year','Year in review','cal'],['forms','Controlled forms','doc']],
-   pages:[['Monthly report & exports','/reports','table','reports']]},
+   pages:[['Monthly report & exports','/reports','table','reports'],['Formats & digital forms','/formats','doc','documents']]},
   insights:{t:'Insights & Patterns',c:'#d97706',g:'linear-gradient(120deg,#78350f,#d97706 50%,#facc15)',i:'bulb',m:'insights',d:'Where findings, NCRs and observations come from, what needs focus and what is going well.',
    tabs:[['overview','Analysis overview','chart'],['focus','Focus needed','find'],['positive','Positive side','star'],['explore','By department, location, project','grid']],pages:[['Recurring issues & QMS interface','/insights','bulb']]},
   search:{t:'Ask the QMS',c:'#7c3aed',g:'linear-gradient(120deg,#2e1065,#7c3aed 50%,#ec4899)',i:'search',m:'dashboard',d:'Search by meaning across procedures, forms, people and 3,000+ register records.'},
@@ -87,6 +87,6 @@ window.QMENU={
  TINT:{'#4f46e5':'#a5b4fc','#ea580c':'#fdba74','#059669':'#6ee7b7','#0284c7':'#7dd3fc','#1d4ed8':'#93c5fd','#db2777':'#f9a8d4','#0891b2':'#67e8f9','#334155':'#cbd5e1','#7c3aed':'#c4b5fd','#1565d8':'#93c5fd','#d97706':'#fcd34d','#475569':'#cbd5e1','#2563eb':'#93c5fd'}
 };
 // Hub of a working page or register address, e.g. '/r/NFI' -> 'insp', '/documents' -> 'plans'.
-window.QMENU.hubOf=function(path,search){const H=window.QMENU.HUBS;const m=path.match(/^\/r\/([A-Z]+)/);
+window.QMENU.hubOf=function(path,search){path=path.replace(/^\/formats\/.*/,'/formats');const H=window.QMENU.HUBS;const m=path.match(/^\/r\/([A-Z]+)/);
  for(const k in H){const h=H[k];if(m&&(h.regs||[]).some(r=>r[0]===m[1]))return k;if(h.href===path||(h.also||[]).includes(path))return k;if((h.pages||[]).some(p=>p[1].split('?')[0]===path))return k}
  return null};

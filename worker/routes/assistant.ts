@@ -43,7 +43,8 @@ Platform facts:
   Findings, Welding, RFI, Source inspection, Training, Customer feedback, Trade awards, Findings 5 years),
   Insights & Patterns (/insights), Reports & Exports (/reports, monthly report, Excel, PowerPoint),
   Projects & Work Orders (/wo; WON = 7-digit work order number), registers under /r/<code>, Review queue
-  (/review), Disposition & RCA tracker (/disposition), Documents (/documents), Plans & Objectives (/plans),
+  (/review), Disposition & RCA tracker (/disposition), Documents (/documents), Formats & digital forms
+  (/formats: all numbered TRAGS formats; fill, save and download as Excel, Word or PDF), Plans & Objectives (/plans),
   Quality Initiatives & Department Records (/initiatives: welder awards, alerts & memos, lessons learnt,
   automation and dashboards), QMS Performance Monitoring (/monitoring),
   Photo Library (/photos), Upload Center (/ingest), Admin (/admin, administrators only: users, settings and
@@ -125,6 +126,7 @@ const SECTIONS: Record<string, { label: string; to: string; module?: string; abo
   dashboard: { label: 'Master Dashboard', to: '/dashboard', module: 'dashboard', about: 'KPI charts, targets and results' },
   insights: { label: 'Insights & Patterns', to: '/insights', module: 'insights', about: 'recurring issues' },
   reports: { label: 'Reports & Exports', to: '/reports', module: 'reports', about: 'monthly report, Excel and PowerPoint export' },
+  formats: { label: 'Formats & Digital Forms', to: '/formats', module: 'documents', about: 'numbered TRAGS formats, blank forms, checklists, inspection report forms to fill and download' },
   workorders: { label: 'Projects & Work Orders', to: '/wo', module: 'workorders', about: 'projects and work order health' },
   auditHub: { label: 'Audit & Findings overview', to: '/hub/h2', module: 'audits', about: 'audit and finding status this year' },
   feedback: { label: 'Customer Feedback Dashboard', to: '/feedback', module: 'feedback', about: 'customer surveys, appreciation, complaints' },

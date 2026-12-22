@@ -215,4 +215,13 @@ export const MIGRATIONS: { id: number; sql: string[] }[] = [
       `CREATE TABLE IF NOT EXISTS report_issue (id INTEGER PRIMARY KEY AUTOINCREMENT, month TEXT NOT NULL, issue_no INTEGER NOT NULL, cutoff TEXT NOT NULL, figures TEXT NOT NULL, lists TEXT NOT NULL, texts TEXT NOT NULL, template_rev TEXT, r2_key TEXT, issued_by TEXT, issued_at TEXT NOT NULL DEFAULT (datetime('now')), UNIQUE (month, issue_no))`,
     ],
   },
+  {
+    // Digital format library: approval of each format revision, and the forms filled on screen.
+    id: 8,
+    sql: [
+      `CREATE TABLE IF NOT EXISTS format_status (format_id TEXT PRIMARY KEY, rev INTEGER NOT NULL, status TEXT NOT NULL, set_by TEXT, set_at TEXT NOT NULL DEFAULT (datetime('now'))) WITHOUT ROWID`,
+      `CREATE TABLE IF NOT EXISTS format_records (id INTEGER PRIMARY KEY AUTOINCREMENT, format_id TEXT NOT NULL, revision INTEGER NOT NULL, name TEXT, won TEXT, source TEXT, data TEXT NOT NULL, version INTEGER NOT NULL DEFAULT 1, created_by TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now')), updated_by TEXT, updated_at TEXT NOT NULL DEFAULT (datetime('now')), deleted INTEGER NOT NULL DEFAULT 0)`,
+      `CREATE INDEX IF NOT EXISTS ix_format_records ON format_records(format_id, updated_at) WHERE deleted = 0`,
+    ],
+  },
 ];
