@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useParams, useSearchParams, useNavigate } from 'react-router-dom';
-import { api, fileUrl, qs, peekCache, putCache } from '../api';
+import { useParams, useSearchParams } from 'react-router-dom';
+import { api, fileUrl, getShared, qs, peekCache, putCache, prefetch } from '../api';
+import { touchRegister } from './Registers';
+import { go } from '../lib/motion';
 import { useApp } from '../ctx';
 import type { RegisterConfig } from '../../shared/registers';
 import { MODULE_OF_REGISTER } from '../../shared/registers';
@@ -50,28 +52,30 @@ function isOverdue(cfg: RegisterConfig, r: Row): boolean {
 export default function RegisterPage() {
   const { code = '' } = useParams();
   const [sp, setSp] = useSearchParams();
-  const nav = useNavigate();
   const { can, toast, refreshRegisters } = useApp();
   const module = MODULE_OF_REGISTER[code] || 'findings';
   const [cfg, setCfg] = useState<RegisterConfig | null>(null);
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
   const [q, setQ] = useState(sp.get('q') || '');
-  const remembered = (() => { try { return sessionStorage.getItem(`year:${code}`); } catch { return null; } })();
-  const [year, setYear0] = useState(sp.get('year') ?? remembered ?? String(CURRENT_YEAR));
+  // The latest year always opens first; another year or all years is used only when the address asks for it.
+  const urlYear = sp.get('year');
+  const year = urlYear === null || urlYear === 'latest' ? String(CURRENT_YEAR) : urlYear === 'all' ? '' : urlYear;
   const [loadedYear, setLoadedYear] = useState<string | null>(null);
   const setYear = (y: string) => {
-    setYear0(y);
-    try { sessionStorage.setItem(`year:${code}`, y); } catch { /* storage unavailable */ }
-    const p = new URLSearchParams(sp); p.set('year', y); p.delete('id'); setSp(p);
+    const p = new URLSearchParams(sp); p.set('year', y || 'all'); p.delete('id'); setSf(null); setSp(p, { replace: true });
   };
+  const [wonText, setWonText] = useState(sp.get('won') || '');
   const [won, setWon] = useState(sp.get('won') || '');
+  // The server is asked once the number is complete, not on every key.
+  useEffect(() => { const t = window.setTimeout(() => setWon(wonText.length === 0 || wonText.length >= 7 ? wonText : won), 250); return () => window.clearTimeout(t); }, [wonText]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { touchRegister(code); }, [code]);
   const [open, setOpen] = useState<Row | 'new' | null>(null);
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const [showCols, setShowCols] = useState(false);
   const [wos, setWos] = useState<any[]>([]);
   const [binOpen, setBinOpen] = useState(false);
-  const [sf, setSf] = useState('');
+  const [sf, setSf] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -86,22 +90,15 @@ export default function RegisterPage() {
     const cc = peekCache<RegisterConfig>(cfgUrl), cr = peekCache<{ rows: Row[] }>(rowsUrl);
     if (cc && cr) { applyCfg(cc); setRows(cr.rows); setLoadedYear(year); setLoading(false); }
     try {
-      const [c, r] = await Promise.all([api.get<RegisterConfig>(cfgUrl), api.get<{ rows: Row[] }>(rowsUrl)]);
+      const [c, r] = await Promise.all([getShared<RegisterConfig>(cfgUrl), getShared<{ rows: Row[] }>(rowsUrl)]);
       applyCfg(c); setRows(r.rows); setLoadedYear(year);
       putCache(cfgUrl, c); putCache(rowsUrl, r);
+      // The year before is the next most likely click.
+      if (year && !won && code !== 'RFI') window.setTimeout(() => prefetch(`/api/records/${code}${qs({ year: String(Number(year) - 1) })}`), 600);
     } catch (e: any) { toast(e.message, 'err'); } finally { setLoading(false); }
   }, [code, year, won, toast]);
 
   useEffect(() => { load(); }, [load]);
-  // Browser back / forward: follow the year in the URL.
-  const first = useRef(true);
-  useEffect(() => {
-    const u = sp.get('year');
-    // First visit without a year in the URL: record the remembered year there (replace, not a new history entry).
-    if (first.current) { first.current = false; if (u === null && year !== String(CURRENT_YEAR)) { const p = new URLSearchParams(sp); p.set('year', year); setSp(p, { replace: true }); } return; }
-    const y = u ?? String(CURRENT_YEAR);
-    if (y !== year) setYear0(y);
-  }, [sp]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { api.get('/api/stats/filters').then((f) => setWos(f.workorders)).catch(() => {}); }, []);
   // Deep link to one record: fetched by itself, so it opens even when it is outside the loaded year or list.
   useEffect(() => {
@@ -127,7 +124,7 @@ export default function RegisterPage() {
   };
 
   if (!cfg) return loading ? <PageSkeleton /> : <div className="empty">Register not found.</div>;
-  const shown = sf ? view.filter((r) => (sf === '__overdue' ? isOverdue(cfg, r) : String(r.data[roleKey(cfg, 'status') || ''] ?? '') === sf)) : view;
+  const shown = sf !== null ? view.filter((r) => (sf === '__overdue' ? isOverdue(cfg, r) : String(r.data[roleKey(cfg, 'status') || ''] ?? '').trim() === sf)) : view;
   const stCounts = statusCounts(cfg, view);
   const overdueN = view.filter((r) => isOverdue(cfg, r)).length;
   const switching = loading && loadedYear !== year;
@@ -135,11 +132,11 @@ export default function RegisterPage() {
   return (
     <div>
       <div className="page-head">
-        <div><h1>{cfg.name}</h1><div className="muted small">Key: {cfg.keyFields.join(' + ')} · exact match duplicates highlighted · red = review required</div></div>
+        <div><h1>{cfg.name}</h1><div className="muted small">{(year || 'All years')} · duplicates on {cfg.keyFields.map((k) => cfg.columns.find((c) => c.key === k)?.label || k).join(' + ')} are highlighted · red cells need review</div></div>
         <div className="row">
           {can(module, 'create') && <button className="primary" onClick={() => setOpen('new')}>+ New record</button>}
-          {can('ingest', 'create') && <button onClick={() => nav(`/ingest?target=${code}`)}>Import / upload</button>}
-          {can(module, 'export') && <button onClick={() => exportRegister(cfg, shown.map((r) => rows.find((x) => x.id === r.id) || r))}>Export {year || 'all years'} to Excel{sf ? ' (filtered)' : ''}</button>}
+          {can('ingest', 'create') && <button onClick={() => go(`/ingest?target=${code}`)}>Import / upload</button>}
+          {can(module, 'export') && <button onClick={() => exportRegister(cfg, shown.map((r) => rows.find((x) => x.id === r.id) || r))}>Export {year || 'all years'} to Excel{sf !== null ? ' (filtered)' : ''}</button>}
           <button onClick={() => setShowCols(true)}>Columns</button>
           {can(module, 'delete') && <button onClick={() => setBinOpen(true)}>Deleted</button>}
           {code === 'AUD' && can(module, 'edit') && <button title="Recount NCR/OBS/OFI per audit from the Finding Register" onClick={async () => { const r = await api.post('/api/records/FND/resync'); toast(`Finding Register check run on ${r.processed} findings.`); load(); }}>Finding Register check</button>}
@@ -155,13 +152,13 @@ export default function RegisterPage() {
         : <RegisterScorecards cfg={cfg} rows={view} overdue={overdueN} sf={sf} setSf={setSf} />}
       <div className="row" style={{ marginBottom: 10 }}>
         <input style={{ width: 280 }} aria-label="Search all columns" placeholder="Search all columns" value={q} onChange={(e) => setQ(e.target.value)} />
-        <input style={{ width: 120 }} aria-label="Work order number" placeholder="WON" value={won} onChange={(e) => setWon(e.target.value.trim())} />
+        <input style={{ width: 120 }} aria-label="Work order number" placeholder="WON" value={wonText} inputMode="numeric" onChange={(e) => setWonText(e.target.value.trim())} />
       </div>
       {(stCounts.length > 0 || overdueN > 0) && (
         <div className="row" style={{ marginBottom: 10, gap: 6 }}>
-          <button className={`sm ${!sf ? 'primary' : ''}`} onClick={() => setSf('')}>All <b>{view.length}</b></button>
-          {overdueN > 0 && <button className={`sm ${sf === '__overdue' ? 'primary' : ''}`} style={sf === '__overdue' ? undefined : { color: '#be123c', borderColor: '#fecdd3', background: '#fff5f7' }} onClick={() => setSf(sf === '__overdue' ? '' : '__overdue')}>Overdue <b>{overdueN}</b></button>}
-          {stCounts.map(([k, n]) => <button key={k} className={`sm ${sf === k ? 'primary' : ''}`} onClick={() => setSf(sf === k ? '' : k)}>{k || '(blank)'} <b>{n}</b></button>)}
+          <button className={`sm ${sf === null ? 'primary' : ''}`} onClick={() => setSf(null)}>All <b>{view.length}</b></button>
+          {overdueN > 0 && <button className={`sm ${sf === '__overdue' ? 'primary' : ''}`} style={sf === '__overdue' ? undefined : { color: '#be123c', borderColor: '#fecdd3', background: '#fff5f7' }} onClick={() => setSf(sf === '__overdue' ? null : '__overdue')}>Overdue <b>{overdueN}</b></button>}
+          {stCounts.map(([k, n]) => <button key={k} className={`sm ${sf === k ? 'primary' : ''}`} onClick={() => setSf(sf === k ? null : k)}>{k || 'No status'} <b>{n}</b></button>)}
         </div>
       )}
       {switching ? <div className="card" aria-busy="true">{Array.from({ length: 8 }).map((_, i) => <div key={i} className="skel" style={{ height: 30, marginBottom: 8 }} />)}<div className="muted small">Loading {year || 'all years'}…</div></div>
@@ -300,11 +297,11 @@ function DeletedBin({ cfg, onClose, onRestored }: { cfg: RegisterConfig; onClose
 }
 
 // Register scorecards: the same Looker-style tiles as the dashboard, computed from the loaded year.
-function RegisterScorecards({ cfg, rows, overdue, sf, setSf }: { cfg: RegisterConfig; rows: Row[]; overdue: number; sf: string; setSf: (v: string) => void }) {
+function RegisterScorecards({ cfg, rows, overdue, sf, setSf }: { cfg: RegisterConfig; rows: Row[]; overdue: number; sf: string | null; setSf: (v: string | null) => void }) {
   const sk = roleKey(cfg, 'status') || '', ak = roleKey(cfg, 'actual_date') || '';
   const st = (r: Row) => String(r.data[sk] ?? '').trim();
   const closed = rows.filter((r) => CLOSED_RE.test(st(r))).length;
-  const pick = (v: string) => () => setSf(sf === v ? '' : v);
+  const pick = (v: string) => () => setSf(sf === v ? null : v);
   if (cfg.code === 'FND') {
     const ty = (t: string) => rows.filter((r) => String(r.data.finding_type ?? '').toUpperCase() === t);
     const ncr = ty('NCR'), obs = ty('OBSERVATION');
@@ -326,7 +323,7 @@ function RegisterScorecards({ cfg, rows, overdue, sf, setSf }: { cfg: RegisterCo
     const planned = rows.length - canc;
     return (
       <ScoreRow>
-        <Stat tone="blue" n={rows.length.toLocaleString()} t="Planned" d={canc ? `${canc} cancelled / postponed` : undefined} onClick={() => setSf('')} />
+        <Stat tone="blue" n={rows.length.toLocaleString()} t="Planned" d={canc ? `${canc} cancelled / postponed` : undefined} onClick={() => setSf(null)} />
         <Stat tone="grey" n={done.toLocaleString()} t="Conducted" />
         <Stat tone={planned - done > 0 ? 'amber' : 'blue'} n={Math.max(0, planned - done).toLocaleString()} t="Pending" />
         <Scorecard label="Completion" value={pct(planned ? done / planned : null, 0)} bar={planned ? done / planned : null} />
@@ -336,7 +333,7 @@ function RegisterScorecards({ cfg, rows, overdue, sf, setSf }: { cfg: RegisterCo
   }
   return (
     <ScoreRow>
-      <Stat tone="blue" n={rows.length.toLocaleString()} t="Records" onClick={() => setSf('')} />
+      <Stat tone="blue" n={rows.length.toLocaleString()} t="Records" onClick={() => setSf(null)} />
       {sk && <Stat tone={rows.length - closed ? 'amber' : 'blue'} n={(rows.length - closed).toLocaleString()} t="Open / active" />}
       {sk && <Stat tone="grey" n={closed.toLocaleString()} t="Closed / completed" />}
       <Stat tone={overdue ? 'red' : 'blue'} n={overdue.toLocaleString()} t="Overdue" onClick={overdue ? pick('__overdue') : undefined} />

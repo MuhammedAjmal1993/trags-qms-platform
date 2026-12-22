@@ -58,9 +58,12 @@ export function clearCache() {
   try { for (const k of Object.keys(sessionStorage)) if (k.startsWith('swr:')) sessionStorage.removeItem(k); } catch { /* ignore */ }
 }
 // Any write invalidates cached reads (the server bumps its data version on every write too).
+const writeFns = new Set<() => void>();
+/** Called after every change made in this visit (records, uploads, reviews), so open views can refresh. */
+export const onWrite = (f: () => void) => { writeFns.add(f); return () => { writeFns.delete(f); }; };
 for (const m of ['post', 'put', 'del', 'form'] as const) {
   const orig = (api as any)[m];
-  (api as any)[m] = (...a: unknown[]) => orig(...a).then((r: unknown) => { if (!String(a[0]).startsWith('/api/public')) clearCache(); return r; });
+  (api as any)[m] = (...a: unknown[]) => orig(...a).then((r: unknown) => { if (!/^\/api\/(public|auth)/.test(String(a[0]))) { clearCache(); writeFns.forEach((f) => f()); } return r; });
 }
 
 // Components that mount together (sidebar badge, page, filter bar) often ask for the same URL at once:
@@ -74,6 +77,13 @@ function getShared<T>(url: string): Promise<T> {
   }
   return p;
 }
+
+/** Loads a URL into the cache ahead of time (hover, idle). Skipped when a copy is already there. */
+export function prefetch(url: string) {
+  if (readCache(url) !== undefined || inflight.has(url)) return;
+  getShared(url).then((v) => writeCache(url, v)).catch(() => {});
+}
+export { getShared };
 
 export function useSWR<T = any>(url: string | null, opts: { refreshMs?: number } = {}) {
   const [data, setData] = useState<T | undefined>(() => (url ? readCache<T>(url) : undefined));

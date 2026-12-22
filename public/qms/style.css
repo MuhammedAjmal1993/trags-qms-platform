@@ -202,7 +202,7 @@ a{color:inherit}button{font:inherit;cursor:pointer}img{max-width:100%;display:bl
 .top .r{margin-left:auto;display:flex;gap:10px;align-items:center}
 .ibtn{width:40px;height:40px;border-radius:12px;border:1px solid var(--line);background:#fff;display:grid;place-items:center;color:#33476f;position:relative}
 .ibtn .dot{position:absolute;right:8px;top:8px;width:8px;height:8px;border-radius:50%;background:#ef4444;box-shadow:0 0 0 2px #fff}
-.view{padding:22px 28px 60px;max-width:1560px}
+.view{padding:22px 28px 60px;max-width:2200px}
 
 /* hub header */
 .hh{border-radius:26px;padding:26px 28px 0;color:#fff;position:relative;overflow:hidden;background:var(--g);box-shadow:0 24px 48px -30px var(--c);margin-bottom:18px}
@@ -277,7 +277,7 @@ a{color:inherit}button{font:inherit;cursor:pointer}img{max-width:100%;display:bl
 .ch .ln{stroke-dasharray:3000;stroke-dashoffset:3000;animation:draw 1.8s ease forwards}
 .ch .ar{opacity:0;animation:fade 1.2s .4s forwards}
 .ch .dt{opacity:0;animation:fade .4s forwards}
-.ch .sl{transform-origin:center;animation:fade .8s both}
+.ch .sl{animation:fade .8s both}
 .ch g.hv:hover rect,.ch g.hv:hover path{filter:brightness(1.12)}
 @keyframes grow{from{transform:scaleY(0)}}@keyframes growx{from{transform:scaleX(0)}}@keyframes draw{to{stroke-dashoffset:0}}@keyframes fade{to{opacity:1}}
 .leg{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;color:#4a5d82;margin-top:8px}
@@ -481,3 +481,8 @@ h2.sect{font-size:17px;color:#14254d;margin:4px 0 12px}
 .qacts .d{width:30px;height:30px;border-radius:10px;display:grid;place-items:center;color:#fff;background:var(--c)}.qacts .d .i{width:16px;height:16px}
 .cols2{display:grid;grid-template-columns:1fr 1fr;gap:18px}@media (max-width:800px){.cols2{grid-template-columns:1fr}}
 h4.mini{font:800 13px var(--h);color:#14254d;margin:0 0 6px}
+
+/* inside the platform shell */
+.skl.big,.skl.tile{border-radius:22px;background:linear-gradient(90deg,#e6ecf7 25%,#f4f7fd 50%,#e6ecf7 75%);background-size:200% 100%;animation:skl 1.2s infinite}
+.skl.big{height:170px;margin-bottom:18px}.skl.tile{height:132px}
+.view.quiet .card,.view.quiet .kt,.view.quiet .mx{animation:none}

@@ -106,3 +106,63 @@ body.scrolling .ai-fab-l { max-width: 0; opacity: 0; }
 }
 @media (min-width: 1001px) { .qonly-sm { display: none; } }
 @media print { .qside, .qtop, .qapp .hh, .ai-fab { display: none !important; } .qapp { display: block; } .qview { padding: 0 !important; } }
+
+/* full width on any screen, top bar and content always aligned */
+.qview { max-width: 2200px !important; }
+.qtop { min-width: 0; }
+.qtop .sb { min-width: 120px; }
+.qdash-host { min-width: 0; }
+.qapp .hh .grow { min-width: 0; flex: 1; }
+
+/* back button */
+.qback { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px 0 11px; border-radius: 12px; border: 1px solid var(--line); background: #fff; color: #1747a6; font-weight: 700; font-size: 13.5px; max-width: 220px; flex: none; transition: background .2s, transform .15s, box-shadow .2s; }
+.qback span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qback:hover:not(:disabled) { background: #eaf1ff; box-shadow: 0 8px 18px -12px #1565d8; }
+.qback:hover:not(:disabled) .qi { transform: translateX(-3px); } .qback .qi { transition: transform .2s; }
+.qback:disabled { color: #a3b1ca; background: transparent; cursor: default; }
+
+/* register tabs in the main area */
+.qapp .hh .tabs { border: 0; box-shadow: none; }
+.qapp .hh .tabs small { font: 700 11px 'Inter Variable', sans-serif; padding: 2px 7px; border-radius: 99px; background: rgba(255,255,255,.18); }
+.qapp .hh .tabs .on small { background: color-mix(in srgb, var(--c) 12%, #fff); }
+.qapp .hh .crumb a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.reggroups { display: flex; gap: 6px; margin-top: 16px; position: relative; z-index: 1; overflow: auto; scrollbar-width: none; }
+.qapp .reggroups > * { display: inline-flex; align-items: center; gap: 6px; border: 1px solid rgba(255,255,255,.28); background: rgba(255,255,255,.08); color: #fff; border-radius: 99px; padding: 6px 13px; font: 600 12.5px 'Inter Variable', sans-serif; white-space: nowrap; text-decoration: none; box-shadow: none; transition: background .2s, color .2s; }
+.qapp .reggroups > *:hover { background: rgba(255,255,255,.2); color: #fff; }
+.qapp .reggroups > .on { background: #fff; color: var(--c); border-color: #fff; }
+.qapp .reggroups + .tabs { margin-top: 12px; }
+
+/* registers page */
+.regsearch { display: flex; align-items: center; gap: 12px; background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 4px 18px; box-shadow: var(--shadow); color: #1565d8; margin-bottom: 16px; }
+.regsearch input { flex: 1; min-width: 0; border: 0 !important; outline: 0; background: none; box-shadow: none !important; padding: 13px 0; font-size: 15.5px; color: var(--ink); }
+.regsearch .small { white-space: nowrap; }
+.regrecent { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 18px; color: var(--muted); font-size: 13px; }
+.regrecent a { padding: 6px 13px; border-radius: 99px; background: color-mix(in srgb, var(--c) 9%, #fff); color: var(--c); font-weight: 700; text-decoration: none; }
+.reggroup { margin-bottom: 22px; }
+.reggroup h2 { display: flex; align-items: center; gap: 10px; font-size: 16.5px; color: #14254d; margin: 0 0 10px; }
+.reggroup h2 .d { width: 30px; height: 30px; border-radius: 10px; display: grid; place-items: center; color: #fff; background: var(--g); }
+.regcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 12px; }
+.regcard { display: flex; align-items: center; gap: 13px; padding: 14px; border-radius: 16px; background: #fff; border: 1px solid var(--line); color: var(--ink); text-decoration: none !important; box-shadow: var(--shadow); transition: transform .2s, border-color .2s, box-shadow .2s; }
+.regcard:hover { transform: translateY(-2px); border-color: var(--c); box-shadow: 0 16px 28px -20px var(--c); }
+.regcard .no { min-width: 44px; height: 44px; padding: 0 6px; border-radius: 13px; display: grid; place-items: center; font: 800 15px var(--qh); color: var(--c); background: color-mix(in srgb, var(--c) 10%, #fff); }
+.regcard .grow { flex: 1; min-width: 0; } .regcard b { display: block; font-size: 14.5px; line-height: 1.25; } .regcard small { color: var(--muted); font-size: 12.5px; }
+.regcard .qi { color: #a3b1ca; transition: transform .2s, color .2s; } .regcard:hover .qi { transform: translateX(3px); color: var(--c); }
+
+/* year tabs: newest first, all years apart */
+.yearbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.qapp .yearbar .years { display: flex; gap: 2px; padding: 4px; background: #e6ecf7; border: 0; border-radius: 14px; }
+.qapp .yearbar button { border: 0; background: none; box-shadow: none; border-radius: 11px; padding: 8px 15px; font-weight: 700; font-size: 13.5px; color: #4a5d82; display: inline-flex; gap: 6px; align-items: center; transition: background .2s, color .2s, box-shadow .2s; }
+.qapp .yearbar button small { font-size: 10.5px; opacity: .75; font-weight: 600; }
+.qapp .yearbar .years button:hover { color: #1565d8; }
+.qapp .yearbar .years button[aria-pressed=true] { background: #fff; color: #1565d8; box-shadow: 0 2px 8px rgba(13,27,61,.14); }
+.qapp .yearbar .allyears { border: 1px dashed #b9c7e2; }
+.qapp .yearbar .allyears[aria-pressed=true] { background: #14254d; color: #fff; border: 1px solid #14254d; }
+
+/* register rows: two lines at most; the full text opens with the record */
+.qapp table.grid td .clip2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; white-space: normal; max-height: none; min-width: 240px; }
+.qapp table.grid td .one { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 260px; }
+.qapp table.grid td { white-space: normal; vertical-align: middle; }
+.qapp .tabs button.on { background: #fff; color: #1565d8; }
+
+@media (max-width: 1250px) { .qtop .hide-sm { display: none; } .qback { max-width: 150px; } }
+@media (max-width: 760px) { .qback { width: 40px; padding: 0; justify-content: center; } .qback span, .qtop .sb kbd { display: none; } .qtop { gap: 8px; } .qtop .ai-ask { display: none; } .regsearch .small { display: none; } .qapp .hh .ico { display: none; } }

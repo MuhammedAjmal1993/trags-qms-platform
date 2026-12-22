@@ -1,12 +1,13 @@
 /* Signed-in platform: data layer, chart kit, shell and router. Pages are in pages.js. */
 const TODAY=new Date(Date.now()+3*36e5).toISOString().slice(0,10),CUR=TODAY.slice(0,4),MN=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-const QD=window.QDATA||{};
+let QD=window.QDATA||{};
 const rows=k=>{const q=QD[k];return q?q.r.map(r=>{const o={};q.c.forEach((c,i)=>o[c]=r[i]);return o}):[]};
 const yOf=d=>d?String(d).slice(0,4):null,mOf=d=>d?+String(d).slice(5,7):0;
 const title=s=>String(s||'').replace(/\s+/g,' ').trim();
 const PAST=d=>d&&d<CUR+'-01-01';
 const D={};
-(function build(){
+function buildData(){
+  QD=window.QDATA||{};
   D.FND=rows('FND').map(r=>{const t=(r.t||'').replace(/\s+/g,' ');return {...r,y:yOf(r.d),m:mOf(r.d),T:/NCR|CAR/.test(t)?'NCR':t==='OBSERVATION'?'OBS':t==='AFI'?'AFI':'OTHER',closed:/closed|cancel/i.test(r.s||'')||PAST(r.d),loc:title(r.loc)||'(blank)',act:title(r.act),rec:title(r.rec),p:title(r.p)||'(blank)',cl:title(r.cl)}});
   D.AUD=rows('AUD').map(r=>{const done=!!r.a||r.s==='Conducted'||PAST(r.d);return {...r,y:yOf(r.d),m:mOf(r.d),done,pend:!done&&r.d&&r.d<=TODAY,au:title((r.au||'').split('\n')[0]).replace(/\b(\w)(\w*)/g,(a,b,c)=>b.toUpperCase()+c.toLowerCase()).replace(/Qa\/qc/gi,'QA/QC'),p:title(r.p)||'(blank)',cl:title(r.cl),sc:r.sc||'(blank)'}});
   D.TRN=rows('TRN').map(r=>{const done=!!r.a||r.s==='Conducted'||PAST(r.d);return {...r,y:yOf(r.d),m:mOf(r.d),done,pend:!done&&r.d&&r.d<=TODAY,p:title(r.p)||'(blank)',n:+r.n||0,h:+r.h||0}});
@@ -19,7 +20,8 @@ const D={};
   D.WRR=rows('WRR').map(r=>({...r,ym:r.m,y:yOf(r.m),m:r.m?mOf(r.m+'-01'):0,st:site(r.st),f:+r.f,rj:+r.rj,jr:+r.jr,jw:+r.jw,lm:+r.lm,lr:+r.lr}));
   D.WRRW=rows('WRRW').map(r=>({...r,st:site(r.st),f:+r.f,rj:+r.rj,nm:title(r.nm)}));
   D.LLR=rows('LLR').map(r=>({...r,y:yOf(r.d)}));D.AWD=rows('AWD').map(r=>({...r,y:yOf(r.d)}));D.MRA=rows('MRA');D.RSK=rows('RSK').map(r=>({...r,y:yOf(r.d)}));D.WLD=rows('WLD');
-})();
+}
+buildData();
 const YEARS=k=>[...new Set(D[k].map(r=>r.y).filter(y=>y&&y>='2020'&&y<=CUR))].sort();
 
 /* ---------- formatting ---------- */
@@ -117,7 +119,7 @@ function tblHtml(id){const t=TB[id],{cols,o}=t;let d=[...t.data];if(t.sk!=null){
   return `<div class="tw"><table class="t"><thead><tr>${cols.map((c,j)=>`<th class="${c.n?'n':''}" data-tb="${id}" data-j="${j}">${esc(c.l)}${t.sk===j?(t.dir>0?' ▲':' ▼'):''}</th>`).join('')}</tr></thead><tbody>${body||`<tr><td colspan="${cols.length}" style="text-align:center;color:#8a99b8;padding:18px">No records for this filter</td></tr>`}</tbody>${foot}</table></div><div class="more"><span>${Math.min(t.lim,d.length)} of ${N(d.length)}</span>${d.length>t.lim?`<button class="btn sm ghost" data-more="${id}">Show ${Math.min(50,d.length-t.lim)} more</button>`:''}</div>`}
 document.addEventListener('click',e=>{const th=e.target.closest('th[data-tb]');if(th){const t=TB[th.dataset.tb],j=+th.dataset.j;t.dir=t.sk===j?-t.dir:-1;t.sk=j;$('#'+th.dataset.tb).innerHTML=tblHtml(th.dataset.tb);return}
   const m=e.target.closest('[data-more]');if(m){TB[m.dataset.more].lim+=50;$('#'+m.dataset.more).innerHTML=tblHtml(m.dataset.more);return}
-  const tr=e.target.closest('tr[data-href]');if(tr)location.hash=tr.dataset.href});
+  const tr=e.target.closest('tr[data-href]');if(tr)QGO(tr.dataset.href)});
 const pill=(t,c)=>`<span class="pill" style="background:${c}">${esc(t)}</span>`;
 const SC={Open:'#ef4444',Closed:'#16a34a',Ongoing:'#f59e0b',Conducted:'#16a34a',Planned:'#3b82f6',Pending:'#f97316',Cancelled:'#94a3b8',Rejected:'#ef4444',Selected:'#16a34a',Nominated:'#6366f1',Winner:'#d97706',Active:'#16a34a',Inactive:'#94a3b8'};
 const st=s=>s?pill(s,SC[s]||'#64748b'):'';
@@ -136,38 +138,27 @@ const toast=t=>{let e=$('#toast');if(!e){e=document.createElement('div');e.id='t
 const HUBS=QMENU.HUBS,NAV=QMENU.NAV;
 const lighten=c=>QMENU.TINT[c]||c;
 const canM=m=>{const p=(window.QUSER||{}).permissions;return !m||!p||!!(p[m]&&p[m].includes('view'))};
-function sideNav(hub,tab){
-  const sub=(href,on,c,label,extra='')=>`<a href="${href}" class="sub${on?' on':''}" style="--c:${c}">${esc(label)}${extra}</a>`;
-  const cnt=code=>window.QREGC&&QREGC[code]!=null?`<small>${QREGC[code]}</small>`:'';
-  $('#sideNav').innerHTML=NAV.map(g=>{
-    const ks=g[1].filter(k=>canM(HUBS[k].m)||k==='tools');if(!ks.length)return '';
-    return `<h6>${g[0]}</h6>`+ks.map(k=>{const h=HUBS[k],c=lighten(h.c),open=hub===k;
-      const href=h.href||'#app/'+k;
-      let x=`<a href="${href}" class="${open?'on':''}" style="--c:${h.c==='#334155'||h.c==='#475569'?'#94a3b8':h.c}"><span class="d" style="--c:${c}">${ic(h.i)}</span>${esc(h.t)}${k==='audit'&&window.QPEND?'<small>'+window.QPEND+'</small>':''}</a>`;
-      if(open){
-        x+=(h.tabs||[]).map(t=>sub('#app/'+k+'/'+t[0],tab===t[0],c,t[1])).join('');
-        const regs=(h.regs||[]).filter(r=>canM(r[2])),pages=(h.pages||[]).filter(p=>canM(p[3])&&!(p[1]==='/qms/#app/upload'));
-        if(regs.length)x+=`<div class="subh">Registers</div>`+regs.map(r=>sub('/r/'+r[0],false,c,r[1],cnt(r[0]))).join('');
-        if(pages.length)x+=`<div class="subh">Working pages</div>`+pages.map(p=>sub(p[1],false,c,p[0])).join('');
-      }
-      return x}).join('')}).join('')+`<a href="#home" style="--c:#fff;margin-top:6px"><span class="d">${ic('globe')}</span>Public site</a>`}
-function hubHead(hub,tab){const h=HUBS[hub];return `<div class="hh" style="--g:${h.g};--c:${h.c}"><div class="row1"><div class="ico">${ic(h.i)}</div><div><div class="crumb">TRAGS QA/QC · ${esc(h.t)}</div><h1>${esc(tab&&h.tabs?h.tabs.find(t=>t[0]===tab)[1]:h.t)}</h1><p>${esc(h.d)}</p></div></div>${h.tabs?`<nav class="tabs">${h.tabs.map(t=>`<a href="#app/${hub}/${t[0]}" class="${t[0]===tab?'on':''}">${ic(t[2])}${esc(t[1])}</a>`).join('')}</nav>`:'<div style="height:22px"></div>'}</div>`}
+function hubHead(hub,tab){const h=HUBS[hub];return `<div class="hh" style="--g:${h.g};--c:${h.c}"><div class="row1"><div class="ico">${ic(h.i)}</div><div><div class="crumb">TRAGS QA/QC · ${esc(h.t)}</div><h1>${esc(tab&&h.tabs?h.tabs.find(t=>t[0]===tab)[1]:h.t)}</h1><p>${esc(h.d)}</p></div></div>${h.tabs?`<nav class="tabs">${h.tabs.map(t=>`<a href="/app/${hub}/${t[0]}" class="${t[0]===tab?'on':''}">${ic(t[2])}${esc(t[1])}</a>`).join('')}</nav>`:'<div style="height:22px"></div>'}</div>`}
 let CUR_ROUTE=['home'];
-function render(){
+function render(quiet){
   const [hub,tab,arg]=CUR_ROUTE;const h=HUBS[hub];const view=$('#view');KI=0;
   for(const k in TB)delete TB[k];if(window.__stop){__stop();window.__stop=null}
   const fn=PAGES[hub+(tab?'/'+tab:'')]||PAGES[hub];
-  view.style.setProperty('--c',h?h.c:'#1565d8');
+  view.style.setProperty('--c',h?h.c:'#1565d8');view.classList.toggle('quiet',quiet===true);
   view.innerHTML=(h&&hub!=='home'?hubHead(hub,tab):'')+(fn?fn(arg):`<div class="card c12">This section is part of the live platform.</div>`);
   bindF();animateIn();if(window.runLive)runLive();if(PAGES_BIND[hub+(tab?'/'+tab:'')])PAGES_BIND[hub+(tab?'/'+tab:'')](arg);else if(PAGES_BIND[hub])PAGES_BIND[hub](arg);
 }
-function route(){
-  const raw=(location.hash||'#home').slice(1);
-  if(!raw.startsWith('app')){ $('#site').classList.remove('hide');$('#app').classList.add('hide');document.title='TRAGS QA/QC Department';return }
-  $('#site').classList.add('hide');$('#app').classList.remove('hide');
-  let [,hub='home',tab,arg]=raw.split('/');if(hub==='review'){hub='audit';tab='review'}if(hub==='tools')hub='upload';if(!HUBS[hub]&&hub!=='upload')hub='home';
-  if(HUBS[hub]&&HUBS[hub].tabs&&!HUBS[hub].tabs.some(t=>t[0]===tab)){tab=HUBS[hub].tabs[0][0]}
-  if(HUBS[hub]&&!HUBS[hub].tabs&&tab){arg=decodeURIComponent(tab);tab=undefined}
-  CUR_ROUTE=[hub,tab,arg];sideNav(hub==='upload'?'tools':hub,tab);$('#side').classList.remove('open');document.title='TRAGS QA/QC · '+(HUBS[hub]?HUBS[hub].t:'Upload');
-  render();scrollTo(0,0);
-}
+// The React shell calls QDASH.show('audit/findings') when the address changes and QDASH.refresh() after new data arrives.
+window.QGO=window.QGO||(to=>{location.href=to});
+window.QDASH={
+  show(path){
+    let [hub='home',tab,arg]=String(path||'home').split('/');if(hub==='review'){hub='audit';tab='review'}if(hub==='tools')hub='upload';if(!HUBS[hub]&&hub!=='upload')hub='home';
+    if(HUBS[hub]&&HUBS[hub].tabs&&!HUBS[hub].tabs.some(t=>t[0]===tab)){tab=HUBS[hub].tabs[0][0]}
+    if(HUBS[hub]&&!HUBS[hub].tabs&&tab){arg=decodeURIComponent(tab);tab=undefined}
+    CUR_ROUTE=[hub,tab,arg];render();
+  },
+  hide(){if(window.__stop){__stop();window.__stop=null}$('#tip').classList.remove('on');$('#drawer').classList.add('hide');$('#lb').classList.add('hide')},
+  refresh(){buildData();for(const k in KC)delete KC[k];for(const k in LC)delete LC[k];render(true)},
+  getF(){return JSON.parse(JSON.stringify(F))},
+  setF(v){Object.assign(F,{y:CUR,m:0,cl:'',e:'',c:'',x:{}},v||{})},
+};

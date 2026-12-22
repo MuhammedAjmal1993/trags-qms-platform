@@ -1,19 +1,19 @@
-// Revision 2 shell for the register and working pages: the same sidebar, top bar and gradient hub header as the
-// dashboards at /qms/. Menu, hub colours and icons come from /qms/menu.js (window.QMENU / window.QICONS), loaded by
-// index.html before this bundle, so both parts of the platform always show one structure.
+// The one shell of the platform: sidebar, top bar and gradient hub header around dashboards, registers and working
+// pages. Menu, hub colours and icons come from /qms/menu.js (window.QMENU / window.QICONS), shared with the dashboards.
 import { Component, Fragment, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { go as goTo, goBack, useBack } from '../lib/motion';
 import { useApp } from '../ctx';
 import { api, clearCache, useSWR } from '../api';
 import { openAssistant } from './Assistant';
 
-type Hub = { t: string; c: string; g: string; i: string; m?: string; d: string; href?: string; tabs?: [string, string, string][]; regs?: [string, string, string][]; pages?: [string, string, string, string][] };
+type Hub = { t: string; c: string; g: string; i: string; m?: string; d: string; href?: string; also?: string[]; tabs?: [string, string, string][]; regs?: [string, string, string][]; pages?: [string, string, string, string][] };
 type Menu = { HUBS: Record<string, Hub>; NAV: [string, string[]][]; TINT: Record<string, string>; hubOf: (path: string, search?: string) => string | null };
 declare global { interface Window { QMENU?: Menu; QICONS?: Record<string, string> } }
 
 const FALLBACK: Menu = { HUBS: {}, NAV: [], TINT: {}, hubOf: () => null };
 export const menu = (): Menu => window.QMENU || FALLBACK;
-const QMS = '/qms/#app/';
+const QMS = '/app/';
 const tint = (c: string) => menu().TINT[c] || c;
 const cssVar = (v: Record<string, string>) => v as React.CSSProperties;
 
@@ -22,10 +22,8 @@ export function Ic({ k, size }: { k: string; size?: number }) {
   return <svg className="qi" viewBox="0 0 24 24" aria-hidden="true" style={size ? { width: size, height: size } : undefined}><path d={P[k] || P.grid || ''} /></svg>;
 }
 
-// A menu entry is a React route when it starts with '/' and is not the /qms/ page.
 function Go({ to, className, style, children, title }: { to: string; className?: string; style?: React.CSSProperties; children: React.ReactNode; title?: string }) {
-  if (to.startsWith('/qms/') || to === '/') return <a href={to} className={className} style={style} title={title}>{children}</a>;
-  return <Link to={to} className={className} style={style} title={title}>{children}</Link>;
+  return <a href={to} className={className} style={style} title={title}>{children}</a>;
 }
 
 export function QSide({ onNavigate }: { onNavigate: () => void }) {
@@ -34,9 +32,11 @@ export function QSide({ onNavigate }: { onNavigate: () => void }) {
   const nav = useNavigate();
   const { data: home } = useSWR<any>('/api/stats/home');
   const M = menu();
-  const counts = Object.fromEntries(registers.map((r) => [r.code, r.count]));
   const here = loc.pathname + loc.search;
-  const hub = M.hubOf(loc.pathname, loc.search);
+  // One entry for all registers: the register itself is chosen in the main area.
+  const dash = loc.pathname.match(/^\/app(?:\/([^/]*)(?:\/([^/]*))?)?/);
+  const hub = dash ? (dash[1] === 'upload' ? 'tools' : dash[1] || 'home') : /^\/r(egisters)?(\/|$)/.test(loc.pathname) ? 'registers' : M.hubOf(loc.pathname, loc.search);
+  const tab = dash?.[2] || (loc.pathname === '/review' ? 'review' : null);
   const ok = (m?: string) => !m || can(m);
   const logout = async () => { await api.post('/api/auth/logout'); clearCache(); await refresh(); nav('/'); window.location.replace('/'); };
   const initials = (user?.name || '?').split(/\s+/).map((x) => x[0]).slice(0, 2).join('').toUpperCase();
@@ -54,15 +54,13 @@ export function QSide({ onNavigate }: { onNavigate: () => void }) {
                 const h = M.HUBS[k];
                 const open = hub === k;
                 const c = tint(h.c);
-                const regs = (h.regs || []).filter((r) => ok(r[2]));
                 const pages = (h.pages || []).filter((p) => ok(p[3]));
-                const pend = k === 'audit' && home?.review ? <small>{home.review}</small> : null;
+                const pend = k === 'audit' && home?.review ? <small title="Submissions waiting for review">{home.review}</small> : k === 'registers' ? <small>{registers.length}</small> : null;
+                const first = h.tabs?.[0]?.[0];
                 return (
                   <Fragment key={k}>
                     <Go to={h.href || QMS + k} className={open ? 'on' : ''} style={cssVar({ '--c': h.c === '#334155' || h.c === '#475569' ? '#94a3b8' : h.c })}><span className="d" style={cssVar({ '--c': c })}><Ic k={h.i} /></span>{h.t}{pend}</Go>
-                    {open && (h.tabs || []).map((t) => <a key={t[0]} className="sub" href={`${QMS}${k}/${t[0]}`} style={cssVar({ '--c': c })}>{t[1]}</a>)}
-                    {open && !!regs.length && <div className="subh">Registers</div>}
-                    {open && regs.map((r) => <Go key={r[0]} to={`/r/${r[0]}`} className={`sub ${loc.pathname === `/r/${r[0]}` ? 'on' : ''}`} style={cssVar({ '--c': c })}>{r[1]}{counts[r[0]] !== undefined && <small>{counts[r[0]]}</small>}</Go>)}
+                    {open && (h.tabs || []).map((t) => <a key={t[0]} className={`sub ${(tab || (dash ? first : null)) === t[0] ? 'on' : ''}`} href={`${QMS}${k}/${t[0]}`} style={cssVar({ '--c': c })}>{t[1]}</a>)}
                     {open && !!pages.length && <div className="subh">Working pages</div>}
                     {open && pages.map((p) => <Go key={p[1]} to={p[1]} className={`sub ${here === p[1] || (loc.pathname === p[1] && !loc.search) ? 'on' : ''}`} style={cssVar({ '--c': c })}>{p[0]}</Go>)}
                   </Fragment>
@@ -82,18 +80,23 @@ export function QSide({ onNavigate }: { onNavigate: () => void }) {
   );
 }
 
-export function QTop({ onMenu }: { onMenu: () => void }) {
+export function QTop({ onMenu, title }: { onMenu: () => void; title: string }) {
+  const back = useBack(title);
   const [q, setQ] = useState('');
   const { data: home } = useSWR<any>('/api/stats/home');
   const go = (e: React.FormEvent) => {
     e.preventDefault();
     const v = q.trim();
     if (!v) return;
-    window.location.href = /^\d{7}$/.test(v) ? `${QMS}wo/${v}` : `${QMS}search/${encodeURIComponent(v)}`;
+    setQ('');
+    if (/^\d{7}$/.test(v)) goTo(`${QMS}wo/${v}`); else openAssistant(v);
   };
   return (
     <header className="qtop no-print">
       <button className="ibtn qmenu" onClick={onMenu} aria-label="Open menu"><Ic k="menu" /></button>
+      <button className="qback" type="button" onClick={goBack} disabled={!back} title={back ? `Back to ${back}` : 'This is the first page of your visit'} aria-label={back ? `Back to ${back}` : 'Back'}>
+        <Ic k="back" size={18} /><span>{back || 'Back'}</span>
+      </button>
       <form className="sb" role="search" onSubmit={go}>
         <Ic k="search" />
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ask anything: open NCRs at Fabshop, who verifies a closed NCR…" aria-label="Search the QMS by meaning, or type a 7-digit WON" />
@@ -108,23 +111,56 @@ export function QTop({ onMenu }: { onMenu: () => void }) {
   );
 }
 
-// Gradient hub header for a working page: hub name, page title, and the hub's dashboard tabs plus this page.
+// Register groups for the tabs in the main area: the hubs that own registers, with only the registers this user may open.
+export function useRegisterGroups() {
+  const { registers, can } = useApp();
+  const M = menu();
+  const names = new Map(registers.map((r) => [r.code, r]));
+  const seen = new Set<string>();
+  const groups = Object.entries(M.HUBS).filter(([, h]) => h.regs?.length).map(([k, h]) => ({
+    k, h, regs: (h.regs || []).filter((r) => names.has(r[0]) && can(r[2])).map((r) => { seen.add(r[0]); return { code: r[0], label: r[1], count: names.get(r[0])!.count, name: names.get(r[0])!.name }; }),
+  })).filter((g) => g.regs.length);
+  const rest = registers.filter((r) => !seen.has(r.code)).map((r) => ({ code: r.code, label: r.name.replace(/^\d+\s+/, ''), count: r.count, name: r.name }));
+  if (rest.length) groups.push({ k: 'other', h: { ...M.HUBS.registers, t: 'Other registers' }, regs: rest });
+  return groups;
+}
+
+// Gradient hub header. Working pages show the dashboards of their hub; registers show the other registers, so moving
+// from one register to the next happens here in the main area.
 export function QBanner({ title, sub }: { title: string; sub?: string }) {
   const loc = useLocation();
   const M = menu();
-  const k = M.hubOf(loc.pathname, loc.search) || 'tools';
-  const h = M.HUBS[k];
+  const groups = useRegisterGroups();
+  const strip = useRef<HTMLElement>(null);
+  const code = loc.pathname.match(/^\/r\/([A-Z0-9]+)/)?.[1];
+  const own = code ? groups.find((g) => g.regs.some((r) => r.code === code)) : undefined;
+  const [pick, setPick] = useState<string | null>(null);
+  useEffect(() => { setPick(null); }, [code]);
+  useEffect(() => { const el = strip.current, on = el?.querySelector<HTMLElement>('.on'); if (el && on) el.scrollTo({ left: on.offsetLeft - el.clientWidth / 2 + on.offsetWidth / 2 }); }, [code, pick]);
+  const k = code ? own?.k || 'registers' : loc.pathname === '/registers' ? 'registers' : M.hubOf(loc.pathname, loc.search) || 'tools';
+  const h = own?.h || M.HUBS[k];
   if (!h) return null;
+  const cur = groups.find((g) => g.k === (pick || own?.k));
+  const tabs = !code && k !== 'registers' ? h.tabs || [] : [];
+  const pages = !code ? (h.pages || []).filter((p) => !p[1].startsWith('/app/')) : [];
+  const here = loc.pathname + loc.search;
+  const known = tabs.some((t) => loc.pathname === '/review' && t[0] === 'review') || pages.some((p) => p[1] === here || (p[1] === loc.pathname && !loc.search)) || k === 'registers' || h.href === loc.pathname;
   return (
     <div className="hh no-print" style={cssVar({ '--g': h.g, '--c': h.c })}>
       <div className="row1">
         <div className="ico"><Ic k={h.i} /></div>
-        <div><div className="crumb">TRAGS QA/QC · {h.t}</div><h1>{title}</h1><p>{sub || h.d}</p></div>
+        <div className="grow"><div className="crumb">{code ? <><a href="/registers">Registers</a> · {h.t}</> : <>TRAGS QA/QC · {h.t}</>}</div><h1>{title}</h1><p>{sub || h.d}</p></div>
       </div>
-      <nav className="tabs">
-        <span className="on"><Ic k="table" />{title}</span>
-        {(h.tabs || []).map((t) => <a key={t[0]} href={`${QMS}${k}/${t[0]}`}><Ic k={t[2]} />{t[1]}</a>)}
-      </nav>
+      {code && <div className="reggroups" role="group" aria-label="Register groups">
+        <a className="all" href="/registers"><Ic k="grid" size={14} />All registers</a>
+        {groups.map((g) => <button key={g.k} type="button" className={g.k === cur?.k ? 'on' : ''} aria-pressed={g.k === cur?.k} onClick={() => setPick(g.k)}>{g.h.t}</button>)}
+      </div>}
+      {(code || tabs.length + pages.length > 0) ? <nav className="tabs" ref={strip} aria-label={code ? 'Registers in this group' : 'Pages in this section'}>
+        {code && cur?.regs.map((r) => <a key={r.code} href={`/r/${r.code}`} className={r.code === code ? 'on' : ''} aria-current={r.code === code ? 'page' : undefined}>{r.label}<small>{r.count.toLocaleString()}</small></a>)}
+        {!code && !known && <span className="on">{title}</span>}
+        {tabs.map((t) => <a key={t[0]} href={`${QMS}${k}/${t[0]}`} className={loc.pathname === '/review' && t[0] === 'review' ? 'on' : ''}><Ic k={t[2]} />{t[1]}</a>)}
+        {pages.map((p) => <a key={p[1]} href={p[1]} className={p[1] === here || (p[1] === loc.pathname && !loc.search) ? 'on' : ''}><Ic k={p[2]} />{p[0]}</a>)}
+      </nav> : <div style={{ height: 22 }} />}
     </div>
   );
 }
@@ -134,7 +170,14 @@ const TITLES: Record<string, string> = { '/password': 'Change password', '/admin
 export function usePageTitle(regName: (code: string) => string): { title: string; sub?: string } {
   const loc = useLocation();
   const M = menu();
-  const m = loc.pathname.match(/^\/r\/([A-Z]+)/);
+  const d = loc.pathname.match(/^\/app(?:\/([^/]*)(?:\/([^/]*))?)?/);
+  if (d) {
+    const hub = M.HUBS[d[1] || 'home'] || M.HUBS.home;
+    if (d[1] === 'wo' && d[2]) return { title: `Work order ${decodeURIComponent(d[2])}` };
+    if (d[1] === 'upload') return { title: 'Upload center' };
+    return { title: hub?.tabs?.find((t) => t[0] === d[2])?.[1] || hub?.tabs?.[0]?.[1] || hub?.t || 'QA/QC platform' };
+  }
+  const m = loc.pathname.match(/^\/r\/([A-Z0-9]+)/);
   if (m) return { title: regName(m[1]), sub: 'Register · add, edit, filter and export records. Exact duplicates are highlighted; red cells need review.' };
   for (const h of Object.values(M.HUBS)) {
     if (h.href === loc.pathname) return { title: h.t, sub: h.d };

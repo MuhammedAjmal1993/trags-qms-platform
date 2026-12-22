@@ -206,10 +206,13 @@ export const YEARS = Array.from({ length: CURRENT_YEAR - FIRST_YEAR + 1 }, (_, i
 export const isPastYear = (date: unknown) => typeof date === 'string' && /^\d{4}/.test(date) && Number(date.slice(0, 4)) < CURRENT_YEAR;
 
 export function YearChips({ value, onChange, all, from = FIRST_YEAR }: { value: string; onChange: (y: string) => void; all?: boolean; from?: number }) {
+  // Newest year first. A new year gets its tab by itself on 1 January. "All years" is a separate choice, loaded only on request.
   return (
-    <div className="years" role="group" aria-label="Year">
-      {YEARS.filter((y) => Number(y) >= from).map((y) => <button key={y} type="button" aria-pressed={value === y} onClick={() => onChange(y)}>{y}</button>)}
-      {all && <button type="button" aria-pressed={value === ''} onClick={() => onChange('')}>All</button>}
+    <div className="yearbar" role="group" aria-label="Year">
+      <div className="years">
+        {[...YEARS].map(Number).filter((y) => y >= from).sort((a, b) => b - a).map(String).map((y) => <button key={y} type="button" aria-pressed={value === y} onClick={() => onChange(y)}>{y}{Number(y) === CURRENT_YEAR && <small>current</small>}</button>)}
+      </div>
+      {all && <button type="button" className="allyears" aria-pressed={value === ''} onClick={() => onChange('')}>All years</button>}
     </div>
   );
 }

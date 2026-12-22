@@ -6,6 +6,7 @@ import './styles.css';
 import './reelmark.css';
 import './theme.css';
 import './quality.css';
+import './motion.css';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

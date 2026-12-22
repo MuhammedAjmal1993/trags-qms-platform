@@ -11,6 +11,7 @@ window.QICONS={
  org:'M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75',
  award:'M6 9H4.5a2.5 2.5 0 0 1 0-5H6M18 9h1.5a2.5 2.5 0 0 0 0-5H18M4 22h16M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22M18 2H6v7a6 6 0 0 0 12 0V2z',
  doc:'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M16 13H8M16 17H8M10 9H8',
+ back:'M19 12H5M12 19l-7-7 7-7',chev:'M9 18l6-6-6-6',
  grid:'M3 3h7v7H3zM14 3h7v7h-7zM14 14h7v7h-7zM3 14h7v7H3z',
  search:'M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.3-4.3',
  shield:'M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z',
@@ -52,8 +53,7 @@ window.QMENU={
   home:{t:'Command centre',c:'#1565d8',g:'linear-gradient(120deg,#061433,#1565d8 60%,#22c3ee)',i:'home',m:'dashboard',d:'Every quality objective, pending action and register in one view.'},
   audit:{t:'Audit & Findings',c:'#4f46e5',g:'linear-gradient(120deg,#312e81,#4f46e5 50%,#a855f7)',i:'audit',m:'audits',d:'Audit programme, NCR / observation lifecycle, root cause analysis and lessons learnt.',
    tabs:[['plan','Audit plan','audit'],['findings','Findings','find'],['five','5-year summary','trend'],['dispo','Disposition & RCA','bulb'],['lessons','Lessons learnt','book'],['review','Review queue','inbox']],
-   regs:[['AUD','Audit plan register','audits'],['FND','Finding register (NCR / OBS)','findings'],['LLR','Lessons learnt register','findings']],
-   pages:[['Review queue: accept / reject','/review','inbox','findings']]},
+   regs:[['AUD','Audit plan register','audits'],['FND','Finding register (NCR / OBS)','findings'],['LLR','Lessons learnt register','findings']],also:['/review']},
   insp:{t:'Inspection & Welding',c:'#ea580c',g:'linear-gradient(120deg,#7c2d12,#ea580c 50%,#f59e0b)',i:'weld',m:'inspections',d:'Request for inspection, source inspection (NFI), weld repair monitoring and welder performance.',
    tabs:[['rfi','RFI dashboard','rfi'],['nfi','Source inspection · NFI','src'],['weld','Weld repair monitoring','weld'],['card','Welder performance card','film'],['welders','Welder dashboard','people']],
    regs:[['RFI','RFI register','inspections'],['NFI','NFI inspection log','inspections'],['SRC','Source inspection register','inspections'],['WRR','Weld repair register','welding'],['WLD','Welder register','welding'],['ASM','ASME capabilities & stamps','inspections']]},
@@ -77,14 +77,15 @@ window.QMENU={
    pages:[['Monthly report & exports','/reports','table','reports']]},
   insights:{t:'Insights & Patterns',c:'#d97706',g:'linear-gradient(120deg,#78350f,#d97706 50%,#facc15)',i:'bulb',m:'insights',href:'/insights',d:'Repeat findings, recurring themes and patterns across work orders, processes and people.'},
   search:{t:'Ask the QMS',c:'#7c3aed',g:'linear-gradient(120deg,#2e1065,#7c3aed 50%,#ec4899)',i:'search',m:'dashboard',d:'Search by meaning across procedures, forms, people and 3,000+ register records.'},
+  registers:{t:'Registers',c:'#2563eb',g:'linear-gradient(120deg,#0b1f55,#2563eb 55%,#22c3ee)',i:'table',href:'/registers',d:'Every TRAGS register in one place: open, filter, edit and export in the controlled Excel format.'},
   tools:{t:'Upload & Admin',c:'#475569',g:'linear-gradient(120deg,#0f172a,#475569 55%,#94a3b8)',i:'up',m:'ingest',d:'Register uploads, AI extraction from files, quick-raise QR posters and platform administration.',
-   pages:[['Upload center','/qms/#app/upload','up','ingest'],['Upload & AI extraction','/ingest','up','ingest'],['Quick-raise QR posters','/qr','qr','findings'],['Admin panel','/admin','gear','admin']]}
+   pages:[['Upload center','/app/upload','up','ingest'],['Upload & AI extraction','/ingest','up','ingest'],['Quick-raise QR posters','/qr','qr','findings'],['Admin panel','/admin','gear','admin']]}
  },
- NAV:[['Overview',['home']],['Hubs',['audit','insp','cust','people','plans','culture']],['Projects',['wo']],['Outputs',['reports','insights','search']],['Registers & tools',['tools']]],
+ NAV:[['Overview',['home','registers']],['Hubs',['audit','insp','cust','people','plans','culture']],['Projects',['wo']],['Outputs',['reports','insights','search']],['Tools',['tools']]],
  // Lighter tint of each hub colour, for text on the dark sidebar.
- TINT:{'#4f46e5':'#a5b4fc','#ea580c':'#fdba74','#059669':'#6ee7b7','#0284c7':'#7dd3fc','#1d4ed8':'#93c5fd','#db2777':'#f9a8d4','#0891b2':'#67e8f9','#334155':'#cbd5e1','#7c3aed':'#c4b5fd','#1565d8':'#93c5fd','#d97706':'#fcd34d','#475569':'#cbd5e1'}
+ TINT:{'#4f46e5':'#a5b4fc','#ea580c':'#fdba74','#059669':'#6ee7b7','#0284c7':'#7dd3fc','#1d4ed8':'#93c5fd','#db2777':'#f9a8d4','#0891b2':'#67e8f9','#334155':'#cbd5e1','#7c3aed':'#c4b5fd','#1565d8':'#93c5fd','#d97706':'#fcd34d','#475569':'#cbd5e1','#2563eb':'#93c5fd'}
 };
 // Hub of a working page or register address, e.g. '/r/NFI' -> 'insp', '/documents' -> 'plans'.
 window.QMENU.hubOf=function(path,search){const H=window.QMENU.HUBS;const m=path.match(/^\/r\/([A-Z]+)/);
- for(const k in H){const h=H[k];if(m&&(h.regs||[]).some(r=>r[0]===m[1]))return k;if(h.href===path)return k;if((h.pages||[]).some(p=>p[1].split('?')[0]===path))return k}
+ for(const k in H){const h=H[k];if(m&&(h.regs||[]).some(r=>r[0]===m[1]))return k;if(h.href===path||(h.also||[]).includes(path))return k;if((h.pages||[]).some(p=>p[1].split('?')[0]===path))return k}
  return null};

@@ -1,7 +1,7 @@
 // QA/QC Assistant: floating chat panel on the public site and inside the platform.
 // Answers come from /api/public/assistant (fixed answers, register search for signed-in users, Workers AI).
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { go as goTo } from '../lib/motion';
 import { Sparkles, X, Send, RotateCcw, ArrowUpRight, FileSearch } from 'lucide-react';
 import { api } from '../api';
 
@@ -39,7 +39,6 @@ function Rich({ text, cite }: { text: string; cite?: (n: number) => void }) {
 }
 
 export function Assistant({ signedIn }: { signedIn: boolean }) {
-  const nav = useNavigate();
   const [open, setOpen] = useState(false);
   const [msgs, setMsgs] = useState<Msg[]>(() => { try { return JSON.parse(sessionStorage.getItem(KEY) || '[]'); } catch { return []; } });
   const [q, setQ] = useState('');
@@ -76,7 +75,7 @@ export function Assistant({ signedIn }: { signedIn: boolean }) {
       setMsgs([...next, { role: 'assistant', content: e?.message || 'Something went wrong. Please try again.', error: true }]);
     } finally { setBusy(false); }
   };
-  const go = (to: string) => { if (/^https?:/.test(to)) window.open(to, '_blank', 'noopener'); else { nav(to); if (window.innerWidth < 700) setOpen(false); } };
+  const go = (to: string) => { if (/^https?:/.test(to)) window.open(to, '_blank', 'noopener'); else { goTo(to); if (window.innerWidth < 700) setOpen(false); } };
   const retry = () => { const last = [...msgs].reverse().find((m) => m.role === 'user'); if (last) { setMsgs(msgs.filter((m) => !m.error).slice(0, -1)); setTimeout(() => ask(last.content), 0); } };
   const suggest = signedIn ? APP_SUGGEST : PUBLIC_SUGGEST;
 

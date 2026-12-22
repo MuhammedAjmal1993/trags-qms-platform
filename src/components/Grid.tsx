@@ -114,10 +114,10 @@ export function Grid({ cfg, rows, onOpen, hidden, globalQ }: { cfg: RegisterConf
                   {cols.map((c, i) => {
                     const v = c.type === 'computed' ? computeColumn(c, r.data) : r.data[c.key];
                     const isKey = cfg.keyFields.includes(c.key);
-                    const cls = [i === 0 ? 'sticky' : '', flags[c.key] ? 'flag' : '', dup && isKey ? 'dup' : '', c.type === 'number' || c.type === 'computed' ? 'num' : ''].join(' ');
+                    const cls = [i === 0 ? 'sticky' : '', flags[c.key] ? 'flag' : '', dup && isKey ? 'dup' : '', c.type === 'number' || (c.type === 'computed' && /^(ratio|product)/.test(c.compute || '')) ? 'num' : ''].join(' ');
                     return (
                       <td key={c.key} className={cls} title={flags[c.key] || undefined}>
-                        {c.role === 'status' ? statusChip(v) : <div className={c.type === 'textarea' ? 'clip' : ''}>{fmtValue(c, v)}</div>}
+                        {c.role === 'status' ? statusChip(v) : <div className={c.type === 'textarea' ? 'clip2' : 'one'} title={String(v ?? '').length > 28 ? String(v) : undefined}>{fmtValue(c, v)}</div>}
                       </td>
                     );
                   })}
