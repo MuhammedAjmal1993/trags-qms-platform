@@ -104,6 +104,19 @@ const RULES: Record<string, Rules> = {
     keep: (r) => !!r.description,
     clean: (r) => { set(r, 'won', won); set(r, 'status', status); },
   },
+  // One row per welder per month; most rows of the sheet are prepared but empty.
+  AWD: {
+    headers: [['month yyyy mm', 'period'], ['welder name', 'winner'], ['welder id', 'welder_id'], ['emp no', 'emp_no'], ['work order', 'won'], ['project site', 'site'], ['welder category', 'craft'],
+      ['nominator*', 'nominator'], ['productivity*', 'productivity'], ['quality*', 'quality'], ['safety behaviour*', 'safety'], ['total*', 'total'], ['status', 'status'], ['month year selected', 'criteria']],
+    keep: (r) => !!r.winner && !!r.period,
+    clean: (r) => {
+      set(r, 'won', won); set(r, 'emp_no', (s) => s);
+      set(r, 'criteria', (s) => `Selected for ${s.slice(0, 7)}`);
+      const month = text(r.period).slice(0, 7);
+      Object.assign(r, { award: 'Welder of the Month', period: month });
+      if (/^\d{4}-\d\d$/.test(month)) r.date = `${month}-01`;
+    },
+  },
   LLR: {
     headers: [['s n', null], ['unique identification numbers uid', 'uid'], ['primary category', 'primary'], ['sub category', 'category'], ['external internal', 'ext_int'], ['won', 'won'],
       ['source of ll', 'source_type'], ['report no of source*', 'source'], ['date of identfication', 'date'], ['raised by reported by designation', 'designation'],

@@ -22,19 +22,21 @@
 // Usage: node sync-registers.mjs [--config sync.config.json] [--dry] [--force "02- Finding Register.xlsx"]
 //        [--skip "08- RFI Register.xlsx"]   leave this file for a later run
 //        [--list-due]                       only print the files that would sync today
-import { readFileSync, writeFileSync, existsSync, readdirSync, appendFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, readdirSync, statSync, appendFileSync, mkdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { join, dirname, resolve } from 'node:path';
 import type { RegisterConfig } from '../../shared/registers';
 import { readWorkbook, analyseSheets } from '../../src/lib/excel';
 import { hasReadingRules, mapSyncHeaders, prepareRows, readSheet, keysOf, readByPlace, placeOf, continuesIn, overlayFindings, earlierSheet, earlierRows, sendsOlderRows, chunkRows, type Keep } from './read-rules';
+import { newestEntry } from './freshness';
 import { pickChanged, type Known } from './changed-rows';
 
 type Monthly = { day: number; startMonth?: string; files: string[]; holdNewRowsShare?: number };
 type Conf = { site: string; folder: string; files: Record<string, string>; holdNewRowsOver?: number; holdNewRowsShare?: number; monthly?: Monthly; noRecount?: string[];
   findingOverlay?: { file: string; sheet: string }; keepWebsite?: Keep[] };
+// newest, rows: newest entry date and number of rows of the file last uploaded.
 // month: calendar month (YYYY-MM) a monthly register has been dealt with. failed: its failed attempts in a month.
-type State = Record<string, { hash?: string; at: string; register: string; result: string; sheet?: string; month?: string; failed?: { month: string; n: number } }>;
+type State = Record<string, { hash?: string; at: string; register: string; result: string; newest?: string | null; rows?: number; sheet?: string; month?: string; failed?: { month: string; n: number } }>;
 const MONTHLY_ATTEMPTS = 3;
 
 const args = process.argv.slice(2);
@@ -48,6 +50,7 @@ const dryOnly = args.includes('--dry');
 const force = new Set(args.filter((_, i) => args[i - 1] === '--force'));
 const skip = new Set(args.filter((_, i) => args[i - 1] === '--skip'));
 const copyFailed = new Set(args.filter((_, i) => args[i - 1] === '--copy-failed'));
+const kept = new Set(args.filter((_, i) => args[i - 1] === '--kept')); // newer on this PC than on the server
 
 // Outcome of this run, sent to the website for Admin → Sync Status.
 type Outcome = 'synced' | 'ok' | 'held' | 'paused' | 'error' | 'warning';
@@ -118,7 +121,13 @@ async function main() {
   };
 
   if (!dryOnly) send = async (fatal?: string) => {
-    try { await api('/api/sync-report', { startedAt, results, fatal }); } catch (e: any) { log(`NOTE  run report not sent to the website: ${e.message || e}`); }
+    // One line per register for the sync page, whether or not it was read today.
+    const registers = Object.entries(conf.files).map(([file, code]) => {
+      const s = state[file], path = join(conf.folder, file);
+      return { file, code, at: s?.at ?? null, result: s?.result ?? 'never', newest: s?.newest ?? null, rows: s?.rows ?? null, monthly: isMonthly(file),
+        fileTime: existsSync(path) ? statSync(path).mtime.toISOString() : null, copy: copyFailed.has(file) ? 'failed' : kept.has(file) ? 'kept' : 'ok' };
+    });
+    try { await api('/api/sync-report', { startedAt, results, registers, fatal }); } catch (e: any) { log(`NOTE  run report not sent to the website: ${e.message || e}`); }
   };
   const configs: RegisterConfig[] = await api('/api/sync/config');
   const byCode = new Map(configs.map((c) => [c.code, c]));
@@ -151,7 +160,8 @@ async function main() {
     let buf: Buffer;
     try { buf = readFileSync(path); } catch (e: any) { log(`RETRY ${name}: could not read (${e.code || e.message}); will try next run`); note(name, code, 'error', `Could not read the file (${e.code || e.message}).`); continue; }
     const hash = createHash('sha256').update(buf).digest('hex');
-    if (state[name]?.hash === hash && !force.has(name)) { Object.assign(state[name], monthDone); note(name, code, 'ok', 'Not changed since the last sync.'); continue; }
+    // A file from before the newest entry was recorded is read once more.
+    if (state[name]?.hash === hash && state[name].newest !== undefined && !force.has(name)) { Object.assign(state[name], monthDone); note(name, code, 'ok', 'Not changed since the last sync.'); continue; }
     changed++;
 
     try {
@@ -185,6 +195,7 @@ async function main() {
     }
     if (read.length && !rows.length) { log(`HOLD  ${name} → ${code}: none of the ${read.length} rows could be used. Check the column headers.`); note(name, code, 'held', 'None of the rows could be used. Check the column headers.'); continue; }
 
+    const info = { sheet: sheet.name, newest: newestEntry(code, rows, new Date().toISOString().slice(0, 10)), rows: rows.length };
     const known: Known = !force.has(name) && existsSync(rowsPath(code)) ? JSON.parse(readFileSync(rowsPath(code), 'utf8')) : {};
     const picked = pickChanged(cfg, rows, known);
     const repeated = new Set(repeatedKeys);
@@ -218,7 +229,7 @@ async function main() {
     }
     if (!tot.inserted && !tot.updated) {
       remember();
-      state[name] = { hash, at: new Date().toISOString(), register: code, result: 'no changes', sheet: sheet.name, ...monthDone };
+      state[name] = { hash, at: new Date().toISOString(), register: code, result: 'no changes', ...info, ...monthDone };
       log(`OK    ${name} → ${code}: no row changes`);
       note(name, code, 'ok', `No row changes. ${goneText}`.trim());
       continue;
@@ -231,7 +242,7 @@ async function main() {
     }
     remember();
     if (!conf.noRecount?.includes(code)) await api(`/api/sync/${code}/done`, { file: name, totals: done });
-    state[name] = { hash, at: new Date().toISOString(), register: code, result: `${done.inserted} new, ${done.updated} updated`, sheet: sheet.name, ...monthDone };
+    state[name] = { hash, at: new Date().toISOString(), register: code, result: `${done.inserted} new, ${done.updated} updated`, ...info, ...monthDone };
     log(`SYNC  ${name} → ${code}: ${done.inserted} new, ${done.updated} updated, ${done.unchanged} unchanged`);
     note(name, code, 'synced', `${done.inserted} new, ${done.updated} updated. ${goneText}`.trim());
     } catch (e: any) {

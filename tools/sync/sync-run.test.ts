@@ -80,3 +80,17 @@ test('a row removed from the file is reported and never deleted', async () => {
   assert.match(r.out, /1 row.* no longer in the file.*N-3/); assert.deepEqual(r.written, []);
   assert.ok(calls.every((c) => /bulk$|sync-report$|done$/.test(c.path)));
 });
+
+test('each run reports file date, newest entry and row count of every register, also when nothing changed', async () => {
+  await start(); await register(three);
+  const first = (await run('--kept', FILE)).report.registers[0];
+  assert.deepEqual({ file: first.file, code: first.code, newest: first.newest, rows: first.rows, copy: first.copy }, { file: FILE, code: 'NFI', newest: '2026-11-20', rows: 3, copy: 'kept' });
+  assert.match(first.fileTime, /^\d{4}-\d\d-\d\dT/); assert.match(first.at, /^\d{4}-/);
+  const second = await run();
+  assert.deepEqual([second.checked, second.report.registers[0].newest, second.report.registers[0].rows, second.report.registers[0].copy], [[], '2026-11-20', 3, 'ok']);
+});
+test('a register file that is missing from the folder is reported', async () => {
+  await start();
+  const r = (await run()).report.registers[0];
+  assert.deepEqual([r.file, r.fileTime, r.newest], [FILE, null, null]);
+});
