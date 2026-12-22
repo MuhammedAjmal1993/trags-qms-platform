@@ -5,7 +5,7 @@ import { showDate } from './formfill';
 export async function fillPdf(bytes: Uint8Array, def: Pick<FillDef, 'fields' | 'map'>, values: Values): Promise<{ file: Uint8Array; notPlaced: string[]; odd: boolean }> {
   const { PDFDocument, StandardFonts, PDFTextField, PDFCheckBox, PDFRadioGroup, rgb } = await import('pdf-lib');
   const pdf = await PDFDocument.load(bytes, { ignoreEncryption: true }), form = pdf.getForm(), font = await pdf.embedFont(StandardFonts.Helvetica), ink = rgb(0, 0, 0.55);
-  const notPlaced: string[] = []; let odd = false, touched = false;
+  const notPlaced: string[] = []; let odd = false; const used = new Set<ReturnType<typeof form.getField>>();
   // The letters of a PDF form cover Western characters only; others are replaced and reported.
   const safe = (s: string) => [...s.replace(/\r\n?/g, '\n').replace(/[\t\u00a0]/g, ' ').replace(/[\u0000-\u0009\u000b-\u001f]/g, '')].map((c) => { if (c === '\n') return c; try { font.encodeText(c); return c; } catch { odd = true; return '?'; } }).join('');
   const wrap = (s: string, size: number, w: number) => s.split('\n').flatMap((p) => { const out: string[] = []; let l = ''; for (const x of p.split(' ')) { const t = l ? `${l} ${x}` : x; if (l && font.widthOfTextAtSize(t, size) > w) { out.push(l); l = x; } else l = t; } return [...out, l]; });
@@ -23,7 +23,7 @@ export async function fillPdf(bytes: Uint8Array, def: Pick<FillDef, 'fields' | '
         ls.forEach((l, i) => page.drawText(l, { x: x0, y: H - y0 - top - size * 0.85 - i * size * 1.18, size, font, color: ink }));
         continue;
       }
-      const field = form.getField(String(a[1])); touched = true;
+      const field = form.getField(String(a[1])); used.add(field);
       if (field instanceof PDFCheckBox) { if (v) field.check(); else field.uncheck(); }
       else if (field instanceof PDFRadioGroup) { if (v) field.select(String(a[2])); }
       else if (field instanceof PDFTextField) {
@@ -38,6 +38,7 @@ export async function fillPdf(bytes: Uint8Array, def: Pick<FillDef, 'fields' | '
       } else notPlaced.push(f.key);
     } catch { notPlaced.push(f.key); }
   }
-  if (touched) form.updateFieldAppearances(font);
+  // Only the filled fields are drawn again: the empty ones of the blank stay as they are (some cannot be read by pdf-lib).
+  for (const f of used) if (f.needsAppearancesUpdate()) f.defaultUpdateAppearances(font);
   return { file: await pdf.save({ updateFieldAppearances: false }), notPlaced, odd };
 }

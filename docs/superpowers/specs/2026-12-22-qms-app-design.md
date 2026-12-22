@@ -188,6 +188,16 @@ Automatic approval, electronic signatures, and changing the content of the user'
 
 ---
 
+### 15.10 Built on 22-Dec-2026: format library and digital forms
+
+- Pages: `/formats` (list of all 444 formats, search, filters, status, blank file, saved forms) and `/formats/<number>` (screen form in the TRAGS layout or as a list, save, download). Server: `/api/formats`, tables `format_status` and `format_records` (migration 8), rights of the module "documents".
+- Source: the folder "Revised-Draft". `tools/formats/build.py` makes the pack in `public/import/formats` (closed without sign-in). After a format is corrected, run it again and publish. Uploading a corrected format in the app itself comes with the format manager (15.3).
+- The download is the controlled file itself. Only the entries are written into it; signatures stay blank. While a format is a draft, the file name contains DRAFT. An approval belongs to one revision.
+- 426 formats have a screen form. 18 have only a file, and F171 and F257 have no file because the PDFs are locked.
+- 19 places cannot be filled by program (F156 8, F244 4, F271 3, F349 2, F260 2); the form names those that are not signatures.
+- Checks: `npm run test:formats`; `fill-all.ts` with `check.py` (fills every place and reads it back); `draw-all.ts` (every field is on the screen form).
+- A finding opens F21 or F271 filled from the register ("New digital form"). The earlier F21 R8, F257 and F271 downloads stay until the new formats are approved.
+
 ## 16. Added: the audit lifecycle in the app
 
 **User's request (22-Dec-2026):** manage every audit activity in the app, step by step, using the audit lifecycle engine made with Claude; test it, remove its errors, then add it.
