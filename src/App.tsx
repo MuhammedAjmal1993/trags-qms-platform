@@ -7,9 +7,11 @@ import { Login, Setup, ChangePassword } from './pages/Auth';
 import { Logo } from './components/Brand';
 import { PageSkeleton } from './components/ui';
 import { Assistant } from './components/Assistant';
-import { QSide, QTop, QBanner, PageGuard, usePageTitle, useFabShrink } from './components/QShell';
+import { menu, QSide, QTop, QBanner, PageGuard, usePageTitle, useFabShrink } from './components/QShell';
+import { BottomBar } from './components/BottomBar';
 import { Registers } from './pages/Registers';
 import './qshell.css';
+import './base.css';
 
 // Pages load on demand so the first screen arrives quickly.
 const L = <T extends Record<string, any>>(f: () => Promise<T>, k: keyof T = 'default') => lazy<React.ComponentType<any>>(() => f().then((m) => ({ default: m[k] as React.ComponentType<any> })));
@@ -28,6 +30,10 @@ const Review = L(() => import('./pages/Review'));
 const QrPosters = L(() => import('./pages/Review'), 'QrPosters');
 const QuickRaise = L(() => import('./pages/Public'), 'QuickRaise');
 const Library = L(() => import('./pages/Hubs'), 'Library');
+const Tasks = L(() => import('./pages/Tasks'));
+const QualityCalendar = L(() => import('./pages/QualityCalendar'));
+const Pdca = L(() => import('./pages/Pdca'));
+const Unlinked = L(() => import('./pages/Unlinked'));
 const Initiatives = L(() => import('./pages/Initiatives'));
 const Blank = () => <div style={{ minHeight: '100vh', background: '#061a33' }} />;
 
@@ -68,6 +74,8 @@ function Shell() {
   useFabShrink();
   const regName = (c: string) => (registers.find((r) => r.code === c)?.name || c).replace(/^\d+\s+/, '');
   const head = usePageTitle(regName);
+  const moved = menu().MOVED[dash?.[1] || ''];
+  if (moved) return <Navigate to={QMS + moved + loc.search} replace />;
   return (
     <div className={`qapp ${mob ? 'open' : ''}`}>
       <a className="skip-link" href="#content">Skip to content</a>
@@ -88,6 +96,10 @@ function Shell() {
             <Route path="/insights" element={<Insights />} />
             <Route path="/wo" element={<Go to={QMS + 'wo'} />} />
             <Route path="/wo/:won" element={<Go to={(p) => QMS + 'wo/' + encodeURIComponent(p.won || '')} />} />
+            <Route path="/tasks" element={<Tasks />} />
+            <Route path="/calendar" element={<QualityCalendar />} />
+            <Route path="/pdca" element={<Pdca />} />
+            <Route path="/unlinked" element={<Unlinked />} />
             <Route path="/registers" element={<Registers />} />
             <Route path="/r/:code" element={<RegisterRoute />} />
             <Route path="/hub/:hub" element={<Go to={(p) => QMS + (HUB_OF[p.hub || ''] || 'home')} />} />
@@ -116,6 +128,7 @@ function Shell() {
           </PageGuard>}
         </main>
       </div>
+      <BottomBar more={mob} onMore={() => setMob(!mob)} />
       <Assistant signedIn />
     </div>
   );

@@ -193,3 +193,9 @@ export function parsePattern(pattern: string, value: string): { n: number; yy: s
   });
   return { n, yy };
 }
+
+/** Keys of required fields that are empty. An internal NCR may leave the report number empty: it gets its own number. */
+export function missingRequired(cfg: RegisterConfig, v: Record<string, unknown>): string[] {
+  const ncr = cfg.code === 'FND' && /^internal$/i.test(String(v.ext_int ?? '')) && /^ncr$/i.test(String(v.finding_type ?? ''));
+  return cfg.columns.filter((c) => c.required && c.type !== 'uid' && !(ncr && c.key === 'report_no') && String(v[c.key] ?? '').trim() === '').map((c) => c.key);
+}

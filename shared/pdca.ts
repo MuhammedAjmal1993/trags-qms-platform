@@ -1,7 +1,7 @@
 // Where a record stands in Plan, Do, Check, Act, and what it waits for. Worked out from the record, never stored.
 import { REGISTERS } from './registers';
-import { CLOSED_RE } from './logic';
-import { FINISHED_BEFORE } from './sqlrules';
+import { addDays, CLOSED_RE, toIsoDate } from './logic';
+import { FINDING_DAYS, FINISHED_BEFORE } from './sqlrules';
 
 export type Step = 'PLAN' | 'DO' | 'CHECK' | 'ACT' | 'DONE';
 export const STEPS: Exclude<Step, 'DONE'>[] = ['PLAN', 'DO', 'CHECK', 'ACT'];
@@ -17,6 +17,15 @@ const isDate = (v: unknown) => /^\d{4}-\d\d-\d\d/.test(text(v));
 const someOpen = (v: unknown) => { const s = text(v), m = s.match(/(\d+)\s*open/i); return m ? Number(m[1]) > 0 : /^open$/i.test(s); };
 const endStates = new Map(REGISTERS.map((r) => [r.code, (r.closedStatuses || []).map((s) => s.toLowerCase())]));
 const ended = (code: string, status: string) => CLOSED_RE.test(status) || !!endStates.get(code)?.includes(status.toLowerCase());
+
+/** Due date of a finding, the same rule as FINDING_DUE in sqlrules.ts. */
+export function findingDue(d: Record<string, unknown>): string | null {
+  if (text(d.finding_type).toUpperCase() === 'AFI') return null;
+  const day = toIsoDate(d.issue_date), a = day && addDays(day, FINDING_DAYS), b = isDate(d.ca_target) ? text(d.ca_target).slice(0, 10) : null;
+  return a && b ? (a < b ? a : b) : a || b;
+}
+/** Audits and trainings of former years count as completed, findings of the years up to 2025 as closed. */
+export const finishedYear = (code: string, date: unknown, today: string) => isDate(date) && text(date) < (code === 'FND' ? FINISHED_BEFORE : `${today.slice(0, 4)}-01-01`);
 
 /** An open audit, training, lesson or feedback of a former year (2026 or later). It is neither done nor part of this year's work: it is counted apart. */
 export function isEarlier(code: string, d: Record<string, unknown>, today: string): boolean {

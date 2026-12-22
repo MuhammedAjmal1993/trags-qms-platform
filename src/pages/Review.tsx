@@ -4,7 +4,8 @@ import { CheckCircle2, XCircle, Inbox, MapPin, User, Calendar, Printer, QrCode, 
 import { api, fileUrl, useSWR } from '../api';
 import { useApp } from '../ctx';
 import type { RegisterConfig } from '../../shared/registers';
-import { RecordForm, missingRequired } from '../components/RecordForm';
+import { RecordForm } from '../components/RecordForm';
+import { missingRequired } from '../../shared/logic';
 import { Drawer, Modal, PageSkeleton } from '../components/ui';
 import { Logo } from '../components/Brand';
 import { COMPANY_NAME } from '../../shared/company';
@@ -52,7 +53,7 @@ export default function Review() {
   const accept = async () => {
     if (!acc) return;
     const cfg = cfgOf(acc.reg)!;
-    const miss = missingRequired(cfg, acc.v);
+    const miss = missingRequired(cfg, acc.v).map((k) => cfg.columns.find((c) => c.key === k)?.label || k);
     if (miss.length) return toast(`Complete the required fields: ${miss.join(', ')}`, 'err');
     try {
       const r = await api.post(`/api/review/${acc.s.id}/accept`, { register: acc.reg, data: acc.v });

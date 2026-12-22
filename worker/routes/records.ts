@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { byParts, cached } from '../cache';
 import { type AppEnv, type Env, HttpError, requirePerm, logAudit, getConfig, getConfigs, can, projectSql, maySee, requireAllProjects } from '../lib';
-import { insertRecord, updateRecord, nextNumber, runSyncRules } from '../core';
+import { numberFinding, insertRecord, updateRecord, nextNumber, runSyncRules } from '../core';
 import { MODULE_OF_REGISTER, type RegisterConfig } from '../../shared/registers';
 import { normaliseRow, promote } from '../../shared/logic';
 import { putFile, hasR2 } from '../storage';
@@ -83,8 +83,20 @@ recordRoutes.post('/records/:code', async (c) => {
   const body = await c.req.json<any>();
   const data = body.data || body;
   if (!maySee(c.get('user'), data)) throw new HttpError(403, 'You have no access to this project.');
-  await checkDuplicate(c.env, code, data, null);
-  const id = await insertRecord(c.env, code, data, { user: c.get('user'), source: body.source || 'form', uploadId: body.upload_id ?? null });
+  // One entry of a form has one request number, so sending it again after a lost answer never makes a second record.
+  const req = typeof body.request_id === 'string' && /^[\w-]{8,64}$/.test(body.request_id) ? body.request_id : null;
+  if (req && !(await c.env.DB.prepare("INSERT OR IGNORE INTO create_requests (id, at) VALUES (?, datetime('now')) RETURNING id").bind(req).first())) {
+    const old = await c.env.DB.prepare('SELECT r.id, r.seq, r.data, r.updated_at, r.source, r.register, r.won FROM create_requests q JOIN records r ON r.id = q.record_id WHERE q.id = ?').bind(req).first<any>();
+    if (!old || old.register !== code || !maySee(c.get('user'), old)) throw new HttpError(409, 'This entry is still being saved. Look in the register before you enter it again.');
+    return c.json(rowOut(old));
+  }
+  let id: number;
+  try {
+    if (code === 'FND' && (body.source || 'form') === 'form') await numberFinding(c.env, data);
+    await checkDuplicate(c.env, code, data, null);
+    id = await insertRecord(c.env, code, data, { user: c.get('user'), source: body.source || 'form', uploadId: body.upload_id ?? null });
+    if (req) await c.env.DB.prepare('UPDATE create_requests SET record_id = ? WHERE id = ?').bind(id, req).run();
+  } catch (e) { if (req) await c.env.DB.prepare('DELETE FROM create_requests WHERE id = ? AND record_id IS NULL').bind(req).run(); throw e; }
   await logAudit(c, 'record.create', code, id);
   const r = await c.env.DB.prepare('SELECT id, seq, data, updated_at, source FROM records WHERE id = ?').bind(id).first<any>();
   return c.json(rowOut(r));

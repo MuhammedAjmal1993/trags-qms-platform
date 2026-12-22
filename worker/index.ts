@@ -102,6 +102,7 @@ export default {
       await savePlanBaseline(env).catch((e) => console.error('plan baseline', e));
       await importStep(env, 2);
       await embedPending(env);
+      await env.DB.prepare("DELETE FROM create_requests WHERE at < datetime('now','-7 days')").run();
       await embedRecords(env).catch((e) => console.error('embed records', e));
       await m.save();
     })());

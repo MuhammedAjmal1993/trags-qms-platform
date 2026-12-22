@@ -6,12 +6,14 @@ import { go as goTo, goBack, useBack } from '../lib/motion';
 import { useApp } from '../ctx';
 import { api, clearCache, useSWR } from '../api';
 import { openAssistant } from './Assistant';
+import { AddButton } from './BottomBar';
+import { InstallHint } from './Install';
 
-type Hub = { t: string; c: string; g: string; i: string; m?: string; d: string; href?: string; also?: string[]; tabs?: [string, string, string][]; regs?: [string, string, string][]; pages?: [string, string, string, string][] };
-type Menu = { HUBS: Record<string, Hub>; NAV: [string, string[]][]; TINT: Record<string, string>; hubOf: (path: string, search?: string) => string | null };
+type Hub = { t: string; c: string; g: string; i: string; m?: string; d: string; href?: string; also?: string[]; tabs?: [string, string, string, string?][]; regs?: [string, string, string][]; pages?: [string, string, string, string][] };
+type Menu = { HUBS: Record<string, Hub>; NAV: [string, string[]][]; TINT: Record<string, string>; MOVED: Record<string, string>; tabsOf: (h: Hub, can: (m: string) => boolean) => [string, string, string, string?][]; shows: (h: Hub, can: (m: string) => boolean) => boolean; hubOf: (path: string, search?: string) => string | null };
 declare global { interface Window { QMENU?: Menu; QICONS?: Record<string, string> } }
 
-const FALLBACK: Menu = { HUBS: {}, NAV: [], TINT: {}, hubOf: () => null };
+const FALLBACK: Menu = { HUBS: {}, NAV: [], TINT: {}, MOVED: {}, tabsOf: (h) => h.tabs || [], shows: () => true, hubOf: () => null };
 export const menu = (): Menu => window.QMENU || FALLBACK;
 const QMS = '/app/';
 const tint = (c: string) => menu().TINT[c] || c;
@@ -45,7 +47,7 @@ export function QSide({ onNavigate }: { onNavigate: () => void }) {
       <a className="qbrand" href={QMS + 'home'}><span className="lbadge"><img src="/brand/trags-logo.png" alt="TRAGS" style={{ height: 28 }} /></span><span>QA/QC<small>Quality platform</small></span></a>
       <nav>
         {M.NAV.map(([label, keys]) => {
-          const ks = keys.filter((k) => M.HUBS[k] && (ok(M.HUBS[k].m) || k === 'tools'));
+          const ks = keys.filter((k) => M.HUBS[k] && (M.shows(M.HUBS[k], can) || k === 'tools'));
           if (!ks.length) return null;
           return (
             <Fragment key={label}>
@@ -56,11 +58,11 @@ export function QSide({ onNavigate }: { onNavigate: () => void }) {
                 const c = tint(h.c);
                 const pages = (h.pages || []).filter((p) => ok(p[3]));
                 const pend = k === 'audit' && home?.review ? <small title="Submissions waiting for review">{home.review}</small> : k === 'registers' ? <small>{registers.length}</small> : null;
-                const first = h.tabs?.[0]?.[0];
+                const tabs = M.tabsOf(h, can), first = tabs[0]?.[0];
                 return (
                   <Fragment key={k}>
                     <Go to={h.href || QMS + k} className={open ? 'on' : ''} style={cssVar({ '--c': h.c === '#334155' || h.c === '#475569' ? '#94a3b8' : h.c })}><span className="d" style={cssVar({ '--c': c })}><Ic k={h.i} /></span>{h.t}{pend}</Go>
-                    {open && (h.tabs || []).map((t) => <a key={t[0]} className={`sub ${(tab || (dash ? first : null)) === t[0] ? 'on' : ''}`} href={`${QMS}${k}/${t[0]}`} style={cssVar({ '--c': c })}>{t[1]}</a>)}
+                    {open && tabs.map((t) => <a key={t[0]} className={`sub ${(tab || (dash ? first : null)) === t[0] ? 'on' : ''}`} href={`${QMS}${k}/${t[0]}`} style={cssVar({ '--c': c })}>{t[1]}</a>)}
                     {open && !!pages.length && <div className="subh">Working pages</div>}
                     {open && pages.map((p) => <Go key={p[1]} to={p[1]} className={`sub ${here === p[1] || (loc.pathname === p[1] && !loc.search) ? 'on' : ''}`} style={cssVar({ '--c': c })}>{p[0]}</Go>)}
                   </Fragment>
@@ -71,6 +73,7 @@ export function QSide({ onNavigate }: { onNavigate: () => void }) {
         })}
         <a href="/" style={cssVar({ '--c': '#fff' })}><span className="d"><Ic k="globe" /></span>Public site</a>
       </nav>
+      <InstallHint />
       <div className="me">
         <div className="av" aria-hidden>{initials}</div>
         <div><b>{user?.name}</b><span>{user?.role}</span>
@@ -103,6 +106,7 @@ export function QTop({ onMenu, title }: { onMenu: () => void; title: string }) {
         <kbd>Enter</kbd>
       </form>
       <div className="r">
+        <AddButton />
         <button className="btn sm ai-ask" type="button" onClick={() => openAssistant(q.trim() || undefined)}><Ic k="spark" size={15} /> Ask AI</button>
         <a className="btn sm ghost hide-sm" href="/raise" target="_blank" rel="noreferrer"><Ic k="cam" size={15} /> Quick raise</a>
         <a className="ibtn" href={QMS + 'audit/review'} title="Review queue" aria-label="Review queue"><Ic k="inbox" />{!!home?.review && <span className="dot" />}</a>
@@ -129,6 +133,7 @@ export function useRegisterGroups() {
 // from one register to the next happens here in the main area.
 export function QBanner({ title, sub }: { title: string; sub?: string }) {
   const loc = useLocation();
+  const { can } = useApp();
   const M = menu();
   const groups = useRegisterGroups();
   const strip = useRef<HTMLElement>(null);
@@ -141,8 +146,8 @@ export function QBanner({ title, sub }: { title: string; sub?: string }) {
   const h = own?.h || M.HUBS[k];
   if (!h) return null;
   const cur = groups.find((g) => g.k === (pick || own?.k));
-  const tabs = !code && k !== 'registers' ? h.tabs || [] : [];
-  const pages = !code ? (h.pages || []).filter((p) => !p[1].startsWith('/app/')) : [];
+  const tabs = !code && k !== 'registers' ? M.tabsOf(h, can) : [];
+  const pages = !code ? (h.pages || []).filter((p) => !p[1].startsWith('/app/') && (!p[3] || can(p[3]))) : [];
   const here = loc.pathname + loc.search;
   const known = tabs.some((t) => loc.pathname === '/review' && t[0] === 'review') || pages.some((p) => p[1] === here || (p[1] === loc.pathname && !loc.search)) || k === 'registers' || h.href === loc.pathname;
   return (

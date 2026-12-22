@@ -1,12 +1,15 @@
 import { useEffect, useState } from 'react';
 import type { Column, RegisterConfig } from '../../shared/registers';
 import { computeColumn, toIsoDate } from '../../shared/logic';
+import { hiddenRequired } from '../../shared/shortform';
 import { api } from '../api';
 import { fmtValue } from './ui';
 
 // Config-driven form. Flagged fields (inferred or conflicting) show in red with the reason.
-export function RecordForm({ cfg, value, onChange, readOnly, workorders }: {
+export function RecordForm({ cfg, value, onChange, readOnly, workorders, first, needed, hints }: {
   cfg: RegisterConfig; value: Record<string, any>; onChange: (v: Record<string, any>) => void; readOnly?: boolean;
+  /** Fields of the short first screen, in this order; the others stand under "More details". */
+  first?: string[]; needed?: boolean; hints?: Record<string, string>;
   workorders?: { won: string; client: string; title: string; project_no: string }[];
 }) {
   const flags: Record<string, string> = value._flags || {};
@@ -37,9 +40,7 @@ export function RecordForm({ cfg, value, onChange, readOnly, workorders }: {
     finally { setReserving(''); }
   };
 
-  return (
-    <div className="form-grid">
-      {cfg.columns.map((col) => {
+  const field = (col: Column) => {
         const flagged = !!flags[col.key];
         const wide = col.type === 'textarea';
         const v = value[col.key];
@@ -76,18 +77,26 @@ export function RecordForm({ cfg, value, onChange, readOnly, workorders }: {
             ) : (
               <div className="row" style={{ flexWrap: 'nowrap' }}>
                 <input style={{ flex: 1 }} value={v ?? ''} onChange={(e) => set(col.key, e.target.value)} disabled={readOnly} {...a11y} />
-                {hasSeries && !readOnly && <button type="button" className="sm" title="Assign next number" disabled={reserving === col.key} onClick={() => reserve(col)}>{reserving === col.key ? '…' : 'Next #'}</button>}
+                {hasSeries && !readOnly && !(cfg.code === 'FND' && col.key === 'finding_no') && <button type="button" className="sm" title="Assign next number" disabled={reserving === col.key} onClick={() => reserve(col)}>{reserving === col.key ? '…' : 'Next #'}</button>}
               </div>
             )}
             {flagged && <span className="flagnote">{flags[col.key]}</span>}
+            {hints?.[col.key] && !v && <span className="fieldhint">{hints[col.key]}</span>}
             {reserveErr[col.key] && <span className="flagnote" role="alert">{reserveErr[col.key]}</span>}
           </label>
         );
-      })}
+  };
+  const [open, setOpen] = useState(false);
+  if (!first) return <div className="form-grid">{cfg.columns.map(field)}</div>;
+  const rest = cfg.columns.filter((c) => !first.includes(c.key));
+  const missing = hiddenRequired(cfg, value, first).length > 0, need = (missing && !!needed) || rest.some((c) => flags[c.key]);
+  return (
+    <div className="form-grid">
+      {first.map((k) => cfg.columns.find((c) => c.key === k)).filter((c): c is Column => !!c).map(field)}
+      <details className="moref" open={open || need} onToggle={(e) => { const o = (e.target as HTMLDetailsElement).open; if (!need && e.target === e.currentTarget) setOpen(o); }}>
+        <summary>More details ({rest.length}){missing ? ': some are needed' : ''}</summary>
+        <div className="form-grid">{rest.map(field)}</div>
+      </details>
     </div>
   );
-}
-
-export function missingRequired(cfg: RegisterConfig, v: Record<string, any>): string[] {
-  return cfg.columns.filter((c) => c.required && c.type !== 'uid' && (v[c.key] === undefined || v[c.key] === null || String(v[c.key]).trim() === '')).map((c) => c.label);
 }

@@ -3,6 +3,8 @@
 import { Hono } from 'hono';
 import { type AppEnv, type Env, HttpError, can, projectSql, requirePerm } from '../lib';
 import { cached } from '../cache';
+import { findingNumber } from '../core';
+import { ADD_REGISTERS, givesNumber } from '../../shared/shortform';
 import { MODULE_OF_REGISTER } from '../../shared/registers';
 import { addDays, toIsoDate, today as qatarDay } from '../../shared/logic';
 import { trackOf } from '../../shared/track';
@@ -126,6 +128,21 @@ worklistRoutes.get('/audit', async (c) => {
   requirePerm(c, 'audits', 'view');
   const rep = norm(c.req.query('report'));
   if (isEmptyRef(rep)) return c.json({ matches: [] });
-  const r = await c.env.DB.prepare(`SELECT id, ${J('primary')}, sub_category, ext_int, won, client, actual_date AS issue_date, ${J('auditor')} FROM records INDEXED BY ix_link_report WHERE register = 'AUD' AND register IN ('AUD','FND','CAI') AND UPPER(TRIM(report_no)) = ? AND +deleted = 0${projectSql(c.get('user'))} ORDER BY id LIMIT 20`).bind(rep).all();
+  const r = await c.env.DB.prepare(`SELECT id, ${J('primary', '"primary"')}, sub_category, ext_int, won, client, actual_date AS issue_date, ${J('auditor')} FROM records INDEXED BY ix_link_report WHERE register = 'AUD' AND register IN ('AUD','FND','CAI') AND UPPER(TRIM(report_no)) = ? AND +deleted = 0${projectSql(c.get('user'))} ORDER BY id LIMIT 20`).bind(rep).all();
   return c.json({ matches: r.results });
+});
+
+// The number an internal finding will get when it is saved now.
+worklistRoutes.get('/finding-no', async (c) => {
+  requirePerm(c, 'findings', 'create');
+  const q = c.req.query(), d = { ext_int: 'INTERNAL', finding_type: q.type, report_no: q.report, issue_date: q.date };
+  if (!givesNumber(d) || (!/^ncr$/i.test(q.type || '') && isEmptyRef(q.report))) return c.json({ value: '' });
+  return c.json({ value: await findingNumber(c.env, d) });
+});
+
+// Registers offered by "+ Add": only those that have left Excel (setting app_master), so nothing is typed in two places.
+worklistRoutes.get('/add', async (c) => {
+  const s = await c.env.DB.prepare("SELECT value FROM settings WHERE key = 'app_master'").first<{ value: string }>();
+  let on: unknown = []; try { on = JSON.parse(s?.value || '[]'); } catch { /* an unreadable setting offers nothing */ }
+  return c.json({ registers: ADD_REGISTERS.filter((x) => Array.isArray(on) && on.includes(x) && can(c.get('user'), MODULE_OF_REGISTER[x], 'create')) });
 });

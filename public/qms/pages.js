@@ -47,7 +47,7 @@ PAGES.home=()=>{
   const sumRows=typ.map(t=>({n:t,a:ay.filter(r=>r.sc===t).length,ncr:fy.filter(r=>r.sc===t&&r.T==='NCR').length,obs:fy.filter(r=>r.sc===t&&r.T==='OBS').length,afi:fy.filter(r=>r.sc===t&&r.T==='AFI').length,on:fy.filter(r=>r.sc===t&&r.T==='NCR'&&!r.closed).length,oo:fy.filter(r=>r.sc===t&&r.T==='OBS'&&!r.closed).length}));
   const regs=[['Audits',D.AUD],['Findings',D.FND],['Trainings',D.TRN],['Feedback',D.CFB],['NFI',D.NFI],['Lessons',D.LLR]];
   const hy=y==='All'?CUR:y;
-  const MODS=[['audit/plan','Audit plan','audit','#4f46e5'],['audit/findings','Findings','find','#ef4444'],['audit/five','5-year summary','trend','#7c3aed'],['audit/dispo','Disposition & RCA','bulb','#a855f7'],['audit/lessons','Lessons learnt','book','#6366f1'],['insp/rfi','RFI register','rfi','#0891b2'],['insp/nfi','Source inspection','src','#0d9488'],['insp/weld','Weld repair','weld','#ea580c'],['insp/card','Welder card','film','#f97316'],['cust','Customer feedback','fb','#059669'],['people/training','Training','train','#0284c7'],['people/org','Org chart','org','#0ea5e9'],['plans/objectives','Objectives','chart','#1d4ed8'],['plans/risk','Risk & opportunity','risk','#dc2626'],['plans/mrm','MRM actions','check','#0f766e'],['plans/certs','Certificates','shield','#1565d8'],['culture/performer','Quality Performer','award','#d97706'],['culture/welder','Welder of the Month','star','#db2777'],['wo','Projects & WO','brief','#0891b2'],['reports/year','Year in review','cal','#334155']];
+  const MODS=[['audit/plan','Audit plan','audit','#4f46e5'],['audit/findings','Findings','find','#ef4444'],['audit/five','5-year summary','trend','#7c3aed'],['audit/dispo','Disposition & RCA','bulb','#a855f7'],['audit/lessons','Lessons learnt','book','#6366f1'],['insp/rfi','RFI register','rfi','#0891b2'],['insp/nfi','Source inspection','src','#0d9488'],['insp/weld','Weld repair','weld','#ea580c'],['people/card','Welder card','film','#f97316'],['cust','Customer feedback','fb','#059669'],['people/training','Training','train','#0284c7'],['people/org','Org chart','org','#0ea5e9'],['plans/objectives','Objectives','chart','#1d4ed8'],['audit/risk','Risk & opportunity','risk','#dc2626'],['plans/mrm','MRM actions','check','#0f766e'],['plans/certs','Certificates','shield','#1565d8'],['culture/performer','Quality Performer','award','#d97706'],['culture/welder','Welder of the Month','star','#db2777'],['wo','Projects & WO','brief','#0891b2'],['reports/year','Year in review','cal','#334155']];
   return `<div class="hello"><div><h1>Good ${hr<12?'morning':hr<17?'afternoon':'evening'}, ${esc(String((window.QUSER||{}).name||'').split(/\s+/)[0])}</h1><p>${new Date(TODAY).toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'})} · every register, one picture.</p></div></div>`
   +fbar({src:'HOME',years:ALLY})+kpiTiles(y)
   +live('','/api/stats/home',d=>{const P=d.pending,ex=d.upcoming.expiries,exp=ex.filter(x=>x.expiry<TODAY).length;
@@ -220,7 +220,7 @@ PAGES['insp/weld']=()=>{
 };
 
 /* ================= WELDER PERFORMANCE CARD ================= */
-PAGES['insp/card']=()=>{
+PAGES['people/card']=()=>{
   const ys=[...new Set(D.WRRW.map(r=>r.y))].sort(),a=D.WRRW.filter(r=>(F.y==='All'||r.y===F.y)&&pass(r));
   const W=[...new Set(a.map(r=>r.id))].map(id=>{const x=a.filter(r=>r.id===id);const f=sum(x,r=>r.f),rj=sum(x,r=>r.rj);return {id,nm:x[0].nm,st:[...new Set(x.map(r=>r.st))].join(', '),f,rj,rate:f?rj/f:0}}).filter(w=>w.f>0);
   const grade=w=>w.rate===0?'A+':w.rate<=TG.rr?'A':w.rate<=TG.rr*2?'B':'C',GC={'A+':'#10b981',A:'#22c55e',B:'#f59e0b',C:'#ef4444'};
@@ -235,7 +235,7 @@ PAGES['insp/card']=()=>{
 };
 
 /* ================= WELDER REGISTER + ASME ================= */
-PAGES['insp/welders']=()=>{
+PAGES['people/welders']=()=>{
   const a=D.WLD,asme=CERTS.filter(c=>/ASME|NB/.test(c[0]));
   return `<div class="kgrid">${kt({t:'Welders on register',g:'navy',i:'people',v:a.length,s:'all categories'})}${kt({t:'Active',g:'green',i:'check',v:a.filter(r=>r.s==='Active').length,s:'qualified and deployed'})}${kt({t:'Inactive',g:'slate',i:'x',v:a.filter(r=>r.s==='Inactive').length,s:'left or not deployed'})}${kt({t:'ASME / NB stamps',g:'orange',i:'shield',v:asme.length,s:'code certifications'})}</div>`
   +cg(card('Welder category',donut(grp(a,r=>r.c||'(blank)').map((x,i)=>({...x,c:['#ea580c','#f59e0b','#7c3aed','#94a3b8'][i]})),{sub:'welders'}),{cls:'c5',c:'#ea580c'})
@@ -328,7 +328,7 @@ PAGES['plans/objectives']=()=>{
 };
 
 /* ================= RISK & OPPORTUNITY ================= */
-PAGES['plans/risk']=()=>{
+PAGES['audit/risk']=()=>{
   const a=D.RSK.map(r=>({...r,c:String(r.c||'').toUpperCase(),k:r.k||'Not rated'})),S=['Open','Ongoing','ALARP','Closed'],K=['High','Red','Medium','Yellow','Green','Not rated'],KC={High:'#ef4444',Red:'#dc2626',Medium:'#f59e0b',Yellow:'#eab308',Green:'#10b981','Not rated':'#94a3b8'};
   return `<div class="kgrid">${kt({t:'Risks and opportunities',g:'navy',i:'risk',v:a.length,s:'risk and opportunity registers'})}${kt({t:'Open',g:'red',i:'inbox',v:a.filter(r=>r.s==='Open').length,s:'mitigation in progress'})}${kt({t:'High or red',g:'orange',i:'find',v:a.filter(r=>/High|Red/.test(r.k)).length,s:'need management attention'})}${kt({t:'Closed',g:'green',i:'check',v:a.filter(r=>r.s==='Closed').length,s:'mitigated'})}</div>`
   +cg(card('Rating × status',heatGrid(K,S,K.map(k=>S.map(s=>a.filter(r=>r.k===k&&r.s===s).length)),{tot:1,c:'220,38,38'}),{cls:'c6',c:'#dc2626'})
@@ -538,7 +538,7 @@ function buildDocs(){
   DOCS=[];const add=(type,title,text,go,col,icon)=>DOCS.push({type,title,text,go,col,icon});
   COMPS.forEach(c=>add('Procedure',`${c[0]} ${c[2]}`,c[4],c[5],ORB[c[1]].n?ORB[c[1]].c:'#1565d8','doc'));
   [['F21 Non Conformance Report','Raise an NCR with root cause (5-Why), correction, corrective action, QM verification and status.','#ef4444','find'],['F271 Observation Disposition','Disposition of an observation: correction, root cause, corrective action, verification and status.','#f97316','rfi'],['F257 Observation Report','Surveillance or QWA observation report with finding, recommendation, action by and root cause.','#3b82f6','fb'],['Audit Report (IAR)','Internal audit report: objective, scope, summary, positive observations, areas of improvement, conclusion.','#7c3aed','doc'],['Audit Notification (IAR)','Notify the auditee: audit date, auditor, schedule, references, scope and agenda.','#7c3aed','audit'],['Audit Finding Log','All findings of one audit with criticality, correction, root cause and closure date.','#7c3aed','grid']].forEach(x=>add('Form',x[0],x[1],'reports/forms',x[2],x[3]));
-  Object.entries(HUBS).forEach(([k,h])=>(h.tabs||[[null,h.t]]).forEach(t=>add('Dashboard',(t[0]?h.t+' · ':'')+t[1],h.d,k+(t[0]?'/'+t[0]:''),h.c,t[2]||h.i)));
+  Object.entries(HUBS).forEach(([k,h])=>(h.tabs||[[null,h.t]]).forEach(t=>add('Dashboard',(t[0]?h.t+' · ':'')+t[1],h.d,h.href||k+(t[0]?'/'+t[0]:''),h.c,t[2]||h.i)));
   add('Person','Ivan Morgan','General Manager. Top of the organization chart; nominates the Quality Performer.','people/org','#061433','user');
   add('Person','Rajesh Verma','QA/QC Manager. Verifies and closes NCRs (F21 Sections C2 and D); reviews audit reports.','people/org','#1565d8','user');
   TEAMS.forEach(t=>{if(lead(t))add('Person',t.n,`${t.r}, ${t.loc}. Team of ${t.m.length} inspectors and engineers.`,'people/org','#16a34a','user');t.m.forEach(m=>add('Person',m[0],`${m[1]}, ${t.loc}. Team: ${t.n}.`,'people/org','#0284c7','user'))});

@@ -1,7 +1,8 @@
 import { MIGRATIONS } from './schema';
 import WO_SEED from '../shared/wo-seed.json';
 import { REGISTERS, NUMBERING_SEED, ROLE_SEED, type RegisterConfig } from '../shared/registers';
-import { normaliseRow, promote, formatPattern, parsePattern, toIsoDate } from '../shared/logic';
+import { normaliseRow, promote, formatPattern, parsePattern, toIsoDate, today } from '../shared/logic';
+import { givesNumber, nextInReport, nextNcr } from '../shared/shortform';
 import { type Env, type SessionUser, getConfig, HttpError, invalidateConfig } from './lib';
 
 let schemaReady = false;
@@ -97,6 +98,22 @@ async function syncCounterFromRecords(env: Env, s: any, year: number) {
   if (max > 0) {
     await env.DB.prepare('INSERT INTO counters (series, year, last) VALUES (?,?,?) ON CONFLICT(series, year) DO UPDATE SET last = MAX(last, excluded.last)').bind(s.code, year, max).run();
   }
+}
+
+/** Gives an internal finding without a number the next one of its series (shared/shortform.ts). */
+export async function findingNumber(env: Env, d: Record<string, unknown>): Promise<string> {
+  const year = (toIsoDate(d.issue_date as string) || today()).slice(0, 4), type = String(d.finding_type ?? ''), report = String(d.report_no ?? '').trim();
+  const rows = /^ncr$/i.test(type) ? env.DB.prepare("SELECT json_extract(data,'$.finding_no') AS v FROM records WHERE register='FND' AND deleted=0 AND json_extract(data,'$.finding_no') GLOB '[0-9][0-9]/[0-9]*'")
+    : env.DB.prepare("SELECT json_extract(data,'$.finding_no') AS v FROM records INDEXED BY ix_link_report WHERE register='FND' AND register IN ('AUD','FND','CAI') AND UPPER(TRIM(report_no)) = ? AND +deleted = 0").bind(report.toUpperCase());
+  const have = (await rows.all<{ v: string | null }>()).results.map((x) => x.v || '');
+  return /^ncr$/i.test(type) ? nextNcr(have, year) : nextInReport(type, report, have);
+}
+
+/** Fills an empty finding number before saving. A client's finding without its number is refused. */
+export async function numberFinding(env: Env, d: Record<string, unknown>): Promise<void> {
+  if (String(d.finding_no ?? '').trim()) return;
+  if (givesNumber(d)) { d.finding_no = await findingNumber(env, d); if (!String(d.report_no ?? '').trim()) d.report_no = d.finding_no; }
+  else if (/^external$/i.test(String(d.ext_int ?? '').trim())) throw new HttpError(400, 'Finding No is empty. Enter the number as the client issued it.');
 }
 
 // ---- record writes ----------------------------------------------------------

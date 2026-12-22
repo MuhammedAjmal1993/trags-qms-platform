@@ -5,6 +5,8 @@ const rows=k=>{const q=QD[k];return q?q.r.map(r=>{const o={};q.c.forEach((c,i)=>
 const yOf=d=>d?String(d).slice(0,4):null,mOf=d=>d?+String(d).slice(5,7):0;
 const title=s=>String(s||'').replace(/\s+/g,' ').trim();
 const PAST=d=>d&&d<CUR+'-01-01';
+// Findings up to 2025 are finished; later ones stay open until they are closed, also after the turn of the year.
+const PASTF=d=>d&&d<'2026-01-01';
 const D={};
 // One spelling per name: "SITE/QatarEnergy LNG" and "SITE/QatarEnergy-LNG" are one place. The most used spelling is shown;
 // this only affects grouping on the dashboards, the stored records are not changed.
@@ -33,7 +35,7 @@ function tidy(){
 }
 function buildData(){
   QD=window.QDATA||{};
-  D.FND=rows('FND').map(r=>{const t=(r.t||'').replace(/\s+/g,' ');return {...r,y:yOf(r.d),m:mOf(r.d),T:/NCR|CAR/.test(t)?'NCR':t==='OBSERVATION'?'OBS':t==='AFI'?'AFI':'OTHER',closed:/closed|cancel/i.test(r.s||'')||PAST(r.d),loc:title(r.loc)||'(blank)',act:title(r.act),rec:title(r.rec),p:title(r.p)||'(blank)',cl:title(r.cl)}});
+  D.FND=rows('FND').map(r=>{const t=(r.t||'').replace(/\s+/g,' ');return {...r,y:yOf(r.d),m:mOf(r.d),T:/NCR|CAR/.test(t)?'NCR':t==='OBSERVATION'?'OBS':t==='AFI'?'AFI':'OTHER',closed:/closed|cancel/i.test(r.s||'')||PASTF(r.d),loc:title(r.loc)||'(blank)',act:title(r.act),rec:title(r.rec),p:title(r.p)||'(blank)',cl:title(r.cl)}});
   D.AUD=rows('AUD').map(r=>{const done=!!r.a||r.s==='Conducted'||PAST(r.d);return {...r,y:yOf(r.d),m:mOf(r.d),done,pend:!done&&r.d&&r.d<=TODAY,au:title((r.au||'').split('\n')[0]).replace(/\b(\w)(\w*)/g,(a,b,c)=>b.toUpperCase()+c.toLowerCase()).replace(/Qa\/qc/gi,'QA/QC'),p:title(r.p)||'(blank)',cl:title(r.cl),sc:r.sc||'(blank)'}});
   D.TRN=rows('TRN').map(r=>{const done=!!r.a||r.s==='Conducted'||PAST(r.d);return {...r,y:yOf(r.d),m:mOf(r.d),done,pend:!done&&r.d&&r.d<=TODAY,p:title(r.p)||'(blank)',n:+r.n||0,h:+r.h||0}});
   D.CFB=rows('CFB').map(r=>({...r,y:yOf(r.d),m:mOf(r.d),cl:title(r.cl)||'(blank)',p:title(r.p)||'(blank)'}));
@@ -60,7 +62,7 @@ const PAL=['#4f46e5','#f97316','#10b981','#ec4899','#0ea5e9','#a855f7','#f59e0b'
 
 /* ---------- filters: year tabs, month and the slicers of the Data Studio report ---------- */
 const F={y:CUR,m:0,x:{}};
-const PSRCS={'home':'HOME','audit/plan':'AUD','audit/findings':'FND','audit/five':'FND','audit/dispo':'FND','audit/lessons':'LLR','insp/rfi':'RFI','insp/nfi':'NFI','insp/weld':'WRR','insp/card':'WRRW','cust':'CFB','people/training':'TRN','culture/welder':'AWD','wo':'WO','insights':'ANA'};
+const PSRCS={'home':'HOME','audit/plan':'AUD','audit/findings':'FND','audit/five':'FND','audit/dispo':'FND','audit/lessons':'LLR','insp/rfi':'RFI','insp/nfi':'NFI','insp/weld':'WRR','people/card':'WRRW','cust':'CFB','people/training':'TRN','culture/welder':'AWD','wo':'WO','insights':'ANA'};
 let PSRC='HOME';
 // Filters that mean the same on every dashboard stay on when another dashboard opens; the others are dropped.
 const SHARED=['e','c','w','cl','p','loc','sc'];
@@ -222,7 +224,7 @@ const toast=t=>{let e=$('#toast');if(!e){e=document.createElement('div');e.id='t
 const HUBS=QMENU.HUBS,NAV=QMENU.NAV;
 const lighten=c=>QMENU.TINT[c]||c;
 const canM=m=>{const p=(window.QUSER||{}).permissions;return !m||!p||!!(p[m]&&p[m].includes('view'))};
-function hubHead(hub,tab){const h=HUBS[hub];return `<div class="hh" style="--g:${h.g};--c:${h.c}"><div class="row1"><div class="ico">${ic(h.i)}</div><div><div class="crumb">TRAGS QA/QC · ${esc(h.t)}</div><h1>${esc(tab&&h.tabs?h.tabs.find(t=>t[0]===tab)[1]:h.t)}</h1><p>${esc(h.d)}</p></div></div>${h.tabs?`<nav class="tabs">${h.tabs.map(t=>`<a href="/app/${hub}/${t[0]}" class="${t[0]===tab?'on':''}">${ic(t[2])}${esc(t[1])}</a>`).join('')}${(h.pages||[]).filter(p=>!p[1].startsWith('/app/')).map(p=>`<a href="${p[1]}">${ic(p[2])}${esc(p[0])}</a>`).join('')}</nav>`:'<div style="height:22px"></div>'}</div>`}
+function hubHead(hub,tab){const h=HUBS[hub];return `<div class="hh" style="--g:${h.g};--c:${h.c}"><div class="row1"><div class="ico">${ic(h.i)}</div><div><div class="crumb">TRAGS QA/QC · ${esc(h.t)}</div><h1>${esc(tab&&h.tabs?h.tabs.find(t=>t[0]===tab)[1]:h.t)}</h1><p>${esc(h.d)}</p></div></div>${h.tabs?`<nav class="tabs">${QMENU.tabsOf(h,canM).map(t=>`<a href="/app/${hub}/${t[0]}" class="${t[0]===tab?'on':''}">${ic(t[2])}${esc(t[1])}</a>`).join('')}${(h.pages||[]).filter(p=>!p[1].startsWith('/app/')).map(p=>`<a href="${p[1]}">${ic(p[2])}${esc(p[0])}</a>`).join('')}</nav>`:'<div style="height:22px"></div>'}</div>`}
 let CUR_ROUTE=['home'];
 function render(quiet){
   const [hub,tab,arg]=CUR_ROUTE;const h=HUBS[hub];const view=$('#view');KI=0;
@@ -236,8 +238,9 @@ function render(quiet){
 window.QGO=window.QGO||(to=>{location.href=to});
 window.QDASH={
   show(path){
+    path=QMENU.MOVED[path]||path;
     let [hub='home',tab,arg]=String(path||'home').split('/');if(hub==='review'){hub='audit';tab='review'}if(hub==='tools')hub='upload';if(!HUBS[hub]&&hub!=='upload')hub='home';
-    if(HUBS[hub]&&HUBS[hub].tabs&&!HUBS[hub].tabs.some(t=>t[0]===tab)){tab=HUBS[hub].tabs[0][0]}
+    if(HUBS[hub]&&HUBS[hub].tabs&&!HUBS[hub].tabs.some(t=>t[0]===tab)){tab=(QMENU.tabsOf(HUBS[hub],canM)[0]||HUBS[hub].tabs[0])[0]}
     if(HUBS[hub]&&!HUBS[hub].tabs&&tab){arg=decodeURIComponent(tab);tab=undefined}
     OPEN_SL=null;CUR_ROUTE=[hub,tab,arg];{const h=HUBS[hub],t=tab||(h&&h.tabs&&h.tabs[0]&&h.tabs[0][0]);setSrc(PSRCS[hub+'/'+t]||PSRCS[hub])}render();
   },

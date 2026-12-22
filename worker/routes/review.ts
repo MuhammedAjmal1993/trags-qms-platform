@@ -1,7 +1,7 @@
 // QA/QC review queue for quick-raise submissions.
 import { Hono } from 'hono';
 import { type AppEnv, HttpError, requirePerm, logAudit } from '../lib';
-import { insertRecord } from '../core';
+import { insertRecord, numberFinding } from '../core';
 import { MODULE_OF_REGISTER } from '../../shared/registers';
 
 export const reviewRoutes = new Hono<AppEnv>();
@@ -21,6 +21,7 @@ reviewRoutes.post('/:id/accept', async (c) => {
   const s = await c.env.DB.prepare('SELECT * FROM submissions WHERE id = ?').bind(id).first<any>();
   if (!s) throw new HttpError(404, 'Submission not found');
   if (s.status !== 'Pending') throw new HttpError(409, `Already ${s.status.toLowerCase()}.`);
+  if (register === 'FND') await numberFinding(c.env, data);
   const recId = await insertRecord(c.env, register, { ...data, remarks: [data.remarks, `Raised via quick form ${s.ref}`].filter(Boolean).join(' · ') }, { user: c.get('user'), source: `quickraise:${s.ref}` });
   for (const key of JSON.parse(s.photos || '[]') as string[]) {
     await c.env.DB.prepare('INSERT INTO attachments (record_id, register, r2_key, filename, mime, size, uploaded_by) VALUES (?,?,?,?,?,?,?)')
