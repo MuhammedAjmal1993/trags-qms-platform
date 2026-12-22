@@ -15,7 +15,7 @@ export interface MonthlyInput {
 }
 /** ids: the records behind the figure. period: the month the figure is from, when that can differ from the report month. */
 export interface Fig { value: number | null; register: string; ids: number[]; period?: string }
-export interface Item { label: string; value: number; of?: number; sub?: string; ref?: string; parts?: number[]; rate?: number | null; id?: number }
+export interface Item { label: string; value: number; of?: number; sub?: string; ref?: string; parts?: number[]; rate?: number | null; id?: number; kind?: string; inch?: number; texts?: string[] }
 export interface Note { register: string; text: string }
 export interface MonthlyReport { month: string; cutoff: string; figures: Record<string, Fig>; lists: Record<string, Item[]>; notes: Note[] }
 
@@ -48,7 +48,7 @@ function group<T>(rows: T[], name: (r: T) => unknown, weight: (r: T) => number =
   const m = new Map<string, { rows: T[]; n: number; names: Map<string, number> }>();
   for (const r of rows) {
     const label = str(name(r)) || blank, k = same(label);
-    const g = m.get(k) ?? { rows: [], n: 0, names: new Map() };
+    const g = m.get(k) ?? { rows: [] as T[], n: 0, names: new Map() };
     g.rows.push(r); g.n += weight(r); g.names.set(label, (g.names.get(label) ?? 0) + 1); m.set(k, g);
   }
   return [...m.values()].map((g) => ({ label: [...g.names].sort((a, b) => b[1] - a[1])[0][0], value: g.n, rows: g.rows })).sort((a, b) => b.value - a.value || a.label.localeCompare(b.label));
@@ -83,7 +83,7 @@ export function monthlyReport(input: MonthlyInput): MonthlyReport {
     count(`audits.${k}.conducted`, 'AUD', aDone.filter((r) => auditKind(r.sub_category) === k));
   }
   lists.conducted = [...aDone].sort((a, b) => ['audit', 'qwa', 'surveillance', 'other'].indexOf(auditKind(a.sub_category)) - ['audit', 'qwa', 'surveillance', 'other'].indexOf(auditKind(b.sub_category)) || day(a.actual_date).localeCompare(day(b.actual_date)))
-    .map((r) => ({ label: str(r.report_no) || str(r.uid), value: 1, sub: `${str(r.sub_category)}: ${shortName(r.process)}`, ref: day(r.actual_date), id: r.id }));
+    .map((r) => ({ label: str(r.report_no) || str(r.uid), value: 1, sub: `${str(r.sub_category)}: ${shortName(r.process)}`, ref: day(r.actual_date), kind: auditKind(r.sub_category), texts: [shortName(r.process)], id: r.id }));
 
   // ---- Findings ----
   const f = rows.FND.filter((r) => inMonth(r.issue_date));
@@ -120,6 +120,9 @@ export function monthlyReport(input: MonthlyInput): MonthlyReport {
   count('training.planned', 'TRN', tPlan); count('training.held', 'TRN', tDone); count('training.pending', 'TRN', tPlan.filter(notHeld));
   fig('training.completion', 'TRN', ratio(tDone.length, tPlan.length), tDone);
   fig('training.people', 'TRN', people, tDone); fig('training.average', 'TRN', ratio(people, tDone.length), tDone);
+  // Sessions held whose record is also marked as conducted.
+  const recorded = tDone.filter((r) => /^(conduct|complet|closed|held|done)/i.test(str(r.status)));
+  count('training.recorded', 'TRN', recorded); fig('training.delivered', 'TRN', ratio(recorded.length, tDone.length), recorded);
   const functions = group(tDone, (r) => r.process, (r) => num(r.participants));
   fig('training.functions', 'TRN', functions.length, tDone);
   lists.sessions = [...tDone].sort((a, b) => num(b.participants) - num(a.participants) || day(a.actual_date).localeCompare(day(b.actual_date)))
@@ -158,7 +161,7 @@ export function monthlyReport(input: MonthlyInput): MonthlyReport {
   wFig('weld.joints', a.joints); wFig('weld.inch', a.inch); wFig('weld.rt', a.rt); wFig('weld.accepted', a.acc); wFig('weld.rejected', a.rt - a.acc); wFig('weld.films', a.films); wFig('weld.films_rejected', a.rej);
   wFig('weld.film_rate', ratio(a.rej, a.films)); wFig('weld.joint_rate', jointRate(a)); wFig('weld.linear_rate', ratio(a.rep, a.circ)); wFig('weld.repair_length', a.rep); wFig('weld.circumference', a.circ);
   wFig('weld.ytd_joints', y.joints); wFig('weld.ytd_rt', y.rt); wFig('weld.ytd_rate', jointRate(y));
-  const wSites = group(wMonth, (r) => r.site, (r) => num(r.joints), 'Site not given').map((g) => { const x = weld(g.rows); return { label: g.label, value: g.value, of: x.rt, rate: jointRate(x), sub: `${Math.round(x.inch).toLocaleString('en-US')}"`, parts: [x.rt - x.acc, x.rt] }; });
+  const wSites = group(wMonth, (r) => r.site, (r) => num(r.joints), 'Site not given').map((g) => { const x = weld(g.rows); return { label: g.label, value: g.value, of: x.rt, rate: jointRate(x), inch: x.inch, parts: [x.rt - x.acc, x.rt] }; });
   lists.sites = wSites;
   lists.reject_sites = wSites.filter((s) => s.parts[0] > 0).sort((p, q) => q.parts[0] - p.parts[0] || q.rate! - p.rate!);
   if (wTo && wTo < month) notes.push({ register: 'WRR', text: `Data period: ${longMonth(wTo)} · ${pending}` });
@@ -172,7 +175,7 @@ export function monthlyReport(input: MonthlyInput): MonthlyReport {
   count('feedback.month_surveys', 'CFB', cMonth.filter((r) => fbKind(r) === 'surveys')); count('feedback.claims', 'CFB', cMonth.filter((r) => fbKind(r) === 'claims'));
   count('feedback.appreciations', 'CFB', cYear.filter((r) => fbKind(r) === 'appreciations')); count('feedback.achievements', 'CFB', cYear.filter((r) => fbKind(r) === 'achievements'));
   lists.feedback = [['Email appreciations', 'appreciations'], ['Achievements', 'achievements'], ['Satisfaction surveys', 'surveys']].map(([label, k]) => ({ label, value: cYear.filter((r) => fbKind(r) === k).length }));
-  lists.highlights = cMonth.map((r) => ({ label: `${str(r.client) || 'Client'}: ${str(r.sub_category)}`, value: 1, sub: str(r.description), ref: day(r.id_date), id: r.id }));
+  lists.highlights = cMonth.map((r) => ({ label: str(r.client) || 'Client', value: 1, kind: fbKind(r), sub: str(r.description), ref: day(r.id_date), texts: [str(r.sub_category), str(r.report_no)], id: r.id }));
   lists.feedback_clients = group(cMonth.filter((r) => fbKind(r) === 'achievements'), (r) => r.client).map((g) => ({ label: g.label, value: g.value }));
 
   // ---- Awards ----
@@ -188,8 +191,9 @@ export function monthlyReport(input: MonthlyInput): MonthlyReport {
 
   // ---- Lessons learned ----
   const l = rows.LLR.filter((r) => inMonth(r.date)), lYear = rows.LLR.filter((r) => inYear(r.date));
-  count('lessons.count', 'LLR', l); count('lessons.year', 'LLR', lYear); count('lessons.open', 'LLR', lYear.filter((r) => !/^closed/i.test(str(r.status))));
-  lists.lessons = l.map((r) => ({ label: str(r.description), value: 1, sub: str(r.situation), ref: day(r.date), id: r.id }));
+  count('lessons.count', 'LLR', l); count('lessons.year', 'LLR', lYear); count('lessons.open', 'LLR', lYear.filter((r) => !/^(closed|implemented)/i.test(str(r.status))));
+  count('lessons.actions', 'LLR', l.filter((r) => str(r.action)));
+  lists.lessons = l.map((r) => ({ label: str(r.description), value: 1, sub: str(r.situation), ref: day(r.date), texts: [str(r.issues) || str(r.description), str(r.action), str(r.discipline) || str(r.process)], id: r.id }));
 
   return { month, cutoff, figures, lists, notes };
 }
