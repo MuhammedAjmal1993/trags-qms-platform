@@ -302,7 +302,7 @@ assistantRoutes.post('/assistant', async (c) => {
     const text = await runLLM(c.env, [{ role: 'system', content: `${GUIDE}\n\n${context}` }, ...history], undefined, procedural ? 650 : 400);
     // Page paths mean nothing to the reader: the buttons under the answer open the pages.
     let answer = String(text || '').replace(/\s*\(\/[a-z][\w\-/?=&<>]*\)/gi, '').replace(/\[(\d+(?:\s*,\s*\d+)+)\]/g, (_m, g: string) => g.split(',').map((x) => `[${x.trim()}]`).join('')).trim();
-    answer = answer.replace(/\n+\s*(See|Refer to|Pages linked)\b[^\n]{0,200}$/i, '').trim();
+    answer = answer.replace(/\n+\s*(See|Refer to|Pages linked)\b[\s\S]{0,200}$/i, '').trim();
     if (!answer) throw new Error('empty');
     // Show the records the answer cites (at least the closest few when it cites none); drop citations of items that do not exist.
     const cited = new Set([...answer.matchAll(/\[(\d+)\]/g)].map((m) => Number(m[1])).filter((n) => n >= 1 && n <= numbered.length));

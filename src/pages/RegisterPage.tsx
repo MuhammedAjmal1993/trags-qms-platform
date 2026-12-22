@@ -39,11 +39,14 @@ function statusCounts(cfg: RegisterConfig, rows: Row[]): [string, number][] {
   return [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8);
 }
 // Overdue: still open and past its due date (findings: open more than 90 days; audits: plan date passed, not conducted).
+// The register's own end states count as well: an expired qualification is finished, not open.
+const ended = (cfg: RegisterConfig, st: string) => CLOSED_RE.test(st) || !!cfg.closedStatuses?.some((c) => c.toUpperCase() === st.toUpperCase());
+
 function isOverdue(cfg: RegisterConfig, r: Row): boolean {
   if (PAST_CLOSED.includes(cfg.code) && isPastYear(r.data[roleKey(cfg, 'plan_date') || ''])) return false;
   const today = new Date().toISOString().slice(0, 10);
   const st = String(r.data[roleKey(cfg, 'status') || ''] ?? '').trim();
-  if (CLOSED_RE.test(st) || /postponed/i.test(st)) return false;
+  if (ended(cfg, st) || /postponed/i.test(st)) return false;
   const plan = String(r.data[roleKey(cfg, 'plan_date') || ''] ?? '');
   if (cfg.code === 'FND') return !!plan && (Date.parse(today) - Date.parse(plan)) / 86400000 > 90;
   if (cfg.code === 'AUD' || cfg.code === 'TRN') return !!plan && plan < today && !r.data[roleKey(cfg, 'actual_date') || ''];
@@ -188,7 +191,7 @@ export default function RegisterPage() {
       {(stCounts.length > 0 || overdueN > 0) && (
         <div className="row" style={{ marginBottom: 10, gap: 6 }}>
           <button className={`sm ${sf === null ? 'primary' : ''}`} onClick={() => setSf(null)}>All <b>{listed.length}</b></button>
-          {overdueN > 0 && <button className={`sm ${sf === '__overdue' ? 'primary' : ''}`} style={sf === '__overdue' ? undefined : { color: '#be123c', borderColor: '#fecdd3', background: '#fff5f7' }} onClick={() => setSf(sf === '__overdue' ? null : '__overdue')}>Overdue <b>{overdueN}</b></button>}
+          {overdueN > 0 && <button className={`sm ${sf === '__overdue' ? 'primary' : ''}`} style={sf === '__overdue' ? undefined : { color: '#be123c', borderColor: '#fecdd3', background: '#fff5f7' }} onClick={() => setSf(sf === '__overdue' ? null : '__overdue')}>{cfg.code === 'WQT' ? 'Date passed' : 'Overdue'} <b>{overdueN}</b></button>}
           {stCounts.map(([k, n]) => <button key={k} className={`sm ${sf === k ? 'primary' : ''}`} onClick={() => setSf(sf === k ? null : k)}>{k || 'No status'} <b>{n}</b></button>)}
         </div>
       )}
@@ -331,7 +334,7 @@ function DeletedBin({ cfg, onClose, onRestored }: { cfg: RegisterConfig; onClose
 function RegisterScorecards({ cfg, rows, overdue, sf, setSf }: { cfg: RegisterConfig; rows: Row[]; overdue: number; sf: string | null; setSf: (v: string | null) => void }) {
   const sk = roleKey(cfg, 'status') || '', ak = roleKey(cfg, 'actual_date') || '';
   const st = (r: Row) => String(r.data[sk] ?? '').trim();
-  const closed = rows.filter((r) => CLOSED_RE.test(st(r))).length;
+  const closed = rows.filter((r) => ended(cfg, st(r))).length;
   const pick = (v: string) => () => setSf(sf === v ? null : v);
   if (cfg.code === 'FND') {
     const ty = (t: string) => rows.filter((r) => String(r.data.finding_type ?? '').toUpperCase() === t);
@@ -359,6 +362,19 @@ function RegisterScorecards({ cfg, rows, overdue, sf, setSf }: { cfg: RegisterCo
         <Stat tone={planned - done > 0 ? 'amber' : 'blue'} n={Math.max(0, planned - done).toLocaleString()} t="Pending" />
         <Scorecard label="Completion" value={pct(planned ? done / planned : null, 0)} bar={planned ? done / planned : null} />
         <Stat tone={overdue ? 'red' : 'blue'} n={overdue.toLocaleString()} t="Overdue" onClick={pick('__overdue')} />
+      </ScoreRow>
+    );
+  }
+  if (cfg.code === 'WQT') {
+    const valid = rows.filter((r) => /^valid$/i.test(st(r))), today = new Date().toISOString().slice(0, 10), lim = new Date(Date.now() + 90 * 86400000).toISOString().slice(0, 10), dk = roleKey(cfg, 'due_date') || '';
+    const soon = valid.filter((r) => { const d = String(r.data[dk] ?? ''); return d >= today && d <= lim; }).length;
+    return (
+      <ScoreRow>
+        <Stat tone="blue" n={rows.length.toLocaleString()} t="Qualifications" d={`${new Set(rows.map((r) => r.data.welder_id)).size.toLocaleString()} welders`} onClick={() => setSf(null)} />
+        <Stat tone="blue" n={valid.length.toLocaleString()} t="Valid" d={`${new Set(valid.map((r) => r.data.welder_id)).size.toLocaleString()} welders`} />
+        <Stat tone={soon ? 'amber' : 'blue'} n={soon.toLocaleString()} t="Expire within 90 days" />
+        <Stat tone="grey" n={closed.toLocaleString()} t="Expired / cancelled" />
+        <Stat tone={overdue ? 'red' : 'blue'} n={overdue.toLocaleString()} t="Marked valid, date passed" onClick={overdue ? pick('__overdue') : undefined} />
       </ScoreRow>
     );
   }
