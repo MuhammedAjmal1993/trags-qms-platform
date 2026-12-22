@@ -24,6 +24,8 @@ interface Rules {
   continues?: string;
   // of rows with a repeated key the first is sent (exact copies in the source), instead of none
   firstOfRepeat?: boolean;
+  // the row's own number: used instead of the register's key fields, which may still be empty
+  matchBy?: 'uid';
 }
 
 const text = (v: unknown) => String(v ?? '').trim();
@@ -46,6 +48,7 @@ const WELD_FIGURES = ['joints_welded', 'joints_rt', 'films_rt', 'films_rej', 'lm
 
 const RULES: Record<string, Rules> = {
   AUD: {
+    matchBy: 'uid',
     headers: [['uid', 'uid'], ['unique identification numbers uid', 'uid'], ['primary category', 'primary'], ['sub category', 'sub_category'], ['external internal', 'ext_int'],
       ['won', 'won'], ['client', 'client'], ['plan date of audit', 'plan_date'], ['audit report no', 'report_no'], ['department function process', 'process'], ['project', 'project'],
       ['auditor', 'auditor'], ['auditee', 'auditee'], ['actual date of audit*', 'actual_date'], ['number of ncr', 'ncr_no'], ['status of ncr', 'ncr_status'],
@@ -240,6 +243,9 @@ const RULES: Record<string, Rules> = {
 
 // A date column keeps only real dates; anything else written there ("TBA") is left out.
 function dates(r: Row, keys: string[]) { for (const k of keys) set(r, k, (s) => toIsoDate(s)); }
+/** Audit Plan rows are recognised by UID: a planned audit has no report number yet. */
+export const syncKey = (cfg: RegisterConfig): RegisterConfig => (RULES[cfg.code]?.matchBy ? { ...cfg, keyFields: ['uid'] } : cfg);
+export const matchBy = (code: string) => (RULES[code]?.matchBy ? 'uid-first' : 'key');
 export const readByPlace = (code: string) => !!RULES[code]?.byPlace;
 export const placeOf = (code: string) => POSITIONS[code];
 

@@ -5,15 +5,15 @@ import { sha256 } from '../../worker/lib';
 import { syncReportRoutes, registerStates } from '../../worker/routes/syncreport';
 
 const KEY = 'k'.repeat(40);
-const line = { file: '21_Inspection Log Register.xlsx', code: 'NFI', at: '2026-12-22T10:00:00.000Z', result: 'no changes', newest: '2026-09-28', rows: 242, monthly: false, fileTime: '2026-09-29T07:00:00.000Z', copy: 'ok' };
+const line = { file: '21_Inspection Log Register.xlsx', code: 'NFI', at: '2026-12-22T10:00:00.000Z', result: 'no changes', newest: '2026-09-28', rows: 242, leftOut: 0, monthly: false, fileTime: '2026-09-29T07:00:00.000Z', copy: 'ok' };
 
 test('the line of each register is stored; anything unexpected is dropped', async () => {
   const t = testDb();
   t.raw.prepare("INSERT INTO settings (key, value) VALUES ('sync_key_hash', ?)").run(await sha256(KEY));
-  const r = await syncReportRoutes.request('/', { method: 'POST', headers: { 'x-sync-key': KEY, 'content-type': 'application/json' }, body: JSON.stringify({ startedAt: 'x', results: [], registers: [{ ...line, extra: 'no' }, { ...line, newest: 'soon', copy: 'odd', rows: 'many' }] }) }, { DB: t.DB } as any);
+  const r = await syncReportRoutes.request('/', { method: 'POST', headers: { 'x-sync-key': KEY, 'content-type': 'application/json' }, body: JSON.stringify({ startedAt: 'x', results: [], registers: [{ ...line, extra: 'no' }, { ...line, newest: 'soon', copy: 'odd', rows: 'many', leftOut: 'x' }] }) }, { DB: t.DB } as any);
   assert.equal(r.status, 200);
   const saved = JSON.parse((t.raw.prepare("SELECT value FROM settings WHERE key = 'sync_report'").get() as any).value);
-  assert.deepEqual(saved.registers, [line, { ...line, newest: null, copy: 'ok', rows: null }]);
+  assert.deepEqual(saved.registers, [line, { ...line, newest: null, copy: 'ok', rows: null, leftOut: null }]);
 });
 
 const at = (o: object) => registerStates([{ ...line, ...o } as any], '2026-12-22')[0];

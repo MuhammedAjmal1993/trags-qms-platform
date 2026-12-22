@@ -40,9 +40,9 @@ syncRoutes.get('/config', async (c) => c.json([...(await getConfigs(c.env)).valu
 syncRoutes.post('/:code/bulk', async (c) => {
   const code = c.req.param('code');
   const cfg = await getConfig(c.env, code);
-  const body = await c.req.json<{ rows: Record<string, unknown>[]; file?: string; dry?: boolean }>();
+  const body = await c.req.json<{ rows: Record<string, unknown>[]; file?: string; dry?: boolean; matchBy?: string }>();
   const rows = Array.isArray(body.rows) ? body.rows.slice(0, 200) : [];
-  const res = await bulkUpsert(c.env, cfg, rows, 'upsert', SYNC_USER, null, undefined, 'key', !!body.dry);
+  const res = await bulkUpsert(c.env, cfg, rows, 'upsert', SYNC_USER, null, undefined, body.matchBy === 'uid-first' ? 'uid-first' : 'key', !!body.dry);
   if (!body.dry) await audit(c, 'sync.bulk', code, { file: body.file, ...res });
   return c.json(res);
 });

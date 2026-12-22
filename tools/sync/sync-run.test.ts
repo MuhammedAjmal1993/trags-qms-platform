@@ -94,3 +94,19 @@ test('a register file that is missing from the folder is reported', async () => 
   const r = (await run()).report.registers[0];
   assert.deepEqual([r.file, r.fileTime, r.newest], [FILE, null, null]);
 });
+
+test('planned audits without a report number are sent, matched by UID; the count of rows left out is reported', async () => {
+  await start(); const file = '01- Audit Plan Register.xlsx';
+  writeFileSync(join(folder, 'sync.config.json'), JSON.stringify({ site, folder, files: { [file]: 'AUD' } }));
+  const wb = new ExcelJS.Workbook(); const ws = wb.addWorksheet('Data-2026');
+  ws.addRow(['UID', 'Sub Category', 'Plan Date of Audit', 'Audit Report No.', 'Department/ Function/Process', 'Actual Date of Audit']);
+  ws.addRow(['001-01-26', 'Audit', new Date('2026-11-05'), 'IAR-01-26', 'Store', new Date('2026-11-05')]);
+  ws.addRow(['002-01-26', 'Audit', new Date('2026-12-30'), null, 'Store', null]);
+  ws.addRow(['003-01-26', 'Audit', new Date('2026-12-30'), null, 'HR', null]); ws.addRow(['003-01-26', 'Audit', new Date('2026-12-31'), null, 'HR', null]);
+  writeFileSync(join(folder, file), Buffer.from(await wb.xlsx.writeBuffer()));
+  const r = await run();
+  const bulk = calls.filter((c) => c.path === '/api/sync/AUD/bulk');
+  assert.deepEqual(bulk.map((c) => c.body.matchBy), ['uid-first', 'uid-first']);
+  assert.deepEqual(bulk[1].body.rows.map((x: any) => x.uid), ['001-01-26', '002-01-26'], r.out);
+  assert.equal(r.report.registers[0].leftOut, 2);
+});

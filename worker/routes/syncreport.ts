@@ -6,7 +6,7 @@ import { type AppEnv, type Env, HttpError, requirePerm, logAudit, sha256 } from 
 
 export interface RunResult { file: string; code: string; status: 'synced' | 'ok' | 'held' | 'paused' | 'error' | 'warning'; message: string }
 /** One line per register: what is on the website and how recent it is. */
-export interface RegisterLine { file: string; code: string; at: string | null; result: string; newest: string | null; rows: number | null; monthly: boolean; fileTime: string | null; copy: 'ok' | 'kept' | 'failed' }
+export interface RegisterLine { file: string; code: string; at: string | null; result: string; newest: string | null; rows: number | null; leftOut: number | null; monthly: boolean; fileTime: string | null; copy: 'ok' | 'kept' | 'failed' }
 interface Report { startedAt: string; finishedAt: string; results: RunResult[]; registers?: RegisterLine[]; fatal?: string }
 interface Retry { at: string; by: string }
 
@@ -59,7 +59,7 @@ syncReportRoutes.post('/', async (c) => {
     finishedAt: new Date().toISOString(),
     results: (Array.isArray(b.results) ? b.results : []).slice(0, 40).map((r) => ({ file: text(r.file, 120), code: text(r.code, 8), status: r.status, message: text(r.message, 400) })),
     registers: (Array.isArray(b.registers) ? b.registers : []).slice(0, 60).map((r) => ({
-      file: text(r.file, 120), code: text(r.code, 8), at: iso(r.at), result: text(r.result, 60), newest: iso(r.newest)?.slice(0, 10) ?? null, rows: Number.isFinite(r.rows) ? Number(r.rows) : null,
+      file: text(r.file, 120), code: text(r.code, 8), at: iso(r.at), result: text(r.result, 60), newest: iso(r.newest)?.slice(0, 10) ?? null, rows: Number.isFinite(r.rows) ? Number(r.rows) : null, leftOut: Number.isFinite(r.leftOut) ? Number(r.leftOut) : null,
       monthly: !!r.monthly, fileTime: iso(r.fileTime), copy: r.copy === 'kept' || r.copy === 'failed' ? r.copy : 'ok',
     })),
     ...(b.fatal ? { fatal: text(b.fatal, 400) } : {}),

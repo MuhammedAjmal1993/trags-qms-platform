@@ -44,3 +44,29 @@ test('stored rows are found through the key index, not by reading the register',
   assert.ok(reads.length > 0);
   for (const q of reads) assert.ok(t.plan(q).every((d) => /ix_records_key \(register=\? AND row_key=\?\)|INTEGER PRIMARY KEY/.test(d)), `${q.sql}: ${t.plan(q)}`);
 });
+
+// ---- Audit Plan: matched by its UID, because a planned audit has no report number yet ----
+const AUD = REGISTERS.find((r) => r.code === 'AUD')!;
+async function plan(rows: Record<string, unknown>[]) {
+  const t = testDb(); const env: any = { DB: t.DB };
+  await bulkUpsert(env, AUD, rows, 'append', user, null);
+  const send = (r: Record<string, unknown>[]) => bulkUpsert(env, AUD, r, 'upsert', user, null, undefined, 'uid-first');
+  const stored = () => (t.raw.prepare("SELECT uid, report_no, plan_date FROM records WHERE register='AUD' AND deleted=0 ORDER BY seq, id").all() as any[]).map((r) => [r.uid, r.report_no, r.plan_date]);
+  return { send, stored };
+}
+test('a planned audit without a report number is updated, also when it gets its number', async () => {
+  const { send, stored } = await plan([{ uid: '002-01-26', plan_date: '2026-11-15' }]);
+  assert.equal((await send([{ uid: '002-01-26', plan_date: '2026-12-30' }])).updated, 1);
+  assert.equal((await send([{ uid: '002-01-26', plan_date: '2026-12-30', report_no: 'IAR-16-26' }])).updated, 1);
+  assert.deepEqual(stored(), [['002-01-26', 'IAR-16-26', '2026-12-30']]);
+});
+test('an audit that the website added from a finding (no UID) is found by its report number', async () => {
+  const { send, stored } = await plan([{ report_no: 'EAR-36-26', plan_date: '2026-11-16' }]);
+  assert.equal((await send([{ uid: '140-01-26', report_no: 'EAR-36-26', plan_date: '2026-11-16' }])).updated, 1);
+  assert.deepEqual(stored(), [['140-01-26', 'EAR-36-26', '2026-11-16']]);
+});
+test('two audits with the same report number but different UIDs stay two audits', async () => {
+  const { send, stored } = await plan([{ uid: '041-01-26', report_no: 'SURV-26-01', plan_date: '2026-01-25' }]);
+  assert.deepEqual(await send([{ uid: '041-01-26', report_no: 'SURV-26-01', plan_date: '2026-01-25' }, { uid: '063-01-26', report_no: 'SURV-26-01', plan_date: '2026-04-11' }]), { inserted: 1, updated: 0, unchanged: 1, total: 2 });
+  assert.equal(stored().length, 2);
+});

@@ -175,37 +175,39 @@ recordRoutes.post('/records/:code/bulk', async (c) => {
   return c.json(res);
 });
 
-export async function bulkUpsert(env: Env, cfg: RegisterConfig, rows: Record<string, unknown>[], mode: string, user: any, uploadId: number | null, seqStart?: number, matchBy: 'key' | 'uid' = 'key', dry = false) {
+export async function bulkUpsert(env: Env, cfg: RegisterConfig, rows: Record<string, unknown>[], mode: string, user: any, uploadId: number | null, seqStart?: number, matchBy: 'key' | 'uid' | 'uid-first' = 'key', dry = false) {
   const code = cfg.code;
   // Only stored records with one of these keys are read (through an index), never the whole register.
   // A key can belong to several records (rows that share key values). The n-th row of the file with a key
   // matches the n-th stored record with that key, so repeated keys never overwrite each other.
-  const byKey = new Map<string, any[]>();
-  if (mode === 'upsert') {
-    const col = matchBy === 'uid' ? 'uid' : 'row_key';
-    const keys = [...new Set(rows.map((raw) => { const p = promote(cfg, normaliseRow(cfg, raw)); return matchBy === 'uid' ? String(p.uid ?? '') : p.row_key; }))].filter((k) => k.replace(/\|/g, ''));
+  // uid-first (Audit Plan): by UID; a row whose UID is not stored may match, by key, a record that has no UID yet.
+  type P = ReturnType<typeof promote>;
+  const finder = async (col: 'uid' | 'row_key', of: (p: P) => string, onlyWithoutUid = false) => {
+    const byKey = new Map<string, any[]>(), used = new Map<string, number>();
+    const keys = [...new Set(rows.map((raw) => of(promote(cfg, normaliseRow(cfg, raw)))))].filter((k) => k.replace(/\|/g, ''));
     for (let i = 0; i < keys.length; i += 90) {
       const part = keys.slice(i, i + 90);
       // "+" keeps the planner on the key index.
-      const got = await env.DB.prepare(`SELECT id, seq, row_key, uid, data FROM records WHERE register = ? AND ${col} IN (${part.map(() => '?').join(',')}) AND +deleted = 0`).bind(code, ...part).all<any>();
+      const got = await env.DB.prepare(`SELECT id, seq, row_key, uid, data FROM records WHERE register = ? AND ${col} IN (${part.map(() => '?').join(',')}) AND +deleted = 0${onlyWithoutUid ? " AND COALESCE(+uid, '') = ''" : ''}`).bind(code, ...part).all<any>();
       for (const e of got.results.sort((x, y) => x.seq - y.seq || x.id - y.id)) { const k = String(e[col]); const l = byKey.get(k); if (l) l.push(e); else byKey.set(k, [e]); }
     }
-  }
-  const nth = (used: Map<string, number>, k: string) => { const i = used.get(k) || 0; used.set(k, i + 1); return byKey.get(k)?.[i]; };
+    return (p: P) => { const k = of(p); if (!k.replace(/\|/g, '')) return undefined; const i = used.get(k) || 0; const e = byKey.get(k)?.[i]; if (e) used.set(k, i + 1); return e; };
+  };
+  const uidOf = (p: P) => String(p.uid ?? ''), keyOf = (p: P) => p.row_key;
+  const finders = mode !== 'upsert' ? [] : matchBy === 'uid' ? [await finder('uid', uidOf)] : matchBy === 'uid-first' ? [await finder('uid', uidOf), await finder('row_key', keyOf, true)] : [await finder('row_key', keyOf)];
+  const find = (p: P) => { for (const f of finders) { const e = f(p); if (e) return e; } return undefined; };
   // Asked per deleted flag: each answer is then one index entry instead of the whole register.
   const maxSeq = await env.DB.prepare('SELECT MAX(COALESCE((SELECT MAX(seq) FROM records WHERE register = ?1 AND deleted = 0), 0), COALESCE((SELECT MAX(seq) FROM records WHERE register = ?1 AND deleted = 1), 0)) AS m').bind(code).first<{ m: number }>();
   let seq = seqStart ?? (maxSeq?.m ?? 0);
   let inserted = 0, updated = 0, unchanged = 0;
   const stmts: D1PreparedStatement[] = [];
-  const used = new Map<string, number>();
   const COLS = 'uid, row_key, won, client, status, category, sub_category, ext_int, finding_type, report_no, process, criticality, plan_date, actual_date, close_date, due_date, num1, num2, num3, num4';
   for (const raw of rows) {
     const data = normaliseRow(cfg, raw);
     const p = promote(cfg, data);
     const vals = [p.uid, p.row_key, p.won, p.client, p.status, p.category, p.sub_category, p.ext_int, p.finding_type, p.report_no, p.process, p.criticality, p.plan_date, p.actual_date, p.close_date, p.due_date, p.num1, p.num2, p.num3, p.num4];
     seq += 1;
-    const k = matchBy === 'uid' ? String(p.uid ?? '') : p.row_key;
-    const hit = mode === 'upsert' && k.replace(/\|/g, '') ? nth(used, k) : undefined; // no stored record left for this occurrence → insert
+    const hit = find(p); // no stored record left for this occurrence → insert
     if (hit) {
       const before = JSON.parse(hit.data);
       const merged = { ...before, ...data, _flags: before._flags };
