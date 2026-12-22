@@ -24,6 +24,15 @@ recordRoutes.get('/registers/:code', async (c) => {
   return c.json(cfg);
 });
 
+// Export template: the register's own Excel sheet without data rows (tools/templates/build.cjs).
+recordRoutes.get('/registers/:code/template', async (c) => {
+  const cfg = await getConfig(c.env, c.req.param('code'));
+  requirePerm(c, mod(cfg.code), 'export');
+  const r = await c.env.ASSETS.fetch(new Request(`https://assets.local/import/forms/${cfg.code}.bin`));
+  if (!r.ok || /text\/html/.test(r.headers.get('content-type') || '')) throw new HttpError(404, 'No Excel format is stored for this register.');
+  return new Response(r.body, { headers: { 'content-type': 'application/octet-stream', 'cache-control': 'private, max-age=3600' } });
+});
+
 function rowOut(r: any) {
   const data = JSON.parse(r.data);
   return { id: r.id, seq: r.seq, data, updated_at: r.updated_at, source: r.source };

@@ -9,7 +9,8 @@ import { MODULE_OF_REGISTER } from '../../shared/registers';
 import { Grid, type Row } from '../components/Grid';
 import { RecordForm, missingRequired } from '../components/RecordForm';
 import { Drawer, Spinner, Confirm, Modal, PageSkeleton, Stat, Scorecard, ScoreRow, YearChips, CURRENT_YEAR, isPastYear, pct } from '../components/ui';
-import { exportRegister } from '../lib/excel';
+import { Download } from 'lucide-react';
+import { EXACT, exportExact } from '../lib/exactExport';
 import { AWARD_FIRST_YEAR } from '../../shared/company';
 import { fillPdfForm, printFindingForm, F271_DEFAULT_MAP, F257_DEFAULT_MAP, F21_CELLS, fillXlsxForm, formData } from '../lib/forms';
 import { compressImage } from '../lib/images';
@@ -76,6 +77,7 @@ export default function RegisterPage() {
   const [wos, setWos] = useState<any[]>([]);
   const [binOpen, setBinOpen] = useState(false);
   const [sf, setSf] = useState<string | null>(null);
+  const [exporting, setExporting] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -128,6 +130,17 @@ export default function RegisterPage() {
   const stCounts = statusCounts(cfg, view);
   const overdueN = view.filter((r) => isOverdue(cfg, r)).length;
   const switching = loading && loadedYear !== year;
+  const filtered = shown.length !== rows.length;
+  const exportNow = async () => {
+    setExporting(true);
+    try {
+      const byId = new Map(rows.map((x) => [x.id, x]));
+      const list = shown.map((r) => byId.get(r.id) || r);
+      if (EXACT.has(code)) await exportExact(cfg, list, year || 'All years', filtered);
+      else await (await import('../lib/excel')).exportRegister(cfg, list);
+      toast(`${list.length.toLocaleString()} records exported.`);
+    } catch (e: any) { toast(e.message, 'err'); } finally { setExporting(false); }
+  };
   const openRow = (r: Row) => setOpen(rows.find((x) => x.id === r.id) || r);
   return (
     <div>
@@ -136,7 +149,7 @@ export default function RegisterPage() {
         <div className="row">
           {can(module, 'create') && <button className="primary" onClick={() => setOpen('new')}>+ New record</button>}
           {can('ingest', 'create') && <button onClick={() => go(`/ingest?target=${code}`)}>Import / upload</button>}
-          {can(module, 'export') && <button onClick={() => exportRegister(cfg, shown.map((r) => rows.find((x) => x.id === r.id) || r))}>Export {year || 'all years'} to Excel{sf !== null ? ' (filtered)' : ''}</button>}
+          {can(module, 'export') && <button className="export" disabled={exporting || !shown.length} title={EXACT.has(code) ? 'The exact format of the TRAGS Excel register' : 'Excel file with all columns of this register'} onClick={exportNow}><Download size={16} />{exporting ? 'Preparing…' : `Export ${year || 'all years'}${filtered ? ` (${shown.length} filtered)` : ''}`}</button>}
           <button onClick={() => setShowCols(true)}>Columns</button>
           {can(module, 'delete') && <button onClick={() => setBinOpen(true)}>Deleted</button>}
           {code === 'AUD' && can(module, 'edit') && <button title="Recount NCR/OBS/OFI per audit from the Finding Register" onClick={async () => { const r = await api.post('/api/records/FND/resync'); toast(`Finding Register check run on ${r.processed} findings.`); load(); }}>Finding Register check</button>}
