@@ -51,10 +51,13 @@ syncRoutes.post('/:code/bulk', async (c) => {
 syncRoutes.post('/:code/done', async (c) => {
   const code = c.req.param('code');
   await getConfig(c.env, code);
-  const body = await c.req.json<{ file?: string; totals?: Record<string, number> }>().catch(() => ({} as any));
+  const body = await c.req.json<{ file?: string; totals?: Record<string, number>; after?: number }>().catch(() => ({} as any));
   if (code === 'FND' || code === 'AUD') {
-    const ids = await c.env.DB.prepare("SELECT id FROM records WHERE register = 'FND' AND deleted = 0 AND report_no IS NOT NULL").all<{ id: number }>();
+    // The free plan allows ~50 database calls per request, so the recount runs in slices: the PC script
+    // repeats this call with "after" = the last id returned until "next" is null.
+    const ids = await c.env.DB.prepare("SELECT id FROM records WHERE register = 'FND' AND deleted = 0 AND report_no IS NOT NULL AND id > ? ORDER BY id LIMIT 8").bind(Number(body.after) || 0).all<{ id: number }>();
     for (const r of ids.results) await runSyncRules(c.env, 'FND', r.id, { user: SYNC_USER, source: 'sync' });
+    if (ids.results.length === 8) return c.json({ ok: true, next: ids.results[7].id });
   }
   const last = { at: new Date().toISOString(), register: code, file: body.file, ...(body.totals || {}) };
   await c.env.DB.prepare("INSERT INTO settings (key, value) VALUES ('sync_last', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(JSON.stringify(last)).run();
