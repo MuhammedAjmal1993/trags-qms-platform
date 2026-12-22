@@ -37,10 +37,10 @@ const TEXT: Record<string, string[]> = {
 const SHOW: Record<string, string> = { FND: 'description', AUD: 'project', NFI: 'itp_desc', RFI: 'activity', TRN: 'subject', WRR: 'welder_name', CFB: 'description', RSK: 'description', OPP: 'description', LLR: 'description', CRT: 'certification', AWD: 'winner', WLD: 'name', WQT: 'name', POR: 'comments', SIP: 'item', DOS: 'title', CAI: 'action', SIN: 'title', KPR: 'location' };
 // What a question can be grouped by: column per register.
 const DIMS: Record<string, { label: string; cols: Record<string, string> }> = {
-  process: { label: 'process / department', cols: { FND: 'process', AUD: 'process', TRN: 'process', CFB: 'process', RSK: 'process', LLR: 'process', RFI: 'process', NFI: 'sub_category', WRR: 'process' } },
+  process: { label: 'process / department', cols: { FND: 'process', AUD: 'process', TRN: 'process', CFB: 'process', RSK: 'process', LLR: 'process', RFI: 'process', NFI: 'sub_category', WRR: 'process', WQT: 'process', POR: 'process', SIP: 'category', DOS: 'process', KPR: 'process' } },
   location: { label: 'location', cols: { FND: J('location'), NFI: J('location'), RFI: J('location'), TRN: J('location'), WRR: 'process', WLD: 'process', AWD: 'process', CRT: 'process' } },
   project: { label: 'project', cols: { AUD: J('project'), LLR: J('project_title'), FND: 'won', RFI: 'won', NFI: 'won', TRN: 'won', WRR: 'won', CFB: 'won', AWD: 'won' } },
-  won: { label: 'work order', cols: Object.fromEntries(['FND', 'AUD', 'NFI', 'RFI', 'TRN', 'WRR', 'CFB', 'RSK', 'OPP', 'LLR', 'AWD', 'WLD'].map((r) => [r, 'won'])) },
+  won: { label: 'work order', cols: Object.fromEntries(['FND', 'AUD', 'NFI', 'RFI', 'TRN', 'WRR', 'CFB', 'RSK', 'OPP', 'LLR', 'AWD', 'WLD', 'WQT', 'POR', 'SIP', 'DOS'].map((r) => [r, 'won'])) },
   client: { label: 'client', cols: { FND: 'client', AUD: 'client', RFI: 'client', CFB: 'client', NFI: 'client' } },
   person: { label: 'person', cols: { FND: J('raised_by'), AUD: J('auditor'), NFI: J('inspector'), RFI: J('inspector'), TRN: J('conducted_by'), RSK: J('raised_by') } },
   owner: { label: 'responsible person', cols: { FND: J('actionee'), AUD: J('auditee'), RSK: J('owner'), LLR: J('owner'), OPP: J('action_by') } },
@@ -95,9 +95,10 @@ export function parse(q0: string, today = iso(new Date())): Spec {
   if (s.sub) cut(new RegExp(`\\b(audit|surveillance|inspection|qwa|complaint|survey|appreciation)s?\\b`));
 
   if (has(/\b(overdue|late|delayed|past due|beyond due)\b/)) s.status = 'overdue';
+  else if (has(/\b(not (yet )?signed|unsigned)\b/)) { s.status = 'not signed'; cut(/\b(not (yet )?signed|unsigned)\b/); }
   else if (has(/\b(not (yet )?(closed|conducted|completed|done)|open|opened|pending|outstanding|unclosed|ongoing|remaining)\b/)) s.status = 'open';
-  else { const m = q.match(/\b(rejected|rejections?|cancelled|canceled|postponed|planned|conducted|approved|awc|inactive|valid|expired|active|nominated|selected|winners?|closed|completed)\b/); if (m) s.status = /^reject/.test(m[1]) ? 'rejected' : /^cancel/.test(m[1]) ? 'cancelled' : /^winner/.test(m[1]) ? 'selected' : m[1] === 'completed' ? 'closed' : m[1]; }
-  cut(/\b(rejected|rejections?|cancelled|canceled|postponed|planned|conducted|approved|awc|inactive|active|nominated|selected|winners?|unclosed|ongoing|remaining|beyond)\b/);
+  else { const m = q.match(/\b(rejected|rejections?|cancelled|canceled|postponed|planned|conducted|approved|awc|inactive|valid|expired|signed|active|nominated|selected|winners?|closed|completed)\b/); if (m) s.status = /^reject/.test(m[1]) ? 'rejected' : /^cancel/.test(m[1]) ? 'cancelled' : /^winner/.test(m[1]) ? 'selected' : m[1] === 'completed' ? 'closed' : m[1]; }
+  cut(/\b(rejected|rejections?|cancelled|canceled|postponed|planned|conducted|approved|awc|inactive|valid|expired|signed|active|nominated|selected|winners?|unclosed|ongoing|remaining|beyond)\b/);
   if (has(/\bexternal\b/) && !has(/\binternal\b/)) s.ext = 'EXTERNAL'; else if (has(/\binternal\b/) && !has(/\bexternal\b/)) s.ext = 'INTERNAL';
   const both = has(/\bexternal\b/) && has(/\binternal\b/);
   cut(/\b(external|internal)\b/);
@@ -334,7 +335,7 @@ export async function exactAnswer(env: Env, user: SessionUser, questions: string
   // The latest year is the default, as on the register pages; a work order is answered over all years.
   if (!s.years.length && !s.from && !s.all && !s.won && !NOYEAR.has(s.reg)) s.years = [Y];
   if (s.reg === 'WRR' && (!s.dim || s.wrr)) return welders(env, s, now);
-  const expiring = (s.reg === 'CRT' || s.reg === 'WQT') && /expir|renew|due|valid/.test(questions[questions.length - 1].toLowerCase());
+  const expiring = (s.reg === 'CRT' || s.reg === 'WQT') && /\bexpir(y|ing|es?)\b|renew|\bdue\b/.test(questions[questions.length - 1].toLowerCase());
   if (expiring) { s.words = s.words.filter((w) => !/expir|renew|valid|soon|next/.test(w)); s.status = ''; }
 
   // Welder qualifications: the ones that still count, expiring within 90 days unless a period is given.
@@ -382,7 +383,7 @@ export async function exactAnswer(env: Env, user: SessionUser, questions: string
   if (['AUD', 'CFB'].includes(s.reg) && !s.sub && tally('t').length > 1) b.push(`- Type: ${tally('t').slice(0, 6).map(([k, n]) => `${N(n)} ${k}`).join(', ')}`);
   if (!s.ext && tally('e').length > 1) b.push(`- Source: ${tally('e').map(([k, n]) => `${N(n)} ${k.toLowerCase()}`).join(', ')}`);
   const ys = tally('y').sort((a, z) => (a[0] < z[0] ? -1 : 1));
-  if (ys.length > 1 && s.dim !== 'month') b.push(`- By year: ${ys.map(([k, n]) => `${k}: ${N(n)}`).join(', ')}`);
+  if (ys.length > 1 && ys.length <= 10 && s.dim !== 'month') b.push(`- By year: ${ys.map(([k, n]) => `${k}: ${N(n)}`).join(', ')}`);
   if (s.status === 'open' && s.reg === 'FND') { const ages = res[1].results.map((r) => (r.plan_date ? Math.round((Date.parse(now) - Date.parse(r.plan_date)) / 86400000) : 0)); if (total <= 30) { const od = ages.filter((x) => x > 90).length; b.push(`- Age: oldest ${Math.max(...ages)} days; ${od} open for more than 90 days`); } }
 
   const factGroups: string[] = [];

@@ -28,6 +28,13 @@ recordRoutes.get('/registers/:code', async (c) => {
 });
 
 // Export template: the register's own Excel sheet without data rows (tools/templates/build.cjs).
+// The F271 disposition form, filled in the browser.
+recordRoutes.get('/forms/f271', async (c) => {
+  requirePerm(c, 'findings', 'view');
+  const r = await c.env.ASSETS.fetch(new Request('https://assets.local/import/forms/F271.bin'));
+  if (!r.ok || /text\/html/.test(r.headers.get('content-type') || '')) throw new HttpError(404, 'The F271 form is not stored.');
+  return new Response(r.body, { headers: { 'content-type': 'application/octet-stream', 'cache-control': 'private, max-age=3600' } });
+});
 recordRoutes.get('/registers/:code/template', async (c) => {
   const cfg = await getConfig(c.env, c.req.param('code'));
   requirePerm(c, mod(cfg.code), 'export');

@@ -15,7 +15,7 @@ const MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'Au
 const esc = (s: string) => s.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const serial = (iso: string) => Math.round((Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)) - Date.UTC(1899, 11, 30)) / 86400000);
 const short = (iso: string) => `${+iso.slice(8, 10)}-${MON[+iso.slice(5, 7) - 1].slice(0, 3)}-${iso.slice(2, 4)}`;
-const isIso = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}/.test(v);
+const isIso = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])/.test(v);
 
 /** Satisfaction survey scores are stored as "Heading: score; …" and go back under the matching heading of the sheet. */
 function rating(d: Data, words: string) {
@@ -93,5 +93,31 @@ export async function exportExact(cfg: RegisterConfig, rows: { data: Data }[], p
   const blob = await exactWorkbook(new Uint8Array(await r.arrayBuffer()), cfg, rows.map((x) => x.data), period);
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
   a.download = `${cfg.name.replace(/[\\/:*?"<>|]/g, '')} ${period}${filtered ? ' (filtered)' : ''}.xlsx`;
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
+
+/** The F271 R1 Observation Disposition Form with one finding filled in. Signatures, signing dates and Section C stay empty. */
+export async function f271Workbook(tpl: Uint8Array, d: Data): Promise<Blob> {
+  const z = unzipSync(tpl), path = 'xl/worksheets/sheet1.xml', up = (v: unknown) => String(v ?? '').trim().toUpperCase();
+  const issued = toIsoDate(d.issue_date), sub = up(d.sub_category), cat = up(d.primary);
+  // Same rule as the TRAGS workbook: 30 days after the issue date.
+  const target = issued ? short(new Date(Date.parse(issued) + 30 * 86400000).toISOString()) : '';
+  const box: Record<string, boolean> = { H4: cat === 'PROJECT', N4: cat === 'DEPARTMENT', T4: cat !== 'PROJECT' && cat !== 'DEPARTMENT', K5: up(d.ext_int) === 'INTERNAL', S5: up(d.ext_int) === 'EXTERNAL', D6: sub.includes('AUDIT'), L6: sub.includes('INSPECTION'), T6: !!sub && !/AUDIT|INSPECTION/.test(sub) };
+  const val: Data = { ...d, issue_date: issued ? short(issued) : '', correction_target: target, ca_target: target };
+  let x = strFromU8(z[path]).replace(/\{\{(\w+)(?::(\w+))?\}\}/g, (_, k, at) => (k === 'box' ? (box[at] ? '☑' : '☐') : esc(String(val[k] ?? ''))));
+  // Rows grow with the text, so nothing is cut off when printed (about 105 characters a line).
+  for (const [row, key] of [[9, 'description'], [12, 'correction'], [14, 'root_cause'], [16, 'corrective_action']] as const) {
+    const lines = String(d[key] ?? '').split('\n').reduce((n, l) => n + Math.max(1, Math.ceil(l.length / 105)), 0), need = Math.min(400, lines * 13 + 8);
+    x = x.replace(new RegExp(`<row ([^>]*?)r="${row}"([^>]*)>`), (all, a, b) => { const now = Number((a + b).match(/ ht="([\d.]+)"/)?.[1] || 15); return need <= now ? all : `<row ${a}r="${row}"${b.replace(/ (ht|customHeight)="[^"]*"/g, '')} ht="${need}" customHeight="1">`.replace(/( ht="[^"]*")(.*)( ht="[^"]*")/, '$2$3'); });
+  }
+  z[path] = strToU8(x);
+  const bytes = await new Promise<Uint8Array>((ok, no) => zip(z as Zippable, { level: 6 }, (e, b) => (e ? no(e) : ok(b))));
+  return new Blob([bytes as BlobPart], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+}
+export async function exportF271(d: Data) {
+  const r = await fetch('/api/forms/f271', { credentials: 'same-origin' });
+  if (!r.ok) throw new Error('The F271 form could not be loaded. Try again.');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(await f271Workbook(new Uint8Array(await r.arrayBuffer()), d));
+  a.download = `F271 ${[d.uid, d.finding_no].filter(Boolean).join(' ') || 'form'}.xlsx`.replace(/[\\/:*?"<>|]/g, '-');
   document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
 }

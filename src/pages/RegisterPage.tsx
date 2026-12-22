@@ -266,7 +266,7 @@ function RecordDrawer({ cfg, row, wos, preset, onClose, onSaved }: { cfg: Regist
       footer={<>
         {row && can(module, 'delete') && <button className="danger" onClick={() => setConfirmDel(true)}>Delete</button>}
         <span style={{ flex: 1 }} />
-        {cfg.code === 'FND' && <><button onClick={() => genForm('OBS')}>Observation form (F257 / F271)</button><button onClick={() => genForm('NCR')}>NCR form (F21)</button></>}
+        {cfg.code === 'FND' && <><button onClick={async () => { try { await (await import('../lib/exactExport')).exportF271(val); toast('F271 form downloaded. Signatures and Section C are left blank.'); } catch (e: any) { toast(e.message, 'err'); } }}>F271 disposition (Excel)</button><button onClick={() => genForm('OBS')}>Observation form (PDF)</button><button onClick={() => genForm('NCR')}>NCR form (F21)</button></>}
         <button onClick={onClose}>Close</button>
         {editable && <button className="primary" disabled={busy} onClick={save}>{busy ? 'Saving…' : 'Save'}</button>}
       </>}>
