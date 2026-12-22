@@ -2,7 +2,8 @@
 // an administrator sees it in Admin and can ask for a retry. The PC cannot be started from the website:
 // a retry request is picked up by its next scheduled run.
 import { Hono } from 'hono';
-import { type AppEnv, type Env, HttpError, requirePerm, logAudit, sha256 } from '../lib';
+import { type AppEnv, type Env, HttpError, getConfigs, requirePerm, logAudit, sha256 } from '../lib';
+import { READ_LIMIT, READ_WARNING, readUsage } from '../usage';
 
 export interface RunResult { file: string; code: string; status: 'synced' | 'ok' | 'held' | 'paused' | 'error' | 'warning'; message: string }
 /** One line per register: what is on the website and how recent it is. */
@@ -70,6 +71,16 @@ syncReportRoutes.post('/', async (c) => {
 
 // ---- Admin panel ----
 export const syncAdminRoutes = new Hono<AppEnv>();
+/** What needs action, in words, for the home page. A register that is only old is not an alarm. */
+syncAdminRoutes.get('/sync-warning', async (c) => {
+  requirePerm(c, 'admin', 'view');
+  const [report, usage, cfg] = [await read<Report>(c.env, 'sync_report'), await readUsage(c.env), await getConfigs(c.env)], warnings: string[] = [];
+  if (usage.read > READ_WARNING) warnings.push(`The website has read ${usage.read.toLocaleString('en-US')} database rows today. At ${READ_LIMIT.toLocaleString('en-US')} it stops until 03:00.`);
+  if (report?.fatal) warnings.push(`The last register sync stopped: ${report.fatal}`);
+  else if (report && Date.now() - Date.parse(report.finishedAt) > STALE_HOURS * 3600000) warnings.push(`No register sync for more than ${STALE_HOURS} hours. Check that the QA/QC PC is on and signed in.`);
+  for (const s of registerStates(report?.registers ?? [], new Date().toISOString().slice(0, 10))) if (['Failed', 'Held', 'Newer copy on the PC'].includes(s.state)) warnings.push(`${cfg.get(s.code)?.name ?? s.file}: ${s.note}`);
+  return c.json({ warnings });
+});
 syncAdminRoutes.get('/sync-status', async (c) => {
   requirePerm(c, 'admin', 'view');
   const [report, retry] = [await read<Report>(c.env, 'sync_report'), await read<Retry>(c.env, 'sync_retry')];
@@ -88,8 +99,11 @@ syncAdminRoutes.get('/sync-status', async (c) => {
   else if (stale) { state = 'Warning'; note = `No run for more than ${STALE_HOURS} hours. Check that the QA/QC PC is on and signed in.`; }
   else if (problems.length) { state = 'Warning'; note = 'The run finished, but some files need attention.'; }
   else { state = 'Success'; note = 'The last run finished without problems.'; }
-  const registers = registerStates(report?.registers ?? [], new Date().toISOString().slice(0, 10));
-  return c.json({ registers, state, note, lastRun: report?.finishedAt ?? null, lastUpload, problems, results: waiting ? [] : report?.results ?? [], retry: waiting ? retry : null });
+  const cfg = await getConfigs(c.env);
+  const registers = registerStates(report?.registers ?? [], new Date().toISOString().slice(0, 10)).map((r) => ({ ...r, name: cfg.get(r.code)?.name ?? r.file }));
+  const inSync = new Set(registers.map((r) => r.code)), outside = [...cfg.values()].filter((r) => !inSync.has(r.code)).map((r) => ({ code: r.code, name: r.name }));
+  const usage = { ...(await readUsage(c.env)), limit: READ_LIMIT, warnAt: READ_WARNING };
+  return c.json({ registers, outside, usage, state, note, lastRun: report?.finishedAt ?? null, lastUpload, problems, results: waiting ? [] : report?.results ?? [], retry: waiting ? retry : null });
 });
 syncAdminRoutes.post('/sync-fix', async (c) => {
   requirePerm(c, 'admin', 'edit');

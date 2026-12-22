@@ -19,6 +19,8 @@ const Ingest = L(() => import('./pages/Ingest'));
 const Documents = L(() => import('./pages/Documents'));
 const Plans = L(() => import('./pages/Plans'));
 const Reports = L(() => import('./pages/Reports'));
+const RegisterSync = L(() => import('./pages/RegisterSync'));
+const SyncWarning = L(() => import('./pages/RegisterSync').then((m) => ({ default: m.SyncWarning })));
 const Admin = L(() => import('./pages/Admin'));
 const Review = L(() => import('./pages/Review'));
 const QrPosters = L(() => import('./pages/Review'), 'QrPosters');
@@ -44,7 +46,7 @@ const idlePages = [() => import('./pages/RegisterPage'), () => import('./pages/I
 // Each register is its own page instance, so filters of one register never leak into another.
 function RegisterRoute() { const { code } = useParams(); return <RegisterPage key={code} />; }
 function Shell() {
-  const { registers } = useApp();
+  const { registers, can } = useApp();
   const loc = useLocation();
   const [mob, setMob] = useState(false);
   useMotion();
@@ -72,6 +74,7 @@ function Shell() {
       <div className="qmain">
         <QTop onMenu={() => setMob(true)} title={head.title} />
         <main className={dash ? 'qdash-host' : 'content qview'} id="content" tabIndex={-1}>
+          {dash && (dash[1] || 'home') === 'home' && can('admin', 'view') && <Suspense fallback={null}><SyncWarning /></Suspense>}
           <Dash active={!!dash} path={dash?.[1] || 'home'} />
           {!dash && <QBanner title={head.title} sub={head.sub} />}
           {!dash && <PageGuard k={loc.pathname + loc.search}>
@@ -100,6 +103,7 @@ function Shell() {
             <Route path="/documents" element={<Documents />} />
             <Route path="/plans" element={<Plans />} />
             <Route path="/admin" element={<Admin />} />
+            <Route path="/sync" element={<RegisterSync />} />
             <Route path="/password" element={<ChangePassword />} />
             <Route path="/login" element={<Navigate to="/" />} />
             <Route path="*" element={<Navigate to="/" />} />

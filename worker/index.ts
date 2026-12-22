@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { monthlyRoutes } from './routes/monthly';
 import { savePlanBaseline } from './monthly';
+import { metered } from './usage';
 import { importStep } from './importer';
 import { getCookie } from 'hono/cookie';
 import { type AppEnv, HttpError } from './lib';
@@ -79,19 +80,24 @@ app.all('/api/*', (c) => c.json({ error: 'Not found' }, 404));
 export default {
   fetch(req: Request, env: AppEnv['Bindings'], ctx: ExecutionContext) {
     const url = new URL(req.url);
-    if (url.pathname.startsWith('/api/')) return app.fetch(req, env, ctx);
+    if (url.pathname.startsWith('/api/')) {
+      const m = metered(env);
+      return Promise.resolve(app.fetch(req, m.env, ctx)).finally(() => ctx.waitUntil(m.save()));
+    }
     if (url.pathname.startsWith('/import/')) return new Response('Not found', { status: 404 });
     // The public landing and the redesigned dashboards are one static page under /qms/.
     if (url.pathname === '/') return env.ASSETS.fetch(new Request(new URL('/qms/' + url.search, url), req));
     return env.ASSETS.fetch(req);
   },
-  async scheduled(_ev: ScheduledController, env: AppEnv['Bindings'], ctx: ExecutionContext) {
+  async scheduled(_ev: ScheduledController, env0: AppEnv['Bindings'], ctx: ExecutionContext) {
     ctx.waitUntil((async () => {
+      const m = metered(env0), env = m.env;
       await ensureSchema(env);
       await savePlanBaseline(env).catch((e) => console.error('plan baseline', e));
       await importStep(env, 2);
       await embedPending(env);
       await embedRecords(env).catch((e) => console.error('embed records', e));
+      await m.save();
     })());
   },
 };

@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { RefreshCw, Wrench } from 'lucide-react';
 import { api } from '../api';
 import { useApp } from '../ctx';
+import { Link } from 'react-router-dom';
 import { ErrorState } from './ui';
 
 interface Result { file: string; code: string; status: string; message: string }
@@ -36,7 +37,7 @@ export default function SyncStatus() {
       </dl>
       <p role="status">{s.note}</p>
       {s.problems.length > 0 && <ul className="sync-problems">{s.problems.map((p) => <li key={`${p.file}-${p.status}`} className={p.status === 'error' ? 'bad' : ''}><b>{p.file}</b> <span className="chip">{p.status}</span><div className="small">{p.message}</div></li>)}</ul>}
-      {s.results.length > 0 && <details><summary>All files in the last run ({s.results.length})</summary><table className="plain"><tbody>{s.results.map((r) => <tr key={r.file}><td>{r.file}</td><td>{r.status}</td><td className="small">{r.message}</td></tr>)}</tbody></table></details>}
+      <p><Link to="/sync">Open the list of all registers</Link></p>
       {can('admin', 'edit') && s.state !== 'Off' && <button className="primary" disabled={busy || s.state === 'Success'} onClick={fix}><Wrench size={14} aria-hidden /> Fix / Re-sync</button>}
       <div className="muted small">Fix clears the errors and makes the QA/QC PC check the affected files again at its next 1:00 PM run. The safety hold still applies.</div>
     </div>

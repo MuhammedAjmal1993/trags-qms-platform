@@ -80,7 +80,7 @@ window.QMENU={
   search:{t:'Ask the QMS',c:'#7c3aed',g:'linear-gradient(120deg,#2e1065,#7c3aed 50%,#ec4899)',i:'search',m:'dashboard',d:'Search by meaning across procedures, forms, people and 3,000+ register records.'},
   registers:{t:'Registers',c:'#2563eb',g:'linear-gradient(120deg,#0b1f55,#2563eb 55%,#22c3ee)',i:'table',href:'/registers',d:'Every TRAGS register in one place: open, filter, edit and export in the controlled Excel format.'},
   tools:{t:'Upload & Admin',c:'#475569',g:'linear-gradient(120deg,#0f172a,#475569 55%,#94a3b8)',i:'up',m:'ingest',d:'Register uploads, AI extraction from files, quick-raise QR posters and platform administration.',
-   pages:[['Upload center','/app/upload','up','ingest'],['Upload & AI extraction','/ingest','up','ingest'],['Quick-raise QR posters','/qr','qr','findings'],['Admin panel','/admin','gear','admin']]}
+   pages:[['Upload center','/app/upload','up','ingest'],['Upload & AI extraction','/ingest','up','ingest'],['Quick-raise QR posters','/qr','qr','findings'],['Register sync','/sync','cycle','admin'],['Admin panel','/admin','gear','admin']]}
  },
  NAV:[['Overview',['home','registers']],['Hubs',['audit','insp','cust','people','plans','culture']],['Projects',['wo']],['Outputs',['reports','insights','search']],['Tools',['tools']]],
  // Lighter tint of each hub colour, for text on the dark sidebar.
