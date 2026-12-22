@@ -8,7 +8,7 @@ It extends the approved app design (`2026-12-22-qms-app-design.md`). That design
 
 ## 1. In short
 
-- Your brief has 26 requirements. In the application, **19 are partly there and 7 are missing**. None is fully complete. The 7: PQP maker, QSP maker, ITP maker, project plans and KPIs, new project set-up, daily welding, newsletter.
+- Your brief has 26 requirements. In the application, **18 are partly there, 7 are missing and 1 (ASME) is for later**. None is fully complete. The 7: PQP maker, QSP maker, ITP maker, project plans and KPIs, new project set-up, daily welding, newsletter.
 - The application is strong in **registers and dashboards**. It is weak in **workflow** (who does the next step, by when) and in **links** (most links between records are typed text).
 - Many fixed formats already exist in practice. Approved PQPs share one index, most QSPs share one index, and the MRM has a fixed agenda. The makers can start from these.
 - I recommend one platform with **two tracks** (Corporate QMS and Project), **one PDCA rule** and **real links** between records.
