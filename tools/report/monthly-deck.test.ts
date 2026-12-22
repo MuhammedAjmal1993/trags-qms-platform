@@ -57,3 +57,9 @@ test('every editable text is a field of the master', () => { const d = deck(full
 test('the watch-point names only sites above the year-to-date rate', () => { const w = T(deck(full), 'weld.watch'); assert.match(w, /Site G \(2\/29\)/); assert.ok(!/Fab/.test(w)); });
 test('each slide has speaker notes with its register and the cut-off', () => { const d = deck(full); for (let n = 1; n <= 10; n++) assert.match(d.fill.notes[n], /06 Dec 2026/); assert.match(d.fill.notes[7], /October 2026/); });
 test('decimals from Excel are rounded', () => assert.equal(T(deck({ WRR: [{ m: '2026-11', site: 'A', joints: 10, inch: 5802.7999, rt: 841.9996, acc: 836.9996, films: 1, rej: 0, circ: 1, rep: 0 }] }), 'weld.rt'), '842'));
+test('activities held without being in the plan of the month are named, so the counts can be followed', () => {
+  const trn = (plan: string, held?: string) => row({ plan_date: plan, actual_date: held, participants: 5, process: 'HR', subject: 'Topic' });
+  const d = deck({ TRN: [trn('2026-08-15', '2026-11-21'), trn('2026-09-15', '2026-11-21'), trn('2026-11-01', '2026-11-01'), trn('2026-11-30')], AUD: [row({ sub_category: 'Audit', plan_date: '2026-10-05', actual_date: '2026-11-04', report_no: 'A-1' }), row({ sub_category: 'Audit', plan_date: '2026-11-20', report_no: 'A-2' })] });
+  assert.equal(T(d, 'training.held'), '3 / 2'); assert.equal(T(d, 'training.held.sub'), '2 extra · 1 carried to Dec'); assert.equal(T(d, 'audits.completion.sub'), '1 extra · 1 deferred to Dec');
+  const all = deck({ TRN: [trn('2026-08-15', '2026-11-21'), trn('2026-11-01', '2026-11-01')] }); assert.equal(T(all, 'training.held.sub'), 'All planned sessions held · 1 extra');
+});

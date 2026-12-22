@@ -59,7 +59,10 @@ export function monthlyDeck(report: MonthlyReport, edits: Record<string, string>
   const mix = (p: string) => dots([`${N(`audits.surveillance.${p}`)} surveillance`, `${N(`audits.audit.${p}`)} audit`, `${N(`audits.qwa.${p}`)} QWA`, N(`audits.other.${p}`) > 0 && `${N(`audits.other.${p}`)} other`]);
   text['audits.planned'] = n0(F('audits.planned')); text['audits.planned.sub'] = mix('planned'); text['audits.conducted'] = n0(F('audits.conducted')); text['audits.conducted.sub'] = mix('conducted');
   const waiting = N('audits.pending');
-  text['audits.completion'] = pct(F('audits.completion')); text['audits.completion.sub'] = waiting ? `${plural(waiting, 'activity', 'activities')} deferred to ${next}` : N('audits.planned') ? 'All planned activities held' : 'No activity planned';
+  // Held in the month without being in its plan: named, or "8 / 10" next to "5 carried" looks like a mistake.
+  const extra = (area: 'audits' | 'training') => { const plan = new Set(report.figures[`${area}.planned`]?.ids), held = report.figures[`${area}.${area === 'audits' ? 'conducted' : 'held'}`]?.ids ?? []; return held.filter((i) => !plan.has(i)).length; };
+  const planText = (area: 'audits' | 'training', left: number, one: string, more: string, verb: string) => { const x = extra(area); if (left) return x ? `${x} extra · ${left} ${verb} to ${next}` : `${plural(left, one, more)} ${verb} to ${next}`; return N(`${area}.planned`) ? dots([`All planned ${more} held`, x > 0 && `${x} extra`]) : `No ${one} planned`; };
+  text['audits.completion'] = pct(F('audits.completion')); text['audits.completion.sub'] = planText('audits', waiting, 'activity', 'activities', 'deferred');
   const [au, ...sources] = lists.sources;
   text['audits.findings'] = n0(au.value); text['audits.findings.sub'] = kinds(au.parts!);
   text['auditmix.total'] = n0(au.value); donuts.auditmix = [au.parts![1], au.parts![2], au.parts![0]];
@@ -88,7 +91,7 @@ export function monthlyDeck(report: MonthlyReport, edits: Record<string, string>
   // ---- 5: training ----
   const sessions = N('training.held'), later = N('training.pending');
   text['title.training'] = `Training Delivered in ${monthName}`;
-  text['training.held'] = `${sessions} / ${N('training.planned')}`; text['training.held.sub'] = later ? `${plural(later, 'session')} carried to ${next}` : N('training.planned') ? 'All planned sessions held' : 'No session planned';
+  text['training.held'] = `${sessions} / ${N('training.planned')}`; text['training.held.sub'] = planText('training', later, 'session', 'sessions', 'carried');
   text['training.people'] = n0(F('training.people')); text['training.people.sub'] = sessions ? `Avg ${n1(F('training.average'))} per session` : `No session in ${mon}`;
   text['training.delivered'] = pct(F('training.delivered'), 0); text['training.delivered.sub'] = !sessions ? `No session in ${mon}` : N('training.recorded') === sessions ? `All ${plural(sessions, 'session')} completed` : `${N('training.recorded')} of ${sessions} marked conducted`;
   text['training.functions'] = n0(F('training.functions')); text['training.functions.sub'] = lists.departments.map((d) => d.label).join(' · ') || 'None';
