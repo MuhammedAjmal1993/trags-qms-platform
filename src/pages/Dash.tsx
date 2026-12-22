@@ -35,7 +35,7 @@ export function bootDash(): Promise<void> {
       put(NEWS, (p.news || []).map((n: any) => [n.title, n.date, n.category, n.location, n.summary]));
       put(PHOTOS, (p.photos || []).filter((x: any) => !NOT_IN_GALLERY.has(x.id) && x.type !== 'Infographic').map((x: any) => [x.id, x.caption, x.type]));
     }
-    await script('app'); await script('pages');
+    await script('app'); await script('pages'); await script('analysis');
   })().catch((e) => { boot = null; throw e; });
   return boot;
 }

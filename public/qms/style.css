@@ -505,3 +505,20 @@ h4.mini{font:800 13px var(--h);color:#14254d;margin:0 0 6px}
 .slr,.lnk{border:0;background:none;color:#be123c;font-weight:700;font-size:13px;padding:6px 8px}.lnk{padding:0;color:#1565d8}
 .chipsx{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}.chipsx button{border:0;border-radius:99px;padding:5px 11px;font-size:12.5px;background:color-mix(in srgb,var(--c) 10%,#fff);color:var(--c)}
 @media (max-width:900px){.frow.sl{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.frow.sl:has(.slpop){overflow:visible;flex-wrap:wrap}.slb{white-space:nowrap}.slpop{position:fixed;left:14px;right:14px;bottom:14px;top:auto;width:auto;z-index:120}.yrs{overflow-x:auto;max-width:100%}}
+
+/* analysis */
+.ent{border:0;background:none;padding:0;font:inherit;font-weight:700;color:#1747a6;text-align:left;cursor:pointer}.ent:hover{text-decoration:underline}text.ent{cursor:pointer}g.ent{cursor:pointer}
+.sbl{display:block;color:#7a89a8;font-size:12px}.dl.up{color:#be123c;font-weight:700}.dl.dn{color:#15803d;font-weight:700}
+.obsl{list-style:none;margin:0;padding:0;display:grid;gap:9px}.obsl li{padding:10px 12px 10px 38px;border-radius:12px;position:relative;font-size:14px;line-height:1.45;background:#fef2f2}.obsl.pos li{background:#f0fdf4}
+.obsl li:before{content:'!';position:absolute;left:11px;top:10px;width:18px;height:18px;border-radius:50%;background:#dc2626;color:#fff;font:800 12px/18px var(--f);text-align:center}.obsl.pos li:before{content:'✓';background:#16a34a}
+.fcs{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}.fc{border:1px solid color-mix(in srgb,var(--c) 30%,#fff);background:color-mix(in srgb,var(--c) 5%,#fff);border-radius:16px;padding:14px}
+.fc h4{margin:9px 0 4px;font-size:15.5px}.fc p{margin:0;color:#4a5d82;font-size:13px;min-height:36px}.fh{display:flex;justify-content:space-between;align-items:center}.fh b{font:800 22px var(--h);color:var(--c)}
+.fb{height:6px;border-radius:9px;background:#fff;margin-top:10px;overflow:hidden}.fb i{display:block;height:100%;background:var(--c);border-radius:9px}
+.pickd .seg{flex-wrap:wrap}
+#view{min-height:calc(100vh - 66px)}
+
+:root{background:var(--bg)}
+.hh .tabs{overflow-x:auto;scrollbar-width:none}.hh .tabs a{white-space:nowrap;flex:none}
+
+.fbar.pickd{position:static}
+.donut .leg>span{align-items:center}.donut .leg>span>span{flex:1;min-width:0;justify-content:flex-start;text-align:left}

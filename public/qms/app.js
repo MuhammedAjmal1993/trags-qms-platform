@@ -54,13 +54,13 @@ const N=v=>(v==null||isNaN(v))?'–':Math.round(v).toLocaleString('en-US');
 const PC=(v,d)=>v==null||isNaN(v)?'–':(v*100).toFixed(d??(v<.1?2:v<1?1:0))+'%';
 const sum=(a,f)=>a.reduce((s,x)=>s+(+f(x)||0),0);
 const grp=(a,kf,vf=()=>1)=>{const m=new Map;a.forEach(x=>{const k=kf(x);if(k==null)return;m.set(k,(m.get(k)||0)+vf(x))});return [...m].map(([n,v])=>({n,v})).sort((a,b)=>b.v-a.v)};
-const nice=v=>{if(v<=0)return 1;const e=10**Math.floor(Math.log10(v)),f=v/e;return (f<=1?1:f<=2?2:f<=2.5?2.5:f<=5?5:10)*e};
+const nice=v=>{if(v<=1)return v>.5?1:v;const p=10**Math.floor(Math.log10(v/4));for(const m of [1,1.25,1.5,2,2.5,3,4,5,6,8,10,20,25,50])if(m*p*4>=v&&(p>=1||Number.isInteger(m*p)))return m*p*4;return Math.ceil(v/4)*4};
 const trunc=(s,n)=>{s=String(s??'');return s.length>n?s.slice(0,n-1)+'…':s};
 const PAL=['#4f46e5','#f97316','#10b981','#ec4899','#0ea5e9','#a855f7','#f59e0b','#ef4444','#14b8a6','#6366f1','#84cc16','#06b6d4'];
 
 /* ---------- filters: year tabs, month and the slicers of the Data Studio report ---------- */
 const F={y:CUR,m:0,x:{}};
-const PSRCS={'home':'HOME','audit/plan':'AUD','audit/findings':'FND','audit/five':'FND','audit/dispo':'FND','audit/lessons':'LLR','insp/rfi':'RFI','insp/nfi':'NFI','insp/weld':'WRR','insp/card':'WRRW','cust':'CFB','people/training':'TRN','culture/welder':'AWD','wo':'WO'};
+const PSRCS={'home':'HOME','audit/plan':'AUD','audit/findings':'FND','audit/five':'FND','audit/dispo':'FND','audit/lessons':'LLR','insp/rfi':'RFI','insp/nfi':'NFI','insp/weld':'WRR','insp/card':'WRRW','cust':'CFB','people/training':'TRN','culture/welder':'AWD','wo':'WO','insights':'ANA'};
 let PSRC='HOME';
 // Filters that mean the same on every dashboard stay on when another dashboard opens; the others are dropped.
 const SHARED=['e','c','w','cl','p','loc','sc'];
@@ -75,14 +75,15 @@ const SLC={
  WRR:['st','wt','w','cl'],WRRW:['st','id','nm'],
  TRN:['e','c','sc','p','loc','rs','by','w','st'],CFB:['e','c','sc','p','cl','w','s'],
  LLR:['t','p','k','s'],AWD:['pj','c','s','w'],WO:['cl','e','c','p','loc','w'],
+ ANA:['e','c','cl','w','p','loc','pj','sc','T','k','rec','act'],
 };
 const DNAME={'WRR.st':'Site / location','WRRW.st':'Site / location','RFI.p':'Discipline','RFI.s':'RFI status','NFI.sc':'Inspection status','NFI.s':'NFI status','AWD.pj':'Project / site','AWD.c':'Award'};
 const dimName=(src,k)=>DNAME[src+'.'+k]||DIM[k]||k;
 const xon=()=>Object.entries(F.x).filter(([,v])=>v&&v.length);
 // A slicer applies to every register that has the field; registers without it are not cut.
-const pass=(r,skip)=>xon().every(([k,v])=>k===skip||!(k in r)||(r._o&&r._r!==PSRC&&r._o.includes(k))||v.includes(String(r[k]||'(blank)')));
+const pass=(r,skip)=>xon().every(([k,v])=>k===skip||!(k in r)||(r._o&&r._r!==PSRC&&!(PSRC==='ANA'&&r._r==='FND')&&r._o.includes(k))||v.includes(String(r[k]||'(blank)')));
 function flt(a,o={}){return a.filter(r=>(o.noY||F.y==='All'||r.y===F.y)&&(!F.m||o.noY||o.noM||r.m===F.m)&&pass(r))}
-const SRC=src=>src==='HOME'||src==='WO'?[D.FND,D.AUD]:[D[src]];
+const SRC=src=>src==='HOME'||src==='WO'||src==='ANA'?[D.FND,D.AUD]:[D[src]];
 let OPEN_SL=null,SL_Q='';
 function slcOpts(src,k,o){
   const m=new Map;
@@ -156,7 +157,7 @@ function colChart(o){
     S.forEach((s,j)=>{const v=s.v[i]||0;if(o.stack){const y1=y(acc+v),y0=y(acc);acc+=v;if(v)b+=`<g class="hv"><rect class="bar" style="animation-delay:${i*25}ms" x="${x0}" y="${y1}" width="${gw}" height="${Math.max(0,y0-y1)}" rx="${j===S.length-1?4:0}" fill="${s.c}" data-tip="${esc(c)} · ${esc(s.n)}: ${o.fmt?o.fmt(v):N(v)}"/></g>`}
       else{const bw=gw/S.length,x=x0+j*bw,yy=y(v);b+=`<g class="hv"><rect class="bar" style="animation-delay:${i*25+j*40}ms" x="${x+1}" y="${yy}" width="${Math.max(1,bw-2)}" height="${Math.max(0,y(0)-yy)}" rx="4" fill="${s.c}" data-tip="${esc(c)} · ${esc(s.n)}: ${o.fmt?o.fmt(v):N(v)}"/></g>${showV&&v?`<text class="vl dt" style="animation-delay:.6s" x="${x+bw/2}" y="${yy-5}" text-anchor="middle">${o.fmt?o.fmt(v):N(v)}</text>`:''}`}});
     if(o.stack&&showV&&acc)b+=`<text class="vl dt" style="animation-delay:.6s" x="${x0+gw/2}" y="${y(acc)-5}" text-anchor="middle">${N(acc)}</text>`;
-    const step=Math.ceil(cats.length/14);if(i%step===0)b+=`<text x="${x0+gw/2}" y="${H-10}" text-anchor="middle">${esc(trunc(c,10))}</text>`});
+    const step=Math.ceil(cats.length/14);if(i%step===0)b+=`<text x="${x0+gw/2}" y="${H-10}" text-anchor="middle">${esc(trunc(c,Math.max(3,Math.min(16,Math.floor(cw*step/6.6)))))}</text>`});
   let ln='';if(o.line){const lv=o.line.v,lm=o.line.max||Math.max(.0001,(o.line.tgt||0)*1.25,...lv.filter(v=>v!=null))*1.15,ly=v=>T+(H-T-B)*(1-v/lm);const pts=lv.map((v,i)=>v==null?null:[L+i*cw+cw/2,ly(v)]);
     ln=`<path class="ln" d="${smooth(pts.filter(Boolean))}" fill="none" stroke="${o.line.c}" stroke-width="2.6"/>`+pts.map((p,i)=>p?`<circle class="dt" style="animation-delay:${.8+i*.03}s" cx="${p[0]}" cy="${p[1]}" r="3.6" fill="#fff" stroke="${o.line.c}" stroke-width="2.2" data-tip="${esc(cats[i])} · ${esc(o.line.n)}: ${o.line.fmt(lv[i])}"/>`:'').join('')+`<text x="${W-R+6}" y="${T+4}" style="fill:${o.line.c}">${o.line.fmt(lm)}</text><text x="${W-R+6}" y="${H-B}" style="fill:${o.line.c}">0</text>`;
     if(o.line.tgt!=null){const ty=ly(o.line.tgt);ln+=`<line x1="${L}" x2="${W-R}" y1="${ty}" y2="${ty}" stroke="${o.line.c}" stroke-dasharray="5 5" opacity=".6"/><text x="${W-R-4}" y="${ty-5}" text-anchor="end" style="fill:${o.line.c}">target ${o.line.fmt(o.line.tgt)}</text>`}}
@@ -183,7 +184,7 @@ function donut(parts,o={}){
 function hbar(rs,o={}){
   rs=rs.slice(0,o.max||12);const W=o.w||640,rh=o.rh||26,L=o.lw||200,lc=Math.floor((L-12)/6.6),H=rs.length*rh+6;const keys=o.keys;
   const mx=Math.max(1,...rs.map(r=>keys?sum(r.parts,x=>x):r.v));let s='';
-  rs.forEach((r,i)=>{const y=i*rh+4;s+=`<text x="${L-8}" y="${y+rh/2+1}" text-anchor="end" dominant-baseline="middle" style="fill:#33476f" data-tip="${esc(r.n)}">${esc(trunc(r.n,lc))}</text><rect x="${L}" y="${y+4}" width="${W-L-60}" height="${rh-10}" rx="6" fill="#f1f4fa"/>`;
+  rs.forEach((r,i)=>{const y=i*rh+4;s+=`<text x="${L-8}" y="${y+rh/2+1}" text-anchor="end" dominant-baseline="middle" style="fill:#33476f"${o.xs?` class="ent" data-xs="${o.xs}" data-v="${esc(r.n)}"`:''} data-tip="${esc(r.n)}">${esc(trunc(r.n,lc))}</text><rect x="${L}" y="${y+4}" width="${W-L-60}" height="${rh-10}" rx="6" fill="#f1f4fa"/>`;
     if(keys){let x=L;r.parts.forEach((v,j)=>{const w=v/mx*(W-L-60);if(w>0)s+=`<rect class="hbar" style="animation-delay:${i*30}ms" x="${x}" y="${y+4}" width="${w}" height="${rh-10}" fill="${keys[j].c}" data-tip="${esc(r.n)} · ${esc(keys[j].n)}: ${N(v)}"/>`;x+=w});s+=`<text class="vl" x="${x+6}" y="${y+rh/2+1}" dominant-baseline="middle">${N(sum(r.parts,x=>x))}</text>`}
     else{const w=r.v/mx*(W-L-60),c=r.c||o.c||'#1565d8';s+=`<rect class="hbar" style="animation-delay:${i*30}ms" x="${L}" y="${y+4}" width="${Math.max(2,w)}" height="${rh-10}" rx="6" fill="${c}" data-tip="${esc(r.n)}: ${o.fmt?o.fmt(r.v):N(r.v)}${r.tip?' · '+esc(r.tip):''}"/><text class="vl" x="${L+w+6}" y="${y+rh/2+1}" dominant-baseline="middle">${o.fmt?o.fmt(r.v):N(r.v)}</text>`}});
   return `<svg class="ch" viewBox="0 0 ${W} ${H}">${s}</svg>${keys?legend(keys):''}`;
@@ -221,7 +222,7 @@ const toast=t=>{let e=$('#toast');if(!e){e=document.createElement('div');e.id='t
 const HUBS=QMENU.HUBS,NAV=QMENU.NAV;
 const lighten=c=>QMENU.TINT[c]||c;
 const canM=m=>{const p=(window.QUSER||{}).permissions;return !m||!p||!!(p[m]&&p[m].includes('view'))};
-function hubHead(hub,tab){const h=HUBS[hub];return `<div class="hh" style="--g:${h.g};--c:${h.c}"><div class="row1"><div class="ico">${ic(h.i)}</div><div><div class="crumb">TRAGS QA/QC · ${esc(h.t)}</div><h1>${esc(tab&&h.tabs?h.tabs.find(t=>t[0]===tab)[1]:h.t)}</h1><p>${esc(h.d)}</p></div></div>${h.tabs?`<nav class="tabs">${h.tabs.map(t=>`<a href="/app/${hub}/${t[0]}" class="${t[0]===tab?'on':''}">${ic(t[2])}${esc(t[1])}</a>`).join('')}</nav>`:'<div style="height:22px"></div>'}</div>`}
+function hubHead(hub,tab){const h=HUBS[hub];return `<div class="hh" style="--g:${h.g};--c:${h.c}"><div class="row1"><div class="ico">${ic(h.i)}</div><div><div class="crumb">TRAGS QA/QC · ${esc(h.t)}</div><h1>${esc(tab&&h.tabs?h.tabs.find(t=>t[0]===tab)[1]:h.t)}</h1><p>${esc(h.d)}</p></div></div>${h.tabs?`<nav class="tabs">${h.tabs.map(t=>`<a href="/app/${hub}/${t[0]}" class="${t[0]===tab?'on':''}">${ic(t[2])}${esc(t[1])}</a>`).join('')}${(h.pages||[]).filter(p=>!p[1].startsWith('/app/')).map(p=>`<a href="${p[1]}">${ic(p[2])}${esc(p[0])}</a>`).join('')}</nav>`:'<div style="height:22px"></div>'}</div>`}
 let CUR_ROUTE=['home'];
 function render(quiet){
   const [hub,tab,arg]=CUR_ROUTE;const h=HUBS[hub];const view=$('#view');KI=0;
