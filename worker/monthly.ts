@@ -1,11 +1,11 @@
 // Monthly QA/QC Report: reads the records it needs and calculates the figures (shared/monthly.ts).
 import { type Env, HttpError } from './lib';
 import { bumpVersion } from './cache';
+import { today } from '../shared/logic';
 import { addMonths, monthlyReport, type MonthlyInput, type MonthlyReport } from '../shared/monthly';
 
 export const REPORT_REGISTERS = ['AUD', 'FND', 'TRN', 'NFI', 'RFI', 'WRR', 'CFB', 'AWD', 'LLR'] as const;
-/** Today's date in Qatar (UTC+3, no summer time). */
-export const today = (now = new Date()) => new Date(now.getTime() + 3 * 3600000).toISOString().slice(0, 10);
+export { today };
 
 export function checkMonth(m: string): string {
   if (!/^20\d\d-(0[1-9]|1[0-2])$/.test(m)) throw new HttpError(400, 'Choose a month, for example 2026-11.');

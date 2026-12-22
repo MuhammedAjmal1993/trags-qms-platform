@@ -175,7 +175,7 @@ Third test: for 40 invented rows over all registers and every value above, `SELE
 | AUD | no actual date, plan date from today | PLAN | Planned date |
 | AUD | no actual date, plan date before today | DO | Audit is overdue |
 | AUD | `ncr_status` or `obs_status` is Open, or holds a number above 0 followed by Open | ACT | Findings still open |
-| AUD | otherwise | CHECK | Close the audit |
+| AUD | otherwise (as in the approved preview: the register ends most audits with Conducted) | DONE | |
 | TRN | no actual date | PLAN, or DO when overdue | Planned date / Training is overdue |
 | TRN | actual date, no evaluation and no feedback % | CHECK | Effectiveness check |
 | TRN | otherwise | DONE | |

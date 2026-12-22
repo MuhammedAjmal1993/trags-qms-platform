@@ -2,6 +2,7 @@
 // observations", "audits in March") is read by rules, answered by SQL over the register itself, and written out here:
 // the numbers never pass through the language model, so they are the same as on the register page (same year default,
 // same open / overdue rules as src/pages/RegisterPage.tsx). The model is used only for analysis on top of these facts.
+import { FINISHED_BEFORE } from '../shared/sqlrules';
 import { type Env, type SessionUser, can } from './lib';
 import { MODULE_OF_REGISTER, REGISTERS } from '../shared/registers';
 import type { Hit } from './search';
@@ -16,6 +17,8 @@ export interface Spec {
 
 const DONE = "('closed','cancelled','completed','conducted','done','verified','implemented','approved','accepted','held','minutes issued','awc','inactive','expired','cancel','signed')";
 const PAST = new Set(['FND', 'AUD', 'TRN']);              // records of a finished year count as closed / completed
+/** First year that is not finished: the current one; findings stay open from 2026 on until they are closed. */
+const openFrom = (reg: string, year: string | number) => (reg === 'FND' && String(year) > FINISHED_BEFORE.slice(0, 4) ? FINISHED_BEFORE.slice(0, 4) : String(year));
 const NOYEAR = new Set(['CRT', 'WLD', 'RSK', 'OPP', 'LLR', 'PCR', 'PPL', 'TLB', 'WQT', 'POR', 'SIP', 'DOS', 'CAI', 'SIN', 'KPR']); // short lists: every year unless one is named
 const D = 'COALESCE(plan_date, actual_date, close_date)';
 const J = (k: string) => `json_extract(data,'$.${k}')`;
@@ -185,7 +188,7 @@ const stem = (w: string) => (w.length > 4 && w.endsWith('s') && !w.endsWith('ss'
 
 function whereOf(s: Spec, today: string, skip: { year?: boolean; status?: boolean } = {}): { sql: string; args: unknown[] } {
   const Y = today.slice(0, 4), w = ['register = ?', 'deleted = 0'], a: unknown[] = [s.reg];
-  const st = "LOWER(TRIM(COALESCE(status,'')))", past = PAST.has(s.reg) ? ` OR substr(${D},1,4) < '${Y}'` : '';
+  const st = "LOWER(TRIM(COALESCE(status,'')))", past = PAST.has(s.reg) ? ` OR substr(${D},1,4) < '${openFrom(s.reg, Y)}'` : '';
   const did = s.reg === 'AUD' || s.reg === 'TRN' ? ' OR actual_date IS NOT NULL' : '';
   const closed = `(${st} IN ${DONE}${did}${past})`;
   if (s.type) { w.push('UPPER(finding_type) = ?'); a.push(s.type); }
@@ -226,7 +229,7 @@ const COLS = (reg: string) => `id, register, uid, won, client, status, report_no
 function toHit(r: any, today: string): Hit {
   r = Object.fromEntries(Object.entries(r).map(([k, v]) => [k, typeof v === 'string' && /^\s*(n\/?a|nil|-+)\s*$/i.test(v) ? null : v]));
   const text = String(r.text || '').replace(/\s+/g, ' ').trim(), date = r.plan_date || r.actual_date;
-  const past = PAST.has(r.register) && String(date || '') < `${today.slice(0, 4)}-01-01`;
+  const past = PAST.has(r.register) && String(date || '') < `${openFrom(r.register, today.slice(0, 4))}-01-01`;
   const title = r.register === 'FND' ? [r.finding_type, r.uid].filter(Boolean).join(' ') + (r.fno && r.fno !== r.uid ? ` · ${r.fno}` : '') : ['CRT', 'AWD', 'WLD', 'WQT'].includes(r.register) ? [text, r.report_no].filter(Boolean).join(' · ') : [r.report_no || r.uid, r.register === 'AUD' ? r.process : ''].filter(Boolean).join(' · ') || text.slice(0, 60) || `Record ${r.id}`;
   const age = r.register === 'FND' && !past && /open/i.test(r.status || '') && r.plan_date ? `open ${Math.max(0, Math.round((Date.parse(today) - Date.parse(r.plan_date)) / 86400000))} days` : past ? (r.register === 'FND' ? 'Closed' : 'Completed') : r.status || (['AUD', 'TRN'].includes(r.register) ? (r.actual_date ? 'Conducted' : 'Planned') : 'no status recorded');
   const due = (r.register === 'CRT' || r.register === 'WQT') && r.due_date ? `expires ${nice(r.due_date)}` : '';
@@ -272,7 +275,7 @@ async function workOrder(env: Env, user: SessionUser, s: Spec, today: string): P
   const regs = Object.keys(NOUN).filter((r) => MODULE_OF_REGISTER[r] && can(user, MODULE_OF_REGISTER[r], 'view'));
   if (!regs.length) return null;
   const st = "LOWER(TRIM(COALESCE(status,'')))", in_ = regs.map(() => '?').join(',');
-  const open = `NOT (${st} IN ${DONE} OR ${st}='rejected' OR (register IN ('AUD','TRN') AND actual_date IS NOT NULL) OR (register IN ('FND','AUD','TRN') AND substr(${D},1,4) < '${today.slice(0, 4)}'))`;
+  const open = `NOT (${st} IN ${DONE} OR ${st}='rejected' OR (register IN ('AUD','TRN') AND actual_date IS NOT NULL) OR (register IN ('AUD','TRN') AND substr(${D},1,4) < '${today.slice(0, 4)}') OR (register = 'FND' AND substr(${D},1,4) < '${openFrom('FND', today.slice(0, 4))}'))`;
   const [g, f] = await env.DB.batch([
     env.DB.prepare(`SELECT register, finding_type, COUNT(*) AS n, SUM(${open}) AS o, MAX(client) AS client, SUM(num1) AS films, SUM(num2) AS rej, SUM(${st}='rejected') AS rjc FROM records WHERE won = ? AND deleted = 0 AND register IN (${in_}) GROUP BY register, CASE WHEN register='FND' THEN finding_type END`).bind(s.won, ...regs),
     env.DB.prepare(`SELECT ${COLS('FND')} FROM records WHERE won = ? AND deleted = 0 AND register = 'FND' AND ${open} ORDER BY plan_date DESC LIMIT 30`).bind(s.won),
@@ -358,12 +361,12 @@ export async function exactAnswer(env: Env, user: SessionUser, questions: string
   const { sql, args } = whereOf(s, now), all = whereOf(s, now, { status: true });
   const order = expiring ? 'due_date ASC' : s.status === 'overdue' ? `${D} ASC` : `${D} DESC, id DESC`;
   const dims = s.analysis && !s.dim ? ['process', 'location', 'issue', 'cause'].filter((d) => DIMS[d].cols[s.reg]) : s.dim && DIMS[s.dim].cols[s.reg] ? [s.dim] : [];
-  const cl = `(LOWER(TRIM(COALESCE(status,''))) IN ${DONE}${s.reg === 'AUD' || s.reg === 'TRN' ? ' OR actual_date IS NOT NULL' : ''}${PAST.has(s.reg) ? ` OR substr(${D},1,4) < '${Y}'` : ''})`;
+  const cl = `(LOWER(TRIM(COALESCE(status,''))) IN ${DONE}${s.reg === 'AUD' || s.reg === 'TRN' ? ' OR actual_date IS NOT NULL' : ''}${PAST.has(s.reg) ? ` OR substr(${D},1,4) < '${openFrom(s.reg, Y)}'` : ''})`;
   const res = await env.DB.batch<any>([
     env.DB.prepare(`SELECT COUNT(*) AS n, SUM(num1) AS s1, SUM(num2) AS s2 FROM records WHERE ${sql}`).bind(...args),
     env.DB.prepare(`SELECT ${COLS(s.reg)} FROM records WHERE ${sql} ORDER BY ${order} LIMIT 30`).bind(...args),
     env.DB.prepare(`SELECT UPPER(COALESCE(ext_int,'')) AS e, ${s.reg === 'FND' ? 'finding_type' : s.reg === 'CFB' || s.reg === 'AUD' ? 'sub_category' : "''"} AS t, substr(${D},1,4) AS y, COUNT(*) AS n FROM records WHERE ${sql} GROUP BY 1,2,3`).bind(...args),
-    env.DB.prepare(`SELECT CASE WHEN ${PAST.has(s.reg) ? `substr(${D},1,4) < '${Y}'` : '0'} THEN '${s.reg === 'FND' ? 'Closed' : 'Completed'}' ELSE COALESCE(NULLIF(TRIM(status),''),'No status') END AS st, COUNT(*) AS n, SUM(${cl}) AS c, SUM(plan_date <= ?) AS due, SUM(${cl} AND plan_date <= ?) AS duec FROM records WHERE ${all.sql} GROUP BY 1 ORDER BY 2 DESC`).bind(now, now, ...all.args),
+    env.DB.prepare(`SELECT CASE WHEN ${PAST.has(s.reg) ? `substr(${D},1,4) < '${openFrom(s.reg, Y)}'` : '0'} THEN '${s.reg === 'FND' ? 'Closed' : 'Completed'}' ELSE COALESCE(NULLIF(TRIM(status),''),'No status') END AS st, COUNT(*) AS n, SUM(${cl}) AS c, SUM(plan_date <= ?) AS due, SUM(${cl} AND plan_date <= ?) AS duec FROM records WHERE ${all.sql} GROUP BY 1 ORDER BY 2 DESC`).bind(now, now, ...all.args),
     ...dims.map((d) => env.DB.prepare(`SELECT ${DIMS[d].cols[s.reg]} AS k, COUNT(*) AS n, SUM(NOT ${cl}) AS o, SUM(finding_type='NCR') AS ncr FROM records WHERE ${sql} GROUP BY 1`).bind(...args)),
   ]);
   let total = Number(res[0].results[0]?.n || 0);

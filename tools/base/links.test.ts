@@ -16,7 +16,7 @@ test('a link made on one record shows on both, with its own wording', async () =
   const p = await t.call('POST', '/api/links', { from: f, to: r, kind: 'risk', note: ' seen on site ' }); assert.equal(p.status, 200, p.body.error);
   const a = await t.links(f), b = await t.links(r);
   assert.deepEqual([a.to[0].label, a.to[0].record.id, a.to[0].record.no, a.to[0].note, a.from.length], ['Risk', r, '001-03-26', 'seen on site', 0]);
-  assert.deepEqual([b.from[0].label, b.from[0].record.id, b.from[0].record.no, b.from[0].record.text, b.to.length], ['Risk seen from', f, 'OBS-1', 'Text of OBS-1', 0]);
+  assert.deepEqual([b.from[0].label, b.from[0].record.id, b.from[0].record.no, b.from[0].record.text, b.to.length], ['Risk seen from', f, 'R-1 / OBS-1', 'Text of OBS-1', 0]);
   assert.equal((t.raw.prepare("SELECT COUNT(*) AS n FROM audit_log WHERE action = 'link.add'").get() as any).n, 1);
   assert.equal((await t.call('DELETE', `/api/links/${p.body.id}`)).status, 200); assert.equal((await t.links(f)).to.length, 0); assert.equal((await t.call('DELETE', `/api/links/${p.body.id}`)).status, 404);
 });

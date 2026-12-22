@@ -74,11 +74,12 @@ class Query {
   async all() { return (await this.p.run([this]))[0]; }
   async first(col?: string) { const r = (await this.all()).results[0]; return r === undefined ? null : col === undefined ? r : r[col] ?? null; }
 }
-/** Overdue, due soon and "this year" change with the date, so a stored answer is good for one day (UTC, as in the queries). */
-const dayNo = () => Math.floor(Date.now() / 86_400_000);
+/** Overdue, due soon and "this year" change with the date, so a stored answer is good for one day. Some queries use the day in Qatar and
+ *  some the UTC day, so the number goes up at both midnights. */
+const dayNo = () => Math.floor(Date.now() / 86_400_000) + Math.floor((Date.now() + 3 * 3_600_000) / 86_400_000);
 
 // Bump CODE_VERSION whenever the shape of a cached response changes, so old entries are not served.
-const CODE_VERSION = 'r13';
+const CODE_VERSION = 'r14';
 /** parts: keep the answer of every query separately (build must use the env it is given, and only read).
  *  registers: the whole answer depends on these registers only. */
 export async function cached(env: Env, key0: string, build: (env: Env) => Promise<string>, opts: { parts?: boolean; registers?: string[] } = {}): Promise<Response> {

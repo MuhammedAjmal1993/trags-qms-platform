@@ -75,12 +75,12 @@ export default function Home() {
 
       <div className="section-title" style={{ marginTop: 6 }}><h2><Clock4 size={17} color="#e11d48" /> Pending and overdue (current year)</h2></div>
       <div className="sc-row stagger">
-        <Stat tone={P.audits.length ? 'red' : 'green'} pulse={!!P.audits.length} n={<CountUp value={P.audits.length} />} t="Audits overdue" d="Planned date passed, not conducted" icon={bg(ClipboardX)} onClick={go('/r/AUD')} />
+        <Stat tone={d.overdue.audit ? 'red' : 'green'} pulse={!!d.overdue.audit} n={<CountUp value={d.overdue.audit} />} t="Audits overdue" d="Planned date passed, not conducted" icon={bg(ClipboardX)} onClick={go('/r/AUD')} />
         <Stat tone={P.findings?.ncr ? 'amber' : 'green'} n={<CountUp value={P.findings?.n ?? 0} />} t="Open findings" d={`${P.findings?.ncr ?? 0} NCR open`} icon={bg(AlertTriangle)} onClick={go('/disposition')} />
-        <Stat tone={P.findings?.over90 ? 'red' : 'green'} pulse={!!P.findings?.over90} n={<CountUp value={P.findings?.over90 ?? 0} />} t="Findings over 90 days" d="CA implementation limit" icon={bg(Clock4)} onClick={go('/disposition')} />
+        <Stat tone={d.overdue.finding ? 'red' : 'green'} pulse={!!d.overdue.finding} n={<CountUp value={d.overdue.finding} />} t="Findings overdue" d="90 days or target date passed" icon={bg(Clock4)} onClick={go('/disposition')} />
         {can('findings') && <Stat tone={d.review ? 'violet' : 'grey'} pulse={!!d.review} n={<CountUp value={d.review || 0} />} t="Raised, awaiting review" d="Quick-form submissions" icon={bg(Inbox)} onClick={go('/review')} />}
-        <Stat tone={P.trainingsCount ? 'amber' : 'green'} n={<CountUp value={P.trainingsCount} />} t="Trainings pending" d="Planned date reached" icon={bg(GraduationCap)} onClick={go('/r/TRN')} />
-        <Stat tone={P.mrmActions.length ? 'red' : 'green'} n={<CountUp value={P.mrmActions.length} />} t="MRM actions overdue" d="Past due date" icon={bg(ListChecks)} onClick={go('/r/MRA')} />
+        <Stat tone={P.trainingsCount ? 'amber' : 'green'} n={<CountUp value={P.trainingsCount} />} t="Trainings overdue" d="Planned date passed" icon={bg(GraduationCap)} onClick={go('/r/TRN')} />
+        <Stat tone={d.overdue.mrm ? 'red' : 'green'} n={<CountUp value={d.overdue.mrm} />} t="MRM actions overdue" d="Past due date" icon={bg(ListChecks)} onClick={go('/r/MRA')} />
         <Stat tone={expired ? 'red' : d.upcoming.expiries.length ? 'amber' : 'teal'} n={<CountUp value={d.upcoming.expiries.length} />} t="Certificates expiring" d={expired ? `${expired} already expired` : 'Within 120 days'} icon={bg(Award)} onClick={go('/documents?tab=cert')} />
       </div>
 

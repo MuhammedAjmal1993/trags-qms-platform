@@ -1,5 +1,7 @@
 import { workOrders } from '../workorders';
 import { Hono } from 'hono';
+import { ACTION_OPEN, AUDIT_OPEN, CLOSED, DONE, ENDED, FINDING_DUE, FINDING_OPEN, TRAINING_OPEN } from '../../shared/sqlrules';
+import { addDays, today as qatarDay } from '../../shared/logic';
 import { type AppEnv, type Env, HttpError, requirePerm, can } from '../lib';
 import { byParts, cached } from '../cache';
 import { buildSection, welderCard } from './sections';
@@ -23,11 +25,6 @@ function extra(f: Filt, args: unknown[]): string {
 async function q<T = any>(env: Env, sql: string, args: unknown[]): Promise<T[]> {
   return (await env.DB.prepare(sql).bind(...args).all<T>()).results;
 }
-// Records dated before the current year are treated as completed / closed (2020-2025 are finished years;
-// only the current year can show open or pending items). Stored data is not changed.
-const PAST = "(plan_date IS NOT NULL AND plan_date < strftime('%Y','now') || '-01-01')";
-const DONE = `(actual_date IS NOT NULL OR ${PAST})`;
-const CLOSED = `(LOWER(COALESCE(status,'')) IN ('closed','cancelled') OR ${PAST})`;
 
 export async function buildDashboard(env: Env, f: Filt) {
   const today = new Date().toISOString().slice(0, 10);
@@ -282,21 +279,18 @@ statRoutes.get('/monthly', async (c) => {
 
 // ---- Home: pending actions, upcoming items, project health ---------------------------
 statRoutes.get('/home', async (c) => cached(c.env, ck(c), async (env) => {
-  const today = new Date().toISOString().slice(0, 10);
-  const plus = (d: number) => new Date(Date.now() + d * 86400000).toISOString().slice(0, 10);
-  const minus = (d: number) => new Date(Date.now() - d * 86400000).toISOString().slice(0, 10);
-  const OPEN = `NOT (LOWER(COALESCE(status,'')) IN ('closed','cancelled','completed','done','verified','implemented','conducted','approved','awc','minutes issued','held')) AND NOT ${PAST}`;
+  const today = qatarDay(), plus = (d: number) => addDays(today, d), minus = (d: number) => addDays(today, -d);
   const S = (sql: string, ...a: unknown[]) => env.DB.prepare(sql).bind(...a);
   const res = await env.DB.batch([
-    S(`SELECT id, uid, won, client, sub_category, report_no, process, plan_date, status FROM records WHERE register='AUD' AND deleted=0 AND NOT ${DONE} AND plan_date < ? AND LOWER(COALESCE(status,'')) NOT IN ('cancelled','postponed') ORDER BY plan_date LIMIT 15`, today),
-    S(`SELECT COUNT(*) AS n, SUM(CASE WHEN UPPER(finding_type)='NCR' THEN 1 ELSE 0 END) AS ncr, SUM(CASE WHEN julianday(?) - julianday(plan_date) > 90 THEN 1 ELSE 0 END) AS over90 FROM records WHERE register='FND' AND deleted=0 AND NOT (${CLOSED})`, today),
+    S(`SELECT id, uid, won, client, sub_category, report_no, process, plan_date, status FROM records WHERE ${AUDIT_OPEN} AND plan_date < ? ORDER BY plan_date LIMIT 15`, today),
+    S(`SELECT COUNT(*) AS n, SUM(CASE WHEN UPPER(finding_type)='NCR' THEN 1 ELSE 0 END) AS ncr, SUM(CASE WHEN julianday(?) - julianday(plan_date) > 90 THEN 1 ELSE 0 END) AS over90, SUM(CASE WHEN ${FINDING_DUE} < ? THEN 1 ELSE 0 END) AS overdue FROM records WHERE ${FINDING_OPEN}`, today, today),
     S(`SELECT id, uid, report_no, json_extract(data,'$.finding_no') AS finding_no, finding_type, won, client, plan_date, CAST(julianday(?) - julianday(plan_date) AS INTEGER) AS age, json_extract(data,'$.actionee') AS actionee, json_extract(data,'$.ca_target') AS ca_target
-       FROM records WHERE register='FND' AND deleted=0 AND NOT (${CLOSED}) AND (julianday(?) - julianday(plan_date) > 90 OR (json_extract(data,'$.ca_target') IS NOT NULL AND json_extract(data,'$.ca_target') < ?)) ORDER BY plan_date LIMIT 15`, today, today, today),
-    S(`SELECT id, uid, won, plan_date, json_extract(data,'$.subject') AS subject, process FROM records WHERE register='TRN' AND deleted=0 AND NOT ${DONE} AND plan_date <= ? AND LOWER(COALESCE(status,'')) NOT IN ('cancelled') ORDER BY plan_date LIMIT 15`, today),
-    S(`SELECT COUNT(*) AS n FROM records WHERE register='TRN' AND deleted=0 AND NOT ${DONE} AND plan_date <= ? AND LOWER(COALESCE(status,'')) NOT IN ('cancelled')`, today),
-    S(`SELECT id, report_no, json_extract(data,'$.action') AS action, json_extract(data,'$.owner') AS owner, due_date FROM records WHERE register='MRA' AND deleted=0 AND ${OPEN} AND due_date < ? ORDER BY due_date LIMIT 10`, today),
+       FROM records WHERE ${FINDING_OPEN} AND ${FINDING_DUE} < ? ORDER BY plan_date LIMIT 15`, today, today),
+    S(`SELECT id, uid, won, plan_date, json_extract(data,'$.subject') AS subject, process FROM records WHERE ${TRAINING_OPEN} AND plan_date < ? ORDER BY plan_date LIMIT 15`, today),
+    S(`SELECT COUNT(*) AS n FROM records WHERE ${TRAINING_OPEN} AND plan_date < ?`, today),
+    S(`SELECT id, report_no, json_extract(data,'$.action') AS action, json_extract(data,'$.owner') AS owner, due_date FROM records WHERE ${ACTION_OPEN} AND due_date < ? ORDER BY due_date LIMIT 10`, today),
     S(`SELECT id, uid, won, client, sub_category, ext_int, report_no, process, plan_date, status FROM records WHERE register='AUD' AND deleted=0 AND NOT ${DONE} AND plan_date BETWEEN ? AND ? AND LOWER(COALESCE(status,'')) NOT IN ('cancelled') ORDER BY plan_date LIMIT 12`, today, plus(60)),
-    S(`SELECT id, register, report_no, json_extract(data,'$.title') AS title, json_extract(data,'$.type') AS type, plan_date FROM records WHERE register IN ('EVT','MRM') AND deleted=0 AND plan_date BETWEEN ? AND ? AND ${OPEN} ORDER BY plan_date LIMIT 12`, today, plus(120)),
+    S(`SELECT id, register, report_no, json_extract(data,'$.title') AS title, json_extract(data,'$.type') AS type, plan_date FROM records WHERE register IN ('EVT','MRM') AND deleted=0 AND plan_date BETWEEN ? AND ? AND NOT ${ENDED} ORDER BY plan_date LIMIT 12`, today, plus(120)),
     S(`SELECT 'Company certificate' AS kind, d.title AS name, d.doc_no AS ref, d.expiry_date AS expiry FROM documents d WHERE d.expiry_date IS NOT NULL AND d.status <> 'Withdrawn' AND d.expiry_date <= ?
        UNION ALL SELECT 'Personnel certificate', json_extract(data,'$.name') || ' · ' || category, report_no, due_date FROM records WHERE register='PCR' AND deleted=0 AND due_date <= ?
        UNION ALL SELECT 'ASME stamp', report_no, json_extract(data,'$.cert_no'), due_date FROM records WHERE register='ASM' AND deleted=0 AND due_date <= ?
@@ -310,6 +304,7 @@ statRoutes.get('/home', async (c) => cached(c.env, ck(c), async (env) => {
     S('SELECT won, client, title, project_no, health_override FROM work_orders'),
     S(`SELECT value FROM settings WHERE key='wrr_target'`),
     S(`SELECT COUNT(*) AS n FROM submissions WHERE status='Pending'`),
+    S(`SELECT COUNT(*) AS n FROM records WHERE ${AUDIT_OPEN} AND plan_date < ?`, today), S(`SELECT COUNT(*) AS n FROM records WHERE ${ACTION_OPEN} AND due_date < ?`, today),
   ]);
   const R = (i: number) => res[i].results as any[];
   const counts = await byParts(env, 'SELECT register, COUNT(*) AS n FROM records <where> GROUP BY register');
@@ -335,6 +330,8 @@ statRoutes.get('/home', async (c) => cached(c.env, ck(c), async (env) => {
     return { won: p.won, client: p.client, title: p.title, project_no: p.project_no, last: p.last, records: p.n, open: a.open, ncr: a.ncr, repairRate: rate, status, reasons };
   }).sort((x, y) => ['Red', 'Amber', 'Green'].indexOf(x.status) - ['Red', 'Amber', 'Green'].indexOf(y.status));
   return JSON.stringify({
+    // Full numbers; the lists below hold the first 10 to 15. Tasks shows the same numbers.
+    overdue: { audit: R(15)[0].n, finding: R(1)[0]?.overdue ?? 0, training: R(4)[0]?.n ?? 0, mrm: R(16)[0].n },
     pending: { audits: R(0), findings: R(1)[0], overdueFindings: R(2), trainings: R(3), trainingsCount: R(4)[0]?.n ?? 0, mrmActions: R(5) },
     upcoming: { audits: R(6), events: R(7), expiries: R(8) },
     projects, counts: Object.fromEntries(counts.map((x) => [x.register, x.n]).sort()), review: R(14)[0]?.n ?? 0,

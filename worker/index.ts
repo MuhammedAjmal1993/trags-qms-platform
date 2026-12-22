@@ -24,6 +24,7 @@ import { qualityRoutes } from './routes/quality';
 import { hubRoutes } from './routes/hub';
 import { formatRoutes } from './routes/formats';
 import { linkRoutes } from './routes/links';
+import { worklistRoutes } from './routes/worklist';
 
 const app = new Hono<AppEnv>();
 
@@ -76,6 +77,7 @@ app.route('/api/review', reviewRoutes);
 app.route('/api/monthly', monthlyRoutes);
 app.route('/api/formats', formatRoutes);
 app.route('/api/links', linkRoutes);
+app.route('/api/worklist', worklistRoutes);
 app.route('/api', docRoutes);
 app.route('/api', recordRoutes);
 

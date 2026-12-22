@@ -1,6 +1,7 @@
 // Dashboard sections loaded per tab (kept out of the main dashboard payload so the overview stays fast).
 // Layout follows the TRAGS Looker Studio Quality Dashboard pages.
 import { type Env } from '../lib';
+import { CLOSED, DONE } from '../../shared/sqlrules';
 
 export interface Filt { from: string; to: string; won?: string; client?: string; extint?: string }
 function extra(f: Filt, args: unknown[], noExt = false): string {
@@ -10,11 +11,6 @@ function extra(f: Filt, args: unknown[], noExt = false): string {
   if (f.extint && !noExt) { s += ' AND ext_int = ?'; args.push(f.extint); }
   return s;
 }
-// Records dated before the current year are treated as completed / closed (2020-2025 are finished years;
-// only the current year can show open or pending items). Stored data is not changed.
-const PAST = "(plan_date IS NOT NULL AND plan_date < strftime('%Y','now') || '-01-01')";
-const DONE = `(actual_date IS NOT NULL OR ${PAST})`;
-const CLOSED = `(LOWER(COALESCE(status,'')) IN ('closed','cancelled') OR ${PAST})`;
 
 // Run a list of [name, sql, args] in one D1 batch and return { name: rows }.
 async function batch(env: Env, qs: [string, string, unknown[]][]) {

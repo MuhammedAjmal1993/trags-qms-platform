@@ -2,8 +2,9 @@
 // 1.3 million rows for one page, a quarter of the free plan's daily allowance.
 import type { Env } from './lib';
 import { byParts } from './cache';
+import { CLOSED } from '../shared/sqlrules';
 
-const OPEN = "NOT (LOWER(COALESCE(status,'')) IN ('closed','cancelled') OR (plan_date IS NOT NULL AND plan_date < strftime('%Y','now') || '-01-01'))";
+const OPEN = `NOT ${CLOSED}`;
 const LINKED = `SELECT won, COUNT(*) AS linked, SUM(CASE WHEN register='FND' AND ${OPEN} THEN 1 ELSE 0 END) AS open_findings,
     SUM(CASE WHEN register='FND' AND UPPER(COALESCE(finding_type,''))='NCR' AND ${OPEN} THEN 1 ELSE 0 END) AS open_ncr, MAX(COALESCE(actual_date, plan_date)) AS last_activity
   FROM records <where> AND won IS NOT NULL GROUP BY won`;

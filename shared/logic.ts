@@ -1,6 +1,11 @@
 import type { Column, RegisterConfig } from './registers';
 import { MONTHS } from './registers';
 
+/** Today's date in Qatar (UTC+3, no summer time). */
+export const today = (now = new Date()) => new Date(now.getTime() + 3 * 3600000).toISOString().slice(0, 10);
+/** Statuses that end the work on a record, over all registers. */
+export const CLOSED_RE = /^(closed|cancelled|completed|conducted|done|verified|implemented|approved|accepted|held|minutes issued|awc|inactive)$/i;
+
 // Dates are stored as ISO YYYY-MM-DD strings.
 export function excelSerialToIso(n: number): string | null {
   if (!isFinite(n) || n < 20000 || n > 80000) return null; // 1954..2119 guard
@@ -56,7 +61,7 @@ export function num(v: unknown): number | null {
   return isFinite(n) ? n : null;
 }
 
-function addDays(isoStr: string, n: number): string {
+export function addDays(isoStr: string, n: number): string {
   const d = new Date(isoStr + 'T00:00:00Z');
   d.setUTCDate(d.getUTCDate() + n);
   return d.toISOString().slice(0, 10);
