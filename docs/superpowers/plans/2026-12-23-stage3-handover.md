@@ -1,6 +1,6 @@
 # Stage 3 "Base": handover, 23-Dec-2026
 
-Built on `redesign-v2`. Not live. Live is `2d23537` (stage 2 and format library, 23-Dec 03:01).
+Live since 23-Dec 06:39 (`b0817db`, approved by the owner). Before it: `2d23537` (stage 2 and format library, 23-Dec 03:01).
 
 ## New
 Tasks, Quality calendar, PDCA, References without a link; links and track on each record; new menu groups; short entry forms, "+ Add", phone bar; installable app; sign-in with fingerprint or Face ID.
@@ -30,5 +30,5 @@ Tasks, Quality calendar, PDCA, References without a link; links and track on eac
 ## Before the first user with a project list (`users.wons`)
 The older dashboard routes do not use the project list yet. Give nobody a list until they do.
 
-## Release, after approval only
+## Release (done 23-Dec)
 Push `redesign-v2` to `main`; migrations 10 and 11 run by themselves; check public pages, sign-in, Tasks. Way back: push `2d23537` again; the new tables may stay.
