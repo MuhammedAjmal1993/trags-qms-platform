@@ -36,8 +36,10 @@ docRoutes.get('/files', async (c) => {
   if (!ok) throw new HttpError(403, 'No access to this file.');
   const obj = await getFile(c.env, key);
   if (!obj) throw new HttpError(404, 'File not found');
-  const name = key.split('/').pop()!.replace(/^\d+-/, '');
-  return new Response(obj.body, { headers: { 'content-type': obj.contentType, 'content-disposition': `${c.req.query('dl') ? 'attachment' : 'inline'}; filename="${name.replace(/"/g, '')}"`, 'cache-control': 'private, max-age=300' } });
+  // A controlled document is saved under the name shown in the library.
+  const known = area === 'documents' ? await c.env.DB.prepare('SELECT filename FROM document_revisions WHERE r2_key = ? LIMIT 1').bind(key).first<{ filename: string | null }>() : null;
+  const name = known?.filename || key.split('/').pop()!.replace(/^\d+-/, '');
+  return new Response(obj.body, { headers: { 'content-type': obj.contentType, 'content-disposition': `${c.req.query('dl') ? 'attachment' : 'inline'}; filename="${name.replace(/[^\x20-\x7e]|["\\]/g, '')}"; filename*=UTF-8''${encodeURIComponent(name).replace(/['()*]/g, (x) => '%' + x.charCodeAt(0).toString(16).toUpperCase())}`, 'cache-control': 'private, max-age=300' } });
 });
 
 // ---- QMS document library ----

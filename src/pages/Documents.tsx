@@ -5,7 +5,7 @@ import { useApp } from '../ctx';
 import { Drawer, FileDrop, Spinner, statusChip, PageSkeleton, ErrorState } from '../components/ui';
 import { fmtDate } from '../../shared/logic';
 import { exportTable } from '../lib/excel';
-import { formatIdOf, loadIndex } from '../lib/formats';
+import { docPath, formatIdOf, loadIndex } from '../lib/formats';
 import { COMPANY_NAME } from '../../shared/company';
 
 export const LEVELS: Record<number, string> = {
@@ -55,7 +55,7 @@ export default function Documents() {
               <td><b>{d.doc_no}</b></td><td>{d.title}</td><td className="num">{d.level}</td><td>{d.category}</td><td>{d.entity === 'TRAGS' ? COMPANY_NAME : d.entity}</td><td>{d.issue_no}</td><td>{d.rev}</td><td>{fmtDate(d.rev_date)}</td>
               {tab === 'cert' && <td className={soon(d) ? 'flag' : ''}>{fmtDate(d.expiry_date)}</td>}
               <td className="num">{d.revisions}</td><td>{statusChip(d.status)}</td>
-              <td>{(d.r2_key || (d.level === 4 && formats.has(formatIdOf(d.doc_no)))) ? <Link to={d.r2_key ? `/doc/${encodeURIComponent(d.doc_no || d.id)}` : `/formats/${encodeURIComponent(formats.get(formatIdOf(d.doc_no))!)}`} onClick={(e) => e.stopPropagation()}>View</Link> : <span className="muted small">Not stored</span>}</td>
+              <td>{(d.r2_key || (d.level === 4 && formats.has(formatIdOf(d.doc_no)))) ? <Link to={d.r2_key ? docPath(d) : `/formats/${encodeURIComponent(formats.get(formatIdOf(d.doc_no))!)}`} onClick={(e) => e.stopPropagation()}>View</Link> : <span className="muted small">Not stored</span>}</td>
             </tr>))}</tbody></table>
         {!view.length && <div className="empty">No documents match.</div>}
       </div>

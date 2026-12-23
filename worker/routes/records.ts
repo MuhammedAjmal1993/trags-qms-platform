@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { byParts, cached } from '../cache';
 import { type AppEnv, type Env, HttpError, requirePerm, logAudit, getConfig, getConfigs, can, projectSql, maySee, requireAllProjects, sha256 } from '../lib';
-import { numberFinding, releaseNumber, takeShown, insertRecord, updateRecord, nextNumber, runSyncRules } from '../core';
+import { ownReport, numberFinding, releaseNumber, takeShown, insertRecord, updateRecord, nextNumber, runSyncRules } from '../core';
 import { numberSeries } from '../../shared/shortform';
 import { MODULE_OF_REGISTER, type RegisterConfig } from '../../shared/registers';
 import { normaliseRow, promote } from '../../shared/logic';
@@ -147,7 +147,9 @@ recordRoutes.put('/item/:id', async (c) => {
     const done = stored && numberSeries(full) === numberSeries(before) && (stored === String(shown).trim() || (was !== undefined && stored !== String(was ?? '').trim()));
     if (!done) given = await numberFinding(c.env, full);
     if (given) { patch.finding_no = full.finding_no; patch.report_no = full.report_no; } else delete patch.finding_no;
+    if (patch._flags) { patch._flags = { ...patch._flags }; delete patch._flags.finding_no; }
   }
+  if (r.register === 'FND') { const full: Record<string, unknown> = { ...before, ...patch }; ownReport(full); if (full.report_no) patch.report_no = full.report_no; }
   try {
     await checkDuplicate(c.env, r.register, { ...before, ...patch }, id);
     await updateRecord(c.env, id, patch, { user: c.get('user'), source: 'form' });

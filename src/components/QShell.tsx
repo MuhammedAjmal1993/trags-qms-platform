@@ -10,10 +10,10 @@ import { AddButton } from './BottomBar';
 import { InstallHint } from './Install';
 
 type Hub = { t: string; c: string; g: string; i: string; m?: string; d: string; href?: string; also?: string[]; tabs?: [string, string, string, string?][]; regs?: [string, string, string][]; pages?: [string, string, string, string, string?][] };
-type Menu = { HUBS: Record<string, Hub>; NAV: [string, string[]][]; TINT: Record<string, string>; MOVED: Record<string, string>; RELATED: Record<string, string>; tabsOf: (h: Hub, can: (m: string) => boolean) => [string, string, string, string?][]; shows: (h: Hub, can: (m: string) => boolean) => boolean; hubOf: (path: string, search?: string) => string | null; pageAt: (pages: Hub['pages'], path: string, search?: string) => string | null };
+type Menu = { HUBS: Record<string, Hub>; NAV: [string, string[]][]; TINT: Record<string, string>; MOVED: Record<string, string>; RELATED: Record<string, string>; formatHit: (f: object, q: string) => boolean; tabsOf: (h: Hub, can: (m: string) => boolean) => [string, string, string, string?][]; shows: (h: Hub, can: (m: string) => boolean) => boolean; hubOf: (path: string, search?: string) => string | null; pageAt: (pages: Hub['pages'], path: string, search?: string) => string | null };
 declare global { interface Window { QMENU?: Menu; QICONS?: Record<string, string> } }
 
-const FALLBACK: Menu = { HUBS: {}, NAV: [], TINT: {}, MOVED: {}, RELATED: {}, tabsOf: (h) => h.tabs || [], shows: () => true, hubOf: () => null, pageAt: () => null };
+const FALLBACK: Menu = { HUBS: {}, NAV: [], TINT: {}, MOVED: {}, RELATED: {}, tabsOf: (h) => h.tabs || [], shows: () => true, hubOf: () => null, formatHit: () => true, pageAt: () => null };
 export const menu = (): Menu => window.QMENU || FALLBACK;
 const QMS = '/app/';
 const tint = (c: string) => menu().TINT[c] || c;
@@ -177,7 +177,9 @@ export function QBanner({ title, sub }: { title: string; sub?: string }) {
 // Page titles for the banner, from the menu (registers and working pages) or the fallback list.
 const TITLES: Record<string, string> = { '/review': 'Review queue', '/password': 'Change password', '/admin': 'Admin panel', '/ingest': 'Upload & AI extraction', '/qr': 'Quick-raise QR posters' };
 export function usePageTitle(regName: (code: string) => string): { title: string; sub?: string } {
-  const loc = useLocation();
+  const loc = useLocation(), { can } = useApp();
+  // A document without a usable number is opened by its id: the banner then shows its name.
+  const docId = loc.pathname.match(/^\/doc\/(\d+)$/)?.[1], { data: docs } = useSWR<any[]>(docId && can('documents') ? '/api/documents' : null);
   const M = menu();
   const d = loc.pathname.match(/^\/app(?:\/([^/]*)(?:\/([^/]*))?)?/);
   if (d) {
@@ -188,7 +190,7 @@ export function usePageTitle(regName: (code: string) => string): { title: string
   }
   const m = loc.pathname.match(/^\/r\/([A-Z0-9]+)/);
   if (m) return { title: regName(m[1]), sub: 'Register · add, edit, filter and export records. Exact duplicates are highlighted; red cells need review.' };
-  if (loc.pathname.startsWith('/doc/')) return { title: decodeURIComponent(loc.pathname.slice(5)), sub: 'Controlled copy from the document library.' };
+  if (loc.pathname.startsWith('/doc/')) return { title: docId ? docs?.find((d) => String(d.id) === docId)?.title || 'Document' : decodeURIComponent(loc.pathname.slice(5)), sub: 'Controlled copy from the document library.' };
   if (loc.pathname.startsWith('/formats')) return { title: 'Format library and digital forms', sub: 'Level 4 formats of the QMS: fill a form on screen, save it and download the TRAGS file.' };
   for (const h of Object.values(M.HUBS)) {
     if (h.href === loc.pathname) return { title: h.t, sub: h.d };

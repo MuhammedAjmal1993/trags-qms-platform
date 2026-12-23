@@ -101,6 +101,12 @@ window.QMENU.pageAt=function(pages,path,search){path=path.replace(/^\/formats\/.
  (pages||[]).forEach(p=>{const a=p[1].split('?'),need=a[1]?a[1].split('&'):[];if(a[0]===path&&need.every(x=>has.includes(x))&&need.length>most){best=p[1];most=need.length}});return best};
 // Working pages for the search: each address once, and only with its right.
 window.QMENU.searchPages=function(can){const seen={},out=[],H=window.QMENU.HUBS;for(const k in H)(H[k].pages||[]).forEach(p=>{const right=p[3]||(k==='insights'&&H[k].m);if(seen[p[1]]||(right&&!can(right)))return;seen[p[1]]=1;out.push({p,h:H[k]})});return out};
+// One rule for every search of the format library: numbers (F03, F-21, format 21), procedures (QSP 7) and titles with or without spaces.
+window.QMENU.formatHit=function(f,q){
+ const s=String(q||'').toLowerCase().replace(/\bqsp[\s.-]*0*(\d+)/g,(m,n)=>'qsp-'+n.padStart(2,'0')).replace(/\b(?:formats?|forms?)\s*(?=f?[\s-]*\d)/g,'').replace(/\bf[\s-]+(?=\d)/g,'f').trim(),squash=t=>t.replace(/[^a-z0-9]+/g,'');
+ const hay=[f.title,f.variant,f.type,f.disc,f.qsp].join(' ').toLowerCase(),flat=squash(hay),no=String(f.no||f.id.slice(1)).toLowerCase();
+ if(/^hydro\s*test/.test(s)&&flat.includes('hydrostatictest'))return true;
+ return s.split(/\s+/).filter(Boolean).every(w=>/^f?\d[\w.-]*$/.test(w)?no.startsWith(w.replace(/^f?0*(?=\d)/,''))||f.id.toLowerCase().startsWith(w)||String(f.title).toLowerCase().split(/\s+/).includes(w):hay.includes(w)||(squash(w).length>3&&flat.includes(squash(w))))};
 window.QMENU.hubOf=function(path,search){path=path.replace(/^\/formats\/.*/,'/formats').replace(/^\/doc\/.*/,'/documents');const H=window.QMENU.HUBS;const m=path.match(/^\/r\/([A-Z]+)/);
  for(const k in H){const h=H[k];if(m&&(h.regs||[]).some(r=>r[0]===m[1]))return k;if(h.href===path||(h.also||[]).includes(path))return k;if((h.pages||[]).some(p=>p[1].split('?')[0]===path))return k}
  return null};

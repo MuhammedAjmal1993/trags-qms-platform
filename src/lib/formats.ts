@@ -41,6 +41,8 @@ const pack = (z: Record<string, Uint8Array>) => {
 };
 export const fileName = (f: FormatEntry, status: string, name?: string | null) => `F${f.no}, R${f.rev}${status === 'APPROVED' ? '' : ' DRAFT'} - ${f.title.replace(/[\\/:*?"<>|]+/g, '-').trim()}${name ? ` - ${name.replace(/[\\/:*?"<>|\s]+/g, ' ').trim().slice(0, 60)}` : ''}.${f.ext}`;
 
+/** The address of a document: its number, or its id when the number is missing or cannot stand in an address. */
+export const docPath = (d: { id: number; doc_no?: string | null }): string => `/doc/${/^[A-Za-z][\w .-]*$/.test(d.doc_no || '') ? encodeURIComponent(d.doc_no!) : d.id}`;
 /** The number of a Level 4 entry of the document library as the format library writes it: 'F03' and 'Format 3' are F3. */
 export const formatIdOf = (no: unknown): string => String(no ?? '').toUpperCase().replace(/^FORMAT\s*/, 'F').replace(/[\s()-]/g, '').replace(/^F0+(?=\d)/, 'F');
 export async function downloadBlank(f: FormatEntry, status: string) {

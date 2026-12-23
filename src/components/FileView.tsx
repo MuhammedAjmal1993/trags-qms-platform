@@ -11,7 +11,7 @@ export function FileView({ src, name, download }: { src: string; name: string; d
         <a className="btn sm" href={src} target="_blank" rel="noreferrer"><ExternalLink size={14} aria-hidden /> Open in full screen</a>
         <a className="btn sm" href={download || src} download={name}><Download size={14} aria-hidden /> Download</a>
       </div>
-      {image ? <img src={src} alt={name} /> : show ? <iframe src={`${src}#view=FitH`} title={name} /> : <div className="empty"><a className="btn primary" href={src} target="_blank" rel="noreferrer">{pdf ? 'Open the document' : 'Open the file'}</a></div>}
+      {image ? <img src={src} alt={name} /> : show ? <iframe key={src} src={`${src}#view=FitH`} title={name} /> : <div className="empty"><a className="btn primary" href={src} target="_blank" rel="noreferrer">{pdf ? 'Open the document' : 'Open the file'}</a></div>}
     </div>
   );
 }

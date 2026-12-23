@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { api, fileUrl } from '../api';
 import { useApp } from '../ctx';
@@ -211,6 +211,7 @@ function ReviewExtraction({ id, onClose }: { id: number; onClose: () => void }) 
   const [u, setU] = useState<any>(null);
   const [rows, setRows] = useState<{ register: string; data: any; include: boolean }[]>([]);
   const [busy, setBusy] = useState(false);
+  const reqId = useRef(crypto.randomUUID());
   const [wos, setWos] = useState<any[]>([]);
   const load = () => api.get(`/api/uploads/${id}`).then((x) => { setU(x); setRows((x.extracted?.proposals || []).map((p: any) => ({ ...p, include: true }))); });
   useEffect(() => { load(); api.get('/api/stats/filters').then((f) => setWos(f.workorders)).catch(() => {}); }, [id]);
@@ -222,10 +223,11 @@ function ReviewExtraction({ id, onClose }: { id: number; onClose: () => void }) 
   const apply = async () => {
     setBusy(true);
     try {
-      const r = await api.post(`/api/uploads/${id}/apply`, { rows: rows.filter((x) => x.include).map(({ register, data }) => ({ register, data })) });
+      const r = await api.post(`/api/uploads/${id}/apply`, { rows: rows.filter((x) => x.include).map(({ register, data }) => ({ register, data })), request_id: reqId.current });
+      reqId.current = crypto.randomUUID();
       const ok = r.results.filter((x: any) => !x.error);
       const bad = r.results.filter((x: any) => x.error);
-      toast(`${ok.length} row(s) saved${bad.length ? `, ${bad.length} failed: ${bad.map((b: any) => b.error).join('; ')}` : ''}.`, bad.length ? 'err' : 'ok');
+      toast(`${ok.length} row(s) saved${bad.length ? `, ${bad.length} failed and still here: ${bad.map((b: any) => b.error).join('; ')}` : ''}.`, bad.length ? 'err' : 'ok');
       load();
     } catch (e: any) { toast(e.message, 'err'); } finally { setBusy(false); }
   };

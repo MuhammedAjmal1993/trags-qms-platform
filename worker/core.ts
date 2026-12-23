@@ -119,15 +119,13 @@ export function takeShown(d: Record<string, unknown>): boolean {
   if (auto) d.finding_no = null;
   return auto;
 }
+/** A stand-alone NCR is its own report, whether its number was typed or given. */
+export function ownReport(d: Record<string, unknown>) { if (givesNumber(d) && isNcr(d) && !reportOf(d) && String(d.finding_no ?? '').trim()) d.report_no = String(d.finding_no).trim(); }
 /** Fills an empty finding number before saving. A client's finding without its number is refused.
  *  The number is reserved first, so two entries saved at the same moment never get the same one; the answer is the reservation. */
 export async function numberFinding(env: Env, d: Record<string, unknown>): Promise<string | null> {
   takeShown(d);
-  if (String(d.finding_no ?? '').trim()) {
-    // A stand-alone NCR is its own report, whether its number was typed or given.
-    if (givesNumber(d) && isNcr(d) && !reportOf(d)) d.report_no = String(d.finding_no).trim();
-    return null;
-  }
+  if (String(d.finding_no ?? '').trim()) { ownReport(d); return null; }
   if (!givesNumber(d)) {
     if (/^external$/i.test(String(d.ext_int ?? '').trim())) throw new HttpError(400, 'Finding No is empty. Enter the number as the client issued it.');
     return null;
@@ -137,6 +135,8 @@ export async function numberFinding(env: Env, d: Record<string, unknown>): Promi
     const no = nextOf(d, used), key = `no:${isNcr(d) ? 'NCR' : reportOf(d)}:${no}`;
     if (await env.DB.prepare("INSERT OR IGNORE INTO create_requests (id, at) VALUES (?, datetime('now')) RETURNING id").bind(key).first()) {
       d.finding_no = no;
+      // The note of an upload that the number is missing no longer holds.
+      if (d._flags && typeof d._flags === 'object') { const { finding_no: _n, ...rest } = d._flags as Record<string, string>; d._flags = rest; }
       if (!String(d.report_no ?? '').trim()) d.report_no = no;
       return key;
     }
@@ -291,10 +291,11 @@ async function syncAuditFromFindings(env: Env, reportNo: string, finding: any, o
   const sub = String(finding.sub_category || '').toLowerCase();
   if (!AUDIT_SUBCATS.includes(sub)) return; // Inspection findings never enter the Audit Plan
   if (!reportNo || /^n\/?a$/i.test(reportNo)) return;
-  // A stand-alone NCR carries its own number as report number: there is no audit behind it.
-  if (isNcr(finding) && String(JSON.parse(finding.data).finding_no ?? '').trim().toUpperCase() === reportNo.trim().toUpperCase()) return;
   const plan = await env.DB.prepare("SELECT id FROM records WHERE register='AUD' AND deleted=0 AND report_no = ?").bind(reportNo).first<{ id: number }>();
   if (!plan) {
+    // An internal NCR that carries its own number as report number stands alone: there is no audit to add.
+    const own = JSON.parse(finding.data);
+    if (givesNumber(own) && isNcr(own) && String(own.finding_no ?? '').trim().toUpperCase() === reportNo.trim().toUpperCase()) return;
     // Format variant (IAR-07-26 vs IAR-7-26) is held for review, not added.
     const all = await env.DB.prepare("SELECT id, report_no FROM records WHERE register='AUD' AND deleted=0 AND report_no IS NOT NULL").all<any>();
     const variant = all.results.find((r) => normReport(r.report_no) === normReport(reportNo));

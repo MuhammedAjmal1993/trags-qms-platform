@@ -46,7 +46,8 @@ function Page({ id, rec, from }: { id: string; rec: number; from: string }) {
   nameRef.current = name;
 
   const load = useCallback(async () => {
-    setErr('');
+    setErr(''); setPlain(null);
+    if (!can('documents')) { setErr('You have no access to the formats. Ask the administrator of the platform for the right to view documents.'); return; }
     try {
       const [ix, st] = await Promise.all([loadIndex(), api.get<{ status: Record<string, FormatStatus> }>('/api/formats/state')]);
       const e = ix.formats.find((x) => x.id === id);

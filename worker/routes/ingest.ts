@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { type AppEnv, type Env, HttpError, requirePerm, logAudit, can, getConfig } from '../lib';
-import { insertRecord, numberFinding, releaseNumber, takeShown, updateRecord } from '../core';
+import { insertRecord, numberFinding, ownReport, releaseNumber, takeShown, updateRecord } from '../core';
 import { MODULE_OF_REGISTER } from '../../shared/registers';
 import { toIsoDate } from '../../shared/logic';
 import { putFile, getFileBytes } from '../storage';
@@ -296,8 +296,15 @@ ingestRoutes.post('/:id/apply', async (c) => {
   const id = Number(c.req.param('id'));
   const u = await c.env.DB.prepare('SELECT * FROM uploads WHERE id = ?').bind(id).first<any>();
   if (!u) throw new HttpError(404, 'Upload not found');
-  const { rows } = await c.req.json<{ rows: { register: string; data: Record<string, unknown> }[] }>();
+  const { rows, request_id } = await c.req.json<{ rows: { register: string; data: Record<string, unknown> }[]; request_id?: string }>();
   const user = c.get('user');
+  // Sent again after a lost answer: the rows are stored already, so the first answer is given once more.
+  const req = typeof request_id === 'string' && /^[\w-]{8,64}$/.test(request_id) ? `up:${id}:${request_id}` : null;
+  const again = req && !(await c.env.DB.prepare("INSERT OR IGNORE INTO create_requests (id, at) VALUES (?, datetime('now')) RETURNING id").bind(req).first());
+  if (again || u.status === 'applied') {
+    if (u.result) return c.json({ results: JSON.parse(u.result), already: true });
+    throw new HttpError(409, 'These rows are still being saved. Look in the register before you save them again.');
+  }
   const results: any[] = [];
   for (const r of rows) {
     await getConfig(c.env, r.register);
@@ -306,7 +313,7 @@ ingestRoutes.post('/:id/apply', async (c) => {
     let given: string | null = null, stored = false;
     try {
       // Two findings of one document that show the same next number get two numbers.
-      if (r.register === 'FND' && takeShown(r.data)) given = await numberFinding(c.env, r.data);
+      if (r.register === 'FND') { if (takeShown(r.data)) given = await numberFinding(c.env, r.data); else ownReport(r.data); }
       if (r.register === 'AUD') {
         const ref = (r.data.report_no as string) || null;
         const nref = (r.data.notification_ref as string) || null;
@@ -333,11 +340,14 @@ ingestRoutes.post('/:id/apply', async (c) => {
       const rec = await c.env.DB.prepare('SELECT uid FROM records WHERE id = ?').bind(rid).first<any>();
       results.push({ register: r.register, id: rid, uid: rec?.uid, action: 'created' });
     } catch (e: any) {
-      if (!stored) await releaseNumber(c.env, given);
+      if (!stored) { await releaseNumber(c.env, given); if (given) r.data.finding_no = null; }
       results.push({ register: r.register, error: String(e.message || e) });
     }
   }
-  await c.env.DB.prepare("UPDATE uploads SET status = 'applied', result = ?, applied_at = datetime('now'), applied_by = ? WHERE id = ?").bind(JSON.stringify(results), user.id, id).run();
+  // Rows that failed stay in the review for a new try; the stored ones leave it.
+  const failed = rows.filter((_, i) => results[i]?.error);
+  if (failed.length) await c.env.DB.prepare('UPDATE uploads SET result = ?, extracted = ? WHERE id = ?').bind(JSON.stringify(results), JSON.stringify({ ...(u.extracted ? JSON.parse(u.extracted) : {}), proposals: failed }), id).run();
+  else await c.env.DB.prepare("UPDATE uploads SET status = 'applied', result = ?, applied_at = datetime('now'), applied_by = ? WHERE id = ?").bind(JSON.stringify(results), user.id, id).run();
   await logAudit(c, 'upload.apply', 'upload', id, results);
   return c.json({ results });
 });

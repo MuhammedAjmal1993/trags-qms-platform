@@ -47,7 +47,7 @@ export function RecordForm({ cfg, value, onChange, readOnly, workorders, first, 
   useEffect(() => {
     const v = latest.current;
     if (!v._auto_no || v.finding_no !== v._auto_no || !v._no_for || v._no_for === seriesNow) return;
-    const next: Record<string, any> = { ...v, _no_lost: true }; for (const m of ['_auto_no', '_no_for', '_no_was']) delete next[m];
+    const next: Record<string, any> = { ...v, _no_lost: v._no_for }; for (const m of ['_auto_no', '_no_for', '_no_was']) delete next[m];
     if (v._no_was) next.finding_no = v._no_was; else delete next.finding_no;
     onChange(next);
   }, [seriesNow]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -60,7 +60,7 @@ export function RecordForm({ cfg, value, onChange, readOnly, workorders, first, 
       const r = isFindingNo(col) ? await findingNo() : await api.post(`/api/numbering/reserve/${s.code}${d ? `?year=${d.slice(0, 4)}` : ''}`), now = latest.current;
       if (!isFindingNo(col)) onChange({ ...now, [col.key]: r.value });
       else if (numberSeries(now) !== seriesNow) throw new Error('The entries have changed. Press Next # again.');
-      else { const next: Record<string, any> = { ...now, finding_no: r.value, _auto_no: r.value, _no_for: seriesNow, _no_was: now._auto_no ? now._no_was : String(now.finding_no ?? '') }; delete next._no_lost; onChange(next); }
+      else { const next: Record<string, any> = { ...now, finding_no: r.value, _auto_no: r.value, _no_for: seriesNow, _no_was: now._auto_no ? now._no_was : String(now.finding_no ?? '') }; delete next._no_lost; if (next._flags?.finding_no) { next._flags = { ...next._flags }; delete next._flags.finding_no; } onChange(next); }
     } catch (e: any) { setReserveErr({ ...reserveErr, [col.key]: e.message || 'Could not assign a number.' }); }
     finally { setReserving(''); }
   };
@@ -109,7 +109,7 @@ export function RecordForm({ cfg, value, onChange, readOnly, workorders, first, 
             )}
             {flagged && <span className="flagnote">{flags[col.key]}</span>}
             {hints?.[col.key] && !v && <span className="fieldhint">{hints[col.key]}</span>}
-            {isFindingNo(col) && value._no_lost && <span className="flagnote" role="status">Report, category or year has changed. Press Next # again.</span>}
+            {isFindingNo(col) && value._no_lost && (!v || value._no_lost !== seriesNow) && <span className="flagnote" role="status">Report, category or year has changed. Press Next # again.</span>}
             {reserveErr[col.key] && <span className="flagnote" role="alert">{reserveErr[col.key]}</span>}
           </label>
         );

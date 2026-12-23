@@ -134,3 +134,32 @@ test('a stand-alone NCR never adds an audit to the plan', async () => {
   assert.equal((t.raw.prepare("SELECT COUNT(*) AS n FROM records WHERE register='AUD'").get() as any).n, 0);
   await save(t, 'FND', F({ report_no: 'IAR-55-26' })); assert.equal((t.raw.prepare("SELECT COUNT(*) AS n FROM records WHERE register='AUD'").get() as any).n, 1);
 });
+// ---- third review, 23-Dec-2026 ----
+test('an internal NCR without a report number carries its own number, also after a change, a repeat and an upload', async () => {
+  const t = testApp([['/api', recordRoutes], ['/api/ingest', ingestRoutes]]), a = await save(t, 'FND', F()), put = async (id: number, data: object) => (await t.call('PUT', `/api/item/${id}`, { data })).body.data;
+  const body = { ...a.body.data, finding_type: 'NCR', report_no: '', finding_no: '26/1', _auto_no: '26/1', _no_was: 'OBS-1' };
+  for (let i = 0; i < 2; i++) { const d = await put(a.body.id, body); assert.deepEqual([d.finding_no, d.report_no], ['26/1', '26/1'], `sending ${i + 1}`); }
+  const b = await save(t, 'FND', F({ finding_type: 'NCR', report_no: 'IAR-9-26', finding_no: '26/50' })); assert.equal((await put(b.body.id, { ...b.body.data, report_no: '' })).report_no, '26/50');
+  const id = t.raw.prepare("INSERT INTO uploads (filename, kind, status) VALUES ('a.pdf', 'other', 'review')").run().lastInsertRowid;
+  await t.call('POST', `/api/ingest/${id}/apply`, { rows: [{ register: 'FND', data: F({ finding_type: 'NCR', report_no: '', finding_no: '26/900' }) }] });
+  assert.equal((t.raw.prepare("SELECT report_no AS r FROM records WHERE json_extract(data,'$.finding_no') = '26/900'").get() as any).r, '26/900');
+});
+test('an NCR with the number of its report still counts in the audit of the plan', async () => {
+  const t = app(); await t.add('AUD', [{ report_no: 'S-1', plan_date: '2026-03-01', won: '2350040', primary: 'PROJECT', sub_category: 'Surveillance', status: 'Conducted' }]);
+  await save(t, 'FND', F({ sub_category: 'Surveillance', ext_int: 'EXTERNAL', finding_type: 'NCR', report_no: 'S-1', finding_no: 'S-1' }));
+  assert.equal((t.raw.prepare("SELECT num1 AS n FROM records WHERE register='AUD'").get() as any).n, 1);
+  await save(t, 'FND', F({ sub_category: 'Surveillance', ext_int: 'EXTERNAL', finding_type: 'NCR', report_no: 'S-2', finding_no: 'S-2' }));
+  assert.equal((t.raw.prepare("SELECT COUNT(*) AS n FROM records WHERE register='AUD'").get() as any).n, 2);
+});
+test('rows of an upload sent twice are stored once, and only failed rows stay for a new try', async () => {
+  const t = testApp([['/api/ingest', ingestRoutes]]), up = () => t.raw.prepare("INSERT INTO uploads (filename, kind, status) VALUES ('a.pdf', 'other', 'review')").run().lastInsertRowid, n = () => (t.raw.prepare("SELECT COUNT(*) AS n FROM records WHERE register='FND'").get() as any).n;
+  const good = { register: 'FND', data: F({ finding_no: 'OBS-1', _auto_no: 'OBS-1' }) }, id = up();
+  const one = await t.call('POST', `/api/ingest/${id}/apply`, { rows: [good], request_id: 'req-00000001' }), two = await t.call('POST', `/api/ingest/${id}/apply`, { rows: [good], request_id: 'req-00000001' });
+  assert.equal(n(), 1); assert.equal(two.status, 200); assert.equal(two.body.results[0].id, one.body.results[0].id); await t.call('POST', `/api/ingest/${id}/apply`, { rows: [good] }); assert.equal(n(), 1);
+  const id2 = up(), bad = { register: 'FND', data: F({ ext_int: 'EXTERNAL', finding_no: 'x', _auto_no: 'x' }) }, body = { rows: [{ register: 'FND', data: F({ report_no: 'IAR-98-26', finding_no: 'OBS-1', _auto_no: 'OBS-1' }) }, bad], request_id: 'req-00000002' };
+  const r = await t.call('POST', `/api/ingest/${id2}/apply`, body); assert.ok(r.body.results[1].error); assert.equal(n(), 2); await t.call('POST', `/api/ingest/${id2}/apply`, body); assert.equal(n(), 2);
+  const u = t.raw.prepare('SELECT status, extracted FROM uploads WHERE id = ?').get(id2) as any; assert.equal(u.status, 'review'); assert.equal(JSON.parse(u.extracted).proposals.length, 1);
+});
+test('a given number clears the note that it is missing', async () => {
+  const t = app(), a = await save(t, 'FND', F({ _flags: { finding_no: 'Finding No not stated; enter it.', process: 'Select' } })); assert.deepEqual(a.body.data._flags, { process: 'Select' });
+});

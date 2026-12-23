@@ -10,7 +10,7 @@ import { MODULE_OF_REGISTER } from '../../shared/registers';
 import { Grid, type Row } from '../components/Grid';
 import { RecordForm } from '../components/RecordForm';
 import { useDebounced } from '../components/ui';
-import { NUMBER_MARKS, SHORT, givesNumber, shortFields } from '../../shared/shortform';
+import { NUMBER_MARKS, SHORT, givesNumber, numberSeries, shortFields } from '../../shared/shortform';
 import { Drawer, Spinner, Confirm, Modal, PageSkeleton, Stat, Scorecard, ScoreRow, YearChips, CURRENT_YEAR, pct } from '../components/ui';
 import { Download } from 'lucide-react';
 import { setUnsaved } from '../lib/unsaved';
@@ -239,7 +239,9 @@ function RecordDrawer({ cfg, row, wos, preset, onClose, onSaved, onChanged }: { 
   const [photos, setPhotos] = useState<File[]>([]), [sent, setSent] = useState<{ id: number; no: string; more: boolean } | null>(null);
   const editable = row ? can(module, 'edit') : can(module, 'create');
   const [askClose, setAskClose] = useState<(() => void) | null>(null), [round, setRound] = useState(0);
-  const dirty = JSON.stringify(val) !== JSON.stringify(start.current) || photos.length > 0;
+  // The marks of a shown number are not entries of the user.
+  const plain = (v: object) => JSON.stringify(Object.entries(v).filter(([k, x]) => !NUMBER_MARKS.includes(k) && x !== undefined));
+  const dirty = plain(val) !== plain(start.current) || photos.length > 0;
   const close = () => (busy ? undefined : dirty && editable ? setAskClose(() => onClose) : onClose());
   // Links, Back and closing the tab ask too while something is not saved.
   useEffect(() => { if (!dirty || !editable) return; setUnsaved((leave) => setAskClose(() => leave)); return () => setUnsaved(null); }, [dirty, editable]);
@@ -277,10 +279,12 @@ function RecordDrawer({ cfg, row, wos, preset, onClose, onSaved, onChanged }: { 
     setBusy(true);
     try {
       if (row) { const u = await api.put(`/api/item/${row.id}`, { data: val }); toast(val._auto_no && u.data.finding_no ? `Record updated. Finding No ${u.data.finding_no}.` : 'Record updated.'); onSaved(); return; }
-      const r = await api.post(`/api/records/${cfg.code}`, { data: val, request_id: reqId.current });
+      let r = await api.post(`/api/records/${cfg.code}`, { data: val, request_id: reqId.current });
       // The first sending was stored although its answer was lost: what was changed since then is saved as a change.
       const shown = val._auto_no && val._auto_no === val.finding_no;
-      if (r.differs) await api.put(`/api/item/${r.id}`, { data: Object.fromEntries(Object.entries(val).filter(([k, v]) => !NUMBER_MARKS.includes(k) && !(shown && k === 'finding_no') && (v || !['finding_no', 'report_no', 'uid'].includes(k)))) });
+      // Under another report or category the number of the first sending no longer fits: the server gives the free one there.
+      const move = cfg.code === 'FND' && (shown || !val.finding_no) && givesNumber(val) && numberSeries(r.data) !== numberSeries(val) ? { finding_no: 'new', _auto_no: 'new' } : {};
+      if (r.differs) r = await api.put(`/api/item/${r.id}`, { data: { ...Object.fromEntries(Object.entries(val).filter(([k, v]) => !NUMBER_MARKS.includes(k) && !(shown && k === 'finding_no') && (v || !['finding_no', 'report_no', 'uid'].includes(k)))), ...move } });
       const no = String((cfg.code === 'FND' && r.data.finding_no) || r.data.uid || r.data[cfg.keyFields[0]] || '');
       if (photos.length && (await sendPhotos(r.id, photos)).length) { setSent({ id: r.id, no, more }); return; }
       toast(`Saved${no ? ` as ${no}` : ''}.`); afterCreate(more);

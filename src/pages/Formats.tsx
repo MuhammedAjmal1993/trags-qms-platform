@@ -7,6 +7,7 @@ import { useApp } from '../ctx';
 import { Confirm, ErrorState, Skeleton, useDebounced } from '../components/ui';
 import { STATUS_LABEL, downloadBlank, loadIndex, statusOf, type FormatEntry, type FormatStatus, type SavedForm } from '../lib/formats';
 import { Rich, Tile } from '../components/Rich';
+import { menu } from '../components/QShell';
 import '../formats.css';
 
 export const FORMAT_CHIP = { DRAFT: 'amber', APPROVED: 'closed', WITHDRAWN: 'red' } as const;
@@ -31,9 +32,9 @@ export default function Formats() {
   const load = () => { setErr(''); return Promise.all([loadIndex(), api.get<State>('/api/formats/state')]).then(([i, s]) => { setAll([...i.formats].sort((a, b) => byNo.compare(a.id, b.id))); setSt(s); }).catch((e) => setErr(e.message || 'The formats could not be loaded.')); };
   useEffect(() => { load(); }, []);
   const rows = useMemo(() => {
-    const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+    const hit = menu().formatHit;
     return (all || []).filter((x) => (!f.type || x.type === f.type) && (!f.disc || x.disc === f.disc) && (!f.qsp || x.qsp === f.qsp) && (!f.kind || x.kind === f.kind) && (!f.form || x.form) && (!f.status || statusOf(x, st.status) === f.status)
-      && words.every((w) => /^f?\d[\w.]*$/.test(w) && x.no.toLowerCase().startsWith(w.replace(/^f/, '')) || `${x.id} ${x.title} ${x.variant} ${x.type} ${x.disc}`.toLowerCase().includes(w)));
+      && hit(x, q));
   }, [all, st, q, f]);
   if (err) return <ErrorState message={err} onRetry={load} />;
   if (!all) return <Skeleton h={220} n={2} />;
