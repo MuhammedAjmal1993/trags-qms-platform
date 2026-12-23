@@ -224,7 +224,7 @@ const toast=t=>{let e=$('#toast');if(!e){e=document.createElement('div');e.id='t
 const HUBS=QMENU.HUBS,NAV=QMENU.NAV;
 const lighten=c=>QMENU.TINT[c]||c;
 const canM=m=>{const p=(window.QUSER||{}).permissions;return !m||!p||!!(p[m]&&p[m].includes('view'))};
-function hubHead(hub,tab){const h=HUBS[hub];return `<div class="hh" style="--g:${h.g};--c:${h.c}"><div class="row1"><div class="ico">${ic(h.i)}</div><div><div class="crumb">TRAGS QA/QC · ${esc(h.t)}</div><h1>${esc(tab&&h.tabs?h.tabs.find(t=>t[0]===tab)[1]:h.t)}</h1><p>${esc(h.d)}</p></div></div>${h.tabs?`<nav class="tabs">${QMENU.tabsOf(h,canM).map(t=>`<a href="/app/${hub}/${t[0]}" class="${t[0]===tab?'on':''}">${ic(t[2])}${esc(t[1])}</a>`).join('')}${(h.pages||[]).filter(p=>!p[1].startsWith('/app/')).map(p=>`<a href="${p[1]}">${ic(p[2])}${esc(p[0])}</a>`).join('')}</nav>`:'<div style="height:22px"></div>'}</div>`}
+function hubHead(hub,tab){const h=HUBS[hub];return `<div class="hh" style="--g:${h.g};--c:${h.c}"><div class="row1"><div class="ico">${ic(h.i)}</div><div><div class="crumb">TRAGS QA/QC · ${esc(h.t)}</div><h1>${esc(tab&&h.tabs?h.tabs.find(t=>t[0]===tab)[1]:h.t)}</h1><p>${esc(h.d)}</p></div></div>${h.tabs?`<nav class="tabs">${QMENU.tabsOf(h,canM).map(t=>`<a href="/app/${hub}/${t[0]}" class="${t[0]===tab?'on':''}">${ic(t[2])}${esc(t[1])}</a>`).join('')}${(h.pages||[]).filter(p=>!p[1].startsWith('/app/')&&canM(p[3])).map(p=>`<a href="${p[1]}">${ic(p[2])}${esc(p[0])}</a>`).join('')}</nav>`:'<div style="height:22px"></div>'}</div>`}
 let CUR_ROUTE=['home'];
 function render(quiet){
   const [hub,tab,arg]=CUR_ROUTE;const h=HUBS[hub];const view=$('#view');KI=0;
@@ -232,6 +232,8 @@ function render(quiet){
   const fn=PAGES[hub+(tab?'/'+tab:'')]||PAGES[hub];
   view.style.setProperty('--c',h?h.c:'#1565d8');view.classList.toggle('quiet',quiet===true);
   view.innerHTML=(h&&hub!=='home'?hubHead(hub,tab):'')+(fn?fn(arg):`<div class="card c12">This section is part of the live platform.</div>`);
+  // The open tab stands in sight on a narrow screen.
+  {const s=view.querySelector('.hh .tabs'),on=s&&s.querySelector('.on');if(on)s.scrollLeft=on.offsetLeft-s.offsetLeft-(s.clientWidth-on.offsetWidth)/2}
   bindF();animateIn();if(window.runLive)runLive();if(PAGES_BIND[hub+(tab?'/'+tab:'')])PAGES_BIND[hub+(tab?'/'+tab:'')](arg);else if(PAGES_BIND[hub])PAGES_BIND[hub](arg);
 }
 // The React shell calls QDASH.show('audit/findings') when the address changes and QDASH.refresh() after new data arrives.

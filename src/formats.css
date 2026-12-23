@@ -31,7 +31,7 @@
 .ff-fields h3 { margin: 18px 0 6px; font-size: 14px; padding-bottom: 4px; border-bottom: 2px solid var(--mint); } .ff-fields > div > h3:first-child { margin-top: 0; }
 .ff-row { display: grid; grid-template-columns: minmax(150px, 34%) minmax(0, 1fr); gap: 6px 14px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--line); } .ff-row > span:first-child { overflow-wrap: anywhere; }
 .ff-row .ff-in { min-height: 40px; font-size: 14px; border: 1px solid var(--line-2); border-radius: 8px; background: #fff; padding: 6px 10px; } .ff-row .ff-ck { min-height: 32px; min-width: 44px; } .ff-row .ff-ck input { width: 22px; height: 22px; } .ff-row .ff-sign, .ff-row .ff-calc { font-size: 12px; padding: 8px; justify-self: start; }
-@media (max-width: 1100px) { .ff-filter { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); } .ff-filter .ff-q { grid-column: 1 / -1; } }
+@media (max-width: 1200px) { .ff-filter { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); } .ff-filter .ff-q { grid-column: 1 / -1; } }
 @media (max-width: 720px) {
   .ff input:not([type=checkbox], .ff-in), .ff select, .ff .btn, .ff button { min-height: 44px; } .ff-row .ff-in { min-height: 44px; font-size: 16px; } .ff-pick { margin: 0; }
   .ff-list { padding: 4px 12px; } .ff-list > li { flex-wrap: wrap; gap: 8px 10px; } .ff-list .no { flex-basis: 52px; } .ff-list .ti { flex: 1 1 calc(100% - 130px); } .ff-list .ac { margin-left: auto; } .ff-list .ti > a { min-height: 32px; display: inline-flex; align-items: center; }
@@ -39,3 +39,8 @@
   .ff-row:not(.ck) { grid-template-columns: minmax(0, 1fr); } .ff-row.ck { grid-template-columns: minmax(0, 1fr) auto; } .ff-stage { max-height: none; padding: 8px; }
 }
 @media print { .ff-stage { overflow: visible; max-height: none; background: none; border: 0; padding: 0; } .ff-sheet { box-shadow: none; padding: 0; margin: 0; } .ff .ff-in, .ff-sign { background: none; } .ff-sign, .ff-calc { visibility: hidden; } }
+.fview { border: 1px solid var(--line, #dbe4f3); border-radius: 16px; overflow: hidden; background: #fff; }
+.fview-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--line, #dbe4f3); } .fview-bar .grow { flex: 1 1 200px; font-weight: 600; overflow-wrap: anywhere; }
+.fview iframe { display: block; width: 100%; height: calc(100vh - 190px); min-height: 520px; border: 0; } .fview img { display: block; max-width: 100%; margin: 0 auto; }
+.docv { display: grid; gap: 14px; } .docv-head { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; } .docv-head .grow { flex: 1 1 320px; } .docv-head h2 { margin: 0 0 4px; }
+.docv-f { list-style: none; margin: 8px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 6px 16px; }

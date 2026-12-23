@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Column, RegisterConfig } from '../../shared/registers';
 import { computeColumn, toIsoDate } from '../../shared/logic';
-import { givesNumber, hiddenRequired, numberSeries } from '../../shared/shortform';
+import { NUMBER_MARKS, givesNumber, hiddenRequired, numberSeries } from '../../shared/shortform';
 import { api, qs } from '../api';
 import { fmtValue } from './ui';
 
@@ -18,7 +18,7 @@ export function RecordForm({ cfg, value, onChange, readOnly, workorders, first, 
   latest.current = value;
   const set = (k: string, v: any) => {
     const next = { ...value, [k]: v };
-    if (k === 'finding_no') delete next._auto_no;
+    if (k === 'finding_no') for (const m of NUMBER_MARKS) delete next[m];
     // WON drives client: fill client from the Work Order master when blank.
     if (k === 'won' && workorders) {
       const wo = workorders.find((w) => w.won === String(v).trim());
@@ -42,11 +42,13 @@ export function RecordForm({ cfg, value, onChange, readOnly, workorders, first, 
     return r;
   };
   // The shown number belongs to one series. When category, report or year change, the field returns to what it was before.
-  const seriesNow = cfg.code === 'FND' ? numberSeries(value) : '', shownFor = useRef(''), before = useRef<unknown>(undefined);
+  // The marks stand in the value, so they are still there after a visit to the History or Attachments tab.
+  const seriesNow = cfg.code === 'FND' ? numberSeries(value) : '';
   useEffect(() => {
     const v = latest.current;
-    if (!v._auto_no || v.finding_no !== v._auto_no || !shownFor.current || shownFor.current === seriesNow) return;
-    const next = { ...v }; delete next._auto_no; if (before.current) next.finding_no = before.current; else delete next.finding_no;
+    if (!v._auto_no || v.finding_no !== v._auto_no || !v._no_for || v._no_for === seriesNow) return;
+    const next: Record<string, any> = { ...v, _no_lost: true }; for (const m of ['_auto_no', '_no_for', '_no_was']) delete next[m];
+    if (v._no_was) next.finding_no = v._no_was; else delete next.finding_no;
     onChange(next);
   }, [seriesNow]); // eslint-disable-line react-hooks/exhaustive-deps
   const reserve = async (col: Column) => {
@@ -58,7 +60,7 @@ export function RecordForm({ cfg, value, onChange, readOnly, workorders, first, 
       const r = isFindingNo(col) ? await findingNo() : await api.post(`/api/numbering/reserve/${s.code}${d ? `?year=${d.slice(0, 4)}` : ''}`), now = latest.current;
       if (!isFindingNo(col)) onChange({ ...now, [col.key]: r.value });
       else if (numberSeries(now) !== seriesNow) throw new Error('The entries have changed. Press Next # again.');
-      else { if (!now._auto_no) before.current = now.finding_no; shownFor.current = seriesNow; onChange({ ...now, finding_no: r.value, _auto_no: r.value }); }
+      else { const next: Record<string, any> = { ...now, finding_no: r.value, _auto_no: r.value, _no_for: seriesNow, _no_was: now._auto_no ? now._no_was : String(now.finding_no ?? '') }; delete next._no_lost; onChange(next); }
     } catch (e: any) { setReserveErr({ ...reserveErr, [col.key]: e.message || 'Could not assign a number.' }); }
     finally { setReserving(''); }
   };
@@ -75,10 +77,12 @@ export function RecordForm({ cfg, value, onChange, readOnly, workorders, first, 
           );
         }
         const hasSeries = series.some((s) => s.field === col.key);
-        const a11y = { 'aria-label': col.label, 'aria-required': col.required || undefined, 'aria-invalid': flagged || undefined };
+        // A stand-alone NCR has no report number: it takes its own number on saving.
+        const must = col.required && !(cfg.code === 'FND' && col.key === 'report_no' && givesNumber(value) && /^ncr$/i.test(String(value.finding_type ?? '').trim()));
+        const a11y = { 'aria-label': col.label, 'aria-required': must || undefined, 'aria-invalid': flagged || undefined };
         return (
           <label key={col.key} className={`f ${flagged ? 'flag' : ''} ${wide ? 'full' : ''}`}>
-            <span>{col.label}{col.required && <b className="red"> *</b>}</span>
+            <span>{col.label}{must && <b className="red"> *</b>}</span>
             {col.type === 'uid' ? (
               <input value={v ?? ''} placeholder="Assigned on save" onChange={(e) => set(col.key, e.target.value)} disabled={readOnly} {...a11y} />
             ) : col.type === 'select' ? (
@@ -105,6 +109,7 @@ export function RecordForm({ cfg, value, onChange, readOnly, workorders, first, 
             )}
             {flagged && <span className="flagnote">{flags[col.key]}</span>}
             {hints?.[col.key] && !v && <span className="fieldhint">{hints[col.key]}</span>}
+            {isFindingNo(col) && value._no_lost && <span className="flagnote" role="status">Report, category or year has changed. Press Next # again.</span>}
             {reserveErr[col.key] && <span className="flagnote" role="alert">{reserveErr[col.key]}</span>}
           </label>
         );

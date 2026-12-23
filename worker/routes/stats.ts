@@ -2,7 +2,8 @@ import { workOrders } from '../workorders';
 import { Hono } from 'hono';
 import { ACTION_OPEN, AUDIT_OPEN, CLOSED, DONE, ENDED, FINDING_DUE, FINDING_OPEN, TRAINING_OPEN } from '../../shared/sqlrules';
 import { addDays, today as qatarDay } from '../../shared/logic';
-import { type AppEnv, type Env, HttpError, requirePerm, can } from '../lib';
+import { type AppEnv, type Env, HttpError, requirePerm, can, projectSql } from '../lib';
+import { MODULE_OF_REGISTER } from '../../shared/registers';
 import { byParts, cached } from '../cache';
 import { buildSection, welderCard } from './sections';
 const ck = (c: any) => new URL(c.req.url).pathname + new URL(c.req.url).search;
@@ -252,6 +253,14 @@ statRoutes.get('/wo/:won', async (c) => {
   }
   if (!wo && !recs.length) throw new HttpError(404, `No work order or records for WON ${won}`);
   return c.json({ won, workorder: wo, health: await health(c.env, won), records: byReg });
+});
+
+// Every register that holds records of a work order, also those without a chart on its page.
+statRoutes.get('/wo/:won/registers', async (c) => {
+  requirePerm(c, 'workorders', 'view');
+  const user = c.get('user');
+  const rows = await q(c.env, `SELECT register, COUNT(*) AS n FROM records WHERE won = ? AND deleted = 0${projectSql(user)} GROUP BY register ORDER BY n DESC`, [c.req.param('won')]);
+  return c.json(rows.filter((r) => can(user, MODULE_OF_REGISTER[r.register], 'view')));
 });
 
 // Monthly QC report data for any period.

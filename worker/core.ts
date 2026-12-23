@@ -2,7 +2,7 @@ import { MIGRATIONS } from './schema';
 import WO_SEED from '../shared/wo-seed.json';
 import { REGISTERS, NUMBERING_SEED, ROLE_SEED, type RegisterConfig } from '../shared/registers';
 import { normaliseRow, promote, formatPattern, parsePattern, toIsoDate, today } from '../shared/logic';
-import { givesNumber, nextInReport, nextNcr } from '../shared/shortform';
+import { dropMarks, givesNumber, nextInReport, nextNcr } from '../shared/shortform';
 import { type Env, type SessionUser, getConfig, HttpError, invalidateConfig } from './lib';
 
 let schemaReady = false;
@@ -115,7 +115,7 @@ export const findingNumber = async (env: Env, d: Record<string, unknown>) => nex
 /** "Next #" only shows the number (_auto_no). As long as nobody typed over it, saving gives the number that is free at that moment. */
 export function takeShown(d: Record<string, unknown>): boolean {
   const shown = String(d._auto_no ?? '').trim(), auto = !!shown && String(d.finding_no ?? '').trim() === shown;
-  delete d._auto_no;
+  dropMarks(d);
   if (auto) d.finding_no = null;
   return auto;
 }
@@ -159,7 +159,7 @@ const PROMO_COLS = 'uid, row_key, won, client, status, category, sub_category, e
 export async function insertRecord(env: Env, code: string, raw: Record<string, unknown>, opts: WriteOpts = {}): Promise<number> {
   const cfg = await getConfig(env, code);
   let data = normaliseRow(cfg, raw);
-  delete data._auto_no;
+  dropMarks(data);
   data = applyRegisterDefaults(cfg, data);
   await fillFromWorkOrder(env, cfg, data);
   const uidCol = cfg.columns.find((c) => c.role === 'uid');
@@ -212,7 +212,7 @@ export async function updateRecord(env: Env, id: number, patch: Record<string, u
   const cfg = await getConfig(env, row.register);
   const before = JSON.parse(row.data);
   const merged: Record<string, unknown> = { ...before, ...patch };
-  delete merged._auto_no;
+  dropMarks(merged);
   let data = normaliseRow(cfg, merged);
   data = applyRegisterDefaults(cfg, data);
   // A user edit to a flagged field clears its review flag.
@@ -291,6 +291,8 @@ async function syncAuditFromFindings(env: Env, reportNo: string, finding: any, o
   const sub = String(finding.sub_category || '').toLowerCase();
   if (!AUDIT_SUBCATS.includes(sub)) return; // Inspection findings never enter the Audit Plan
   if (!reportNo || /^n\/?a$/i.test(reportNo)) return;
+  // A stand-alone NCR carries its own number as report number: there is no audit behind it.
+  if (isNcr(finding) && String(JSON.parse(finding.data).finding_no ?? '').trim().toUpperCase() === reportNo.trim().toUpperCase()) return;
   const plan = await env.DB.prepare("SELECT id FROM records WHERE register='AUD' AND deleted=0 AND report_no = ?").bind(reportNo).first<{ id: number }>();
   if (!plan) {
     // Format variant (IAR-07-26 vs IAR-7-26) is held for review, not added.

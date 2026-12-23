@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { testApp } from '../testkit/app';
+import { testApp, without } from '../testkit/app';
 import { recordRoutes } from '../../worker/routes/records';
+import { statRoutes } from '../../worker/routes/stats';
 import { projectSql } from '../../worker/lib';
 
 test('a user limited to one project gets nothing of another one and cannot save to it', async () => {
@@ -17,3 +18,9 @@ test('a user limited to one project gets nothing of another one and cannot save 
   t.user.wons = []; assert.deepEqual(await list(), []); t.user.wons = null; assert.equal((await list()).length, 3);
 });
 test('the condition holds only digits', () => { assert.equal(projectSql({ wons: ["1' OR 1=1 --", '2350040'] } as any, 'r'), " AND r.won IN ('2350040')"); assert.equal(projectSql({ wons: null } as any), ''); assert.equal(projectSql({ wons: [] } as any), ' AND won IN (NULL)'); });
+test('the page of a work order names every register that holds records of it', async () => {
+  const t = testApp([['/api/stats', statRoutes]]);
+  for (const [reg, won, del] of [['POR', '2220243', 0], ['POR', '2220243', 0], ['WQT', '2220243', 0], ['FND', '2220243', 1], ['FND', '2070033', 0]]) t.raw.prepare("INSERT INTO records (register, seq, data, won, deleted) VALUES (?,1,'{}',?,?)").run(reg, won, del);
+  const r = await t.call('GET', '/api/stats/wo/2220243/registers'); assert.equal(r.status, 200, JSON.stringify(r.body)); assert.deepEqual(r.body.map((x: any) => [x.register, x.n]), [['POR', 2], ['WQT', 1]]);
+  t.user.permissions = without('welding'); assert.deepEqual((await t.call('GET', '/api/stats/wo/2220243/registers')).body.map((x: any) => x.register), ['POR']);
+});

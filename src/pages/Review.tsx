@@ -106,7 +106,7 @@ export default function Review() {
       {acc && (
         <Drawer title={`Accept ${acc.s.ref} into ${cfgOf(acc.reg)?.name}`} onClose={() => setAcc(null)} footer={<><button onClick={() => setAcc(null)}>Cancel</button><button className="primary" onClick={accept}><CheckCircle2 size={15} /> Accept and create record</button></>}>
           <div className="card" style={{ background: '#f6f8fc', marginBottom: 14 }}><b>Submitted text</b><div style={{ whiteSpace: 'pre-wrap', marginTop: 4 }}>{acc.s.data.description}</div></div>
-          <RecordForm cfg={cfgOf(acc.reg)!} value={acc.v as any} onChange={(v) => setAcc({ ...acc, v })} workorders={wos} />
+          <RecordForm cfg={cfgOf(acc.reg)!} value={acc.v as any} onChange={(v) => setAcc((a: any) => (a ? { ...a, v } : a))} workorders={wos} />
           <div className="muted small" style={{ marginTop: 10 }}>Photos are attached to the new record automatically.</div>
         </Drawer>
       )}

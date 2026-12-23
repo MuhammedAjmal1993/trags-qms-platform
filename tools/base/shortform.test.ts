@@ -115,3 +115,22 @@ test('two findings of one uploaded document that show the same number are both s
   const r = await t.call('POST', `/api/ingest/${id}/apply`, { rows: [row('a'), row('b')] }); assert.deepEqual(r.body.results.map((x: any) => x.action), ['created', 'created'], JSON.stringify(r.body));
   assert.deepEqual((t.raw.prepare("SELECT json_extract(data,'$.finding_no') AS no FROM records WHERE register='FND' ORDER BY id").all() as any[]).map((x) => x.no), ['OBS-1', 'OBS-2']);
 });
+// ---- second review, 23-Dec-2026 ----
+test('a stored number is never emptied when the new category gives none', async () => {
+  const t = app(), a = await save(t, 'FND', F());
+  const r = await t.call('PUT', `/api/item/${a.body.id}`, { data: { ...a.body.data, finding_type: 'CAR', finding_no: 'OBS-2', _auto_no: 'OBS-2', _no_was: 'OBS-1' } }); assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.data.finding_no, 'OBS-1'); for (const k of ['_auto_no', '_no_was']) assert.ok(!(k in r.body.data), k);
+});
+test('a change sent again after a lost answer keeps the number it was given', async () => {
+  const t = app(), a = await save(t, 'FND', F()), body = { data: { ...a.body.data, finding_no: 'OBS-2', _auto_no: 'OBS-2', _no_was: 'OBS-1' } };
+  const put = async () => (await t.call('PUT', `/api/item/${a.body.id}`, body)).body.data.finding_no; assert.deepEqual([await put(), await put(), await put()], ['OBS-2', 'OBS-2', 'OBS-2']);
+  // Another entry took the shown number first: the number given instead stays too.
+  const b = await save(t, 'FND', F()); await save(t, 'FND', F()); const again = { data: { ...b.body.data, finding_no: 'OBS-4', _auto_no: 'OBS-4', _no_was: 'OBS-3' } };
+  const p2 = async () => (await t.call('PUT', `/api/item/${b.body.id}`, again)).body.data.finding_no, first = await p2(); assert.equal(first, 'OBS-5'); assert.equal(await p2(), first);
+});
+test('an NCR without a date belongs to the series of this year', () => { const y = new Date().getFullYear(), s = (d: string) => numberSeries(F({ finding_type: 'NCR', issue_date: d })); assert.equal(s(''), s(`${y}-05-01`)); });
+test('a stand-alone NCR never adds an audit to the plan', async () => {
+  const t = app(); for (const x of [{ finding_no: '26/77' }, {}]) assert.equal((await save(t, 'FND', F({ finding_type: 'NCR', report_no: '', ...x }))).status, 200);
+  assert.equal((t.raw.prepare("SELECT COUNT(*) AS n FROM records WHERE register='AUD'").get() as any).n, 0);
+  await save(t, 'FND', F({ report_no: 'IAR-55-26' })); assert.equal((t.raw.prepare("SELECT COUNT(*) AS n FROM records WHERE register='AUD'").get() as any).n, 1);
+});

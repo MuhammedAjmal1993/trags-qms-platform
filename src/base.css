@@ -3,7 +3,7 @@
 /* joined buttons, as in the filter bar of the dashboards */
 .fl { display: inline-flex; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: #fff; max-width: 100%; }
 .qapp .fl button { border: 0; border-radius: 0; box-shadow: none; background: #fff; font-size: 13px; font-weight: 700; color: #4a5d82; padding: 7px 13px; min-height: 36px; } .qapp .fl button + button { border-left: 1px solid var(--line); }
-.qapp .fl button[aria-pressed=true] { background: #1565d8; color: #fff; }
+.qapp .fl button[aria-pressed=true] { background: #1565d8; color: #fff; } .qapp .fl button:focus-visible { outline: 3px solid #0b3a75; outline-offset: -3px; } .qapp .fl button[aria-pressed=true]:focus-visible { outline-color: #fff; }
 .formpick { display: flex; gap: 8px 14px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
 .tpill { flex: none; padding: 3px 10px; border-radius: 99px; font-size: 13px; font-weight: 600; background: color-mix(in srgb, var(--c) 11%, #fff); color: color-mix(in srgb, var(--c) 88%, #000); white-space: nowrap; }
 .blist { display: flex; flex-direction: column; gap: 8px; }

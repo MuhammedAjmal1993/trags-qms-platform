@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { byParts, cached } from '../cache';
 import { type AppEnv, type Env, HttpError, requirePerm, logAudit, getConfig, getConfigs, can, projectSql, maySee, requireAllProjects, sha256 } from '../lib';
 import { numberFinding, releaseNumber, takeShown, insertRecord, updateRecord, nextNumber, runSyncRules } from '../core';
+import { numberSeries } from '../../shared/shortform';
 import { MODULE_OF_REGISTER, type RegisterConfig } from '../../shared/registers';
 import { normaliseRow, promote } from '../../shared/logic';
 import { putFile, hasR2 } from '../storage';
@@ -139,11 +140,13 @@ recordRoutes.put('/item/:id', async (c) => {
   const before = JSON.parse(cur.data);
   let given: string | null = null;
   // "Next #" in a saved finding: the number is given now, as for a new one.
+  const was = patch._no_was, shown = patch._auto_no;
   if (r.register === 'FND' && takeShown(patch)) {
-    const full: Record<string, unknown> = { ...before, ...patch };
-    given = await numberFinding(c.env, full);
-    patch.finding_no = full.finding_no;
-    if (given) patch.report_no = full.report_no;
+    const full: Record<string, unknown> = { ...before, ...patch }, stored = String(before.finding_no ?? '').trim();
+    // Sent again after a lost answer: the number was given the first time and stays.
+    const done = stored && numberSeries(full) === numberSeries(before) && (stored === String(shown).trim() || (was !== undefined && stored !== String(was ?? '').trim()));
+    if (!done) given = await numberFinding(c.env, full);
+    if (given) { patch.finding_no = full.finding_no; patch.report_no = full.report_no; } else delete patch.finding_no;
   }
   try {
     await checkDuplicate(c.env, r.register, { ...before, ...patch }, id);

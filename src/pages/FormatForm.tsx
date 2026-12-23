@@ -10,6 +10,7 @@ import { drawList, drawSheet } from '../lib/formsheet';
 import { saveBlob } from '../lib/excel';
 import type { Values } from '../lib/formfill';
 import { FORMAT_CHIP, dateOf } from './Formats';
+import { FormatFile } from '../components/FormatFile';
 import '../formats.css';
 
 interface Draft { v: Values; name: string | null; version: number }
@@ -29,6 +30,7 @@ function Page({ id, rec, from }: { id: string; rec: number; from: string }) {
   const [meta, setMeta] = useState<SavedForm | null>(null);
   const [saved, setSaved] = useState<SavedForm[]>([]);
   const [err, setErr] = useState('');
+  const [plain, setPlain] = useState<FormatEntry | null>(null);
   const [tab, setTab] = useState(0);
   const [list, setList] = useState(() => window.innerWidth < 720);
   const [tick, setTick] = useState(0);
@@ -49,7 +51,7 @@ function Page({ id, rec, from }: { id: string; rec: number; from: string }) {
       const [ix, st] = await Promise.all([loadIndex(), api.get<{ status: Record<string, FormatStatus> }>('/api/formats/state')]);
       const e = ix.formats.find((x) => x.id === id);
       if (!e) throw new Error('This format is not in the library.');
-      if (!e.form) throw new Error(`${e.id} has no screen form. Download the file from the list of formats.`);
+      if (!e.form) { setPlain(e); setStatus(statusOf(e, st.status)); return; }
       const src = /^[A-Z0-9]+:(\d+)$/.exec(from);
       const [fm, r, item, rs] = await Promise.all([loadForm(id), rec ? api.get<SavedForm>(`/api/formats/records/${rec}`) : null, !rec && src ? api.get(`/api/item/${src[1]}`) : null, api.get<SavedForm[]>(`/api/formats/records?format=${encodeURIComponent(id)}`)]);
       if (r && r.format_id !== id) throw new Error('This saved form belongs to another format.');
@@ -88,6 +90,7 @@ function Page({ id, rec, from }: { id: string; rec: number; from: string }) {
   };
   const onClick = (e: React.MouseEvent) => { const c = (e.target as HTMLElement); if (c.matches('td.k')) c.querySelector('input')?.click(); };
 
+  if (plain) return <FormatFile f={plain} status={status} />;
   if (err) return <ErrorState message={err} onRetry={load} action={<Link className="btn" to="/formats">All formats</Link>} />;
   if (!f || !form || !sheet || !drawn) return <Skeleton h={420} />;
   const shown = name ?? auto, old = meta && meta.revision !== f.rev, stopped = status === 'WITHDRAWN' && !rec;

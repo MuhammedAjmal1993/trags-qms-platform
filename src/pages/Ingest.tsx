@@ -245,10 +245,10 @@ function ReviewExtraction({ id, onClose }: { id: number; onClose: () => void }) 
         return (
           <div key={i} className="card" style={{ marginBottom: 10, opacity: r.include ? 1 : 0.5 }}>
             <div className="row" style={{ justifyContent: 'space-between', marginBottom: 8 }}>
-              <label className="row"><input type="checkbox" checked={r.include} disabled={applied} onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, include: e.target.checked } : x)))} /> <b>{cfg.name}</b></label>
-              <select value={r.register} disabled={applied} onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, register: e.target.value } : x)))}>{registers.map((x) => <option key={x.code} value={x.code}>{x.name}</option>)}</select>
+              <label className="row"><input type="checkbox" checked={r.include} disabled={applied} onChange={(e) => setRows((rs) => rs.map((x, j) => (j === i ? { ...x, include: e.target.checked } : x)))} /> <b>{cfg.name}</b></label>
+              <select value={r.register} disabled={applied} onChange={(e) => setRows((rs) => rs.map((x, j) => (j === i ? { ...x, register: e.target.value } : x)))}>{registers.map((x) => <option key={x.code} value={x.code}>{x.name}</option>)}</select>
             </div>
-            <RecordForm cfg={cfg} value={r.data} readOnly={applied} workorders={wos} onChange={(v) => setRows(rows.map((x, j) => (j === i ? { ...x, data: v } : x)))} />
+            <RecordForm cfg={cfg} value={r.data} readOnly={applied} workorders={wos} onChange={(v) => setRows((rs) => rs.map((x, j) => (j === i ? { ...x, data: v } : x)))} />
           </div>
         );
       })}

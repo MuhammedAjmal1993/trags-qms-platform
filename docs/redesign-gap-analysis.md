@@ -81,3 +81,21 @@ Kept from stage 3: automatic finding numbers, Save and add another, photos, audi
 Guarded by `tools/base/menu.test.ts`: menu, hubs, dashboards, registers, tiles, titles and every fixed text of the working pages of 22 December must stay in the code.
 
 Independent code review, 23-Dec-2026 (9 points, all corrected): "Next #" shows the number and saving gives the free one, so two entries never share a number; a stand-alone NCR always gets its report number; text typed while the number loads is kept; a number of the wrong series is taken back when category, report or year change; the current page stays marked when the address holds a month, filter or tab; fixed dates are no longer counted as "Passed, not done"; a year that cannot be loaded shows an error, not zeros; the search offers each page once and only with its right; the monthly update in the calendar opens the PowerPoint report.
+
+## 23-Dec-2026: documents, forms and links
+
+Rule from the owner: a document or form opens itself, never a page about something else. All graphs, charts and scorecards stay as they are; new things stand beside them.
+
+| Fault | Now |
+|---|---|
+| Procedures & forms: the manual and each procedure opened a dashboard | `/doc/<number>` shows the stored document in the page, with revision, neighbours, formats of the procedure; the dashboard has its own button (`QMENU.RELATED`) |
+| Controlled forms opened the page of sample sheets; its buttons opened the monthly report | F21, F271 and F257 open in the format library; "Fill and download" takes the chosen record along |
+| Format library not visible on Procedures & forms | Card with search, kinds and all 444 formats |
+| Document library: Level 4 rows had no way to the format; formats without a screen form gave an error | "View" opens the format; those formats show their file or offer it for download |
+| Search: a procedure or form opened a dashboard | Opens the document or format; all formats can be found |
+| Work order page empty although records exist (PO review, welder qualification) | Card "Records by register" with a link to each register |
+| Document library: header and list showed different tabs | The tab stands in the address |
+
+Checked: 98 pages, 4,125 links, 200 linked records, 44 stored files and 444 formats opened. 82 pages compared with 22 December: 101 graphs in both, no card or scorecard missing. Second independent review: 18 points confirmed, 17 corrected. Left as it is: white text on the light end of the tiles, because the owner keeps the scorecards. Guarded by `tools/base/documents.test.ts`.
+
+Not in the platform: files of the 126 Level 3 documents, the workbooks "1. Electrical ITR" and "2. Instrument ITR", QSP-26.

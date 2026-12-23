@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { api, fileUrl } from '../api';
 import { useApp } from '../ctx';
 import { Drawer, FileDrop, Spinner, statusChip, PageSkeleton, ErrorState } from '../components/ui';
 import { fmtDate } from '../../shared/logic';
 import { exportTable } from '../lib/excel';
+import { formatIdOf, loadIndex } from '../lib/formats';
 import { COMPANY_NAME } from '../../shared/company';
 
 export const LEVELS: Record<number, string> = {
@@ -15,15 +16,17 @@ const CATEGORIES = ['Quality Manual', 'Policy', 'ISO Certificate', 'Quality Cert
 export default function Documents() {
   const { can, toast } = useApp();
   const [docs, setDocs] = useState<any[] | null>(null);
-  const [sp] = useSearchParams();
-  const [tab, setTab] = useState<string>(sp.get('tab') || '1');
-  useEffect(() => { if (sp.get('tab')) setTab(sp.get('tab')!); }, [sp]);
+  // The tab stands in the address, so the banner and the list always agree.
+  const [sp, setSp] = useSearchParams(), tab = sp.get('tab') || '1', setTab = (t: string) => setSp(t === '1' ? {} : { tab: t });
   const [q, setQ] = useState('');
   const [open, setOpen] = useState<any>(null);
   const [newDoc, setNewDoc] = useState(false);
   const [err, setErr] = useState('');
   const load = () => { setErr(''); return api.get('/api/documents').then(setDocs).catch((e) => setErr(e.message || 'Failed to load')); };
   useEffect(() => { load(); }, []);
+  // Formats of Level 4 have their files in the format library.
+  const [formats, setFormats] = useState<Map<string, string>>(new Map());
+  useEffect(() => { loadIndex().then((i) => setFormats(new Map(i.formats.map((f) => [f.id.toUpperCase(), f.id])))).catch(() => {}); }, []);
   // Deep link to one document (used by the assistant): ?doc=<id> opens it.
   useEffect(() => { const id = Number(sp.get('doc')); const d = id && docs?.find((x) => x.id === id); if (d) setOpen(d); }, [sp, !!docs]); // eslint-disable-line react-hooks/exhaustive-deps
   const view = useMemo(() => (docs || []).filter((d) => (tab === 'all' || (tab === 'cert' ? /certificate/i.test(d.category) : String(d.level) === tab && !/certificate/i.test(d.category))) && (!q || JSON.stringify(d).toLowerCase().includes(q.toLowerCase()))), [docs, tab, q]);
@@ -52,7 +55,7 @@ export default function Documents() {
               <td><b>{d.doc_no}</b></td><td>{d.title}</td><td className="num">{d.level}</td><td>{d.category}</td><td>{d.entity === 'TRAGS' ? COMPANY_NAME : d.entity}</td><td>{d.issue_no}</td><td>{d.rev}</td><td>{fmtDate(d.rev_date)}</td>
               {tab === 'cert' && <td className={soon(d) ? 'flag' : ''}>{fmtDate(d.expiry_date)}</td>}
               <td className="num">{d.revisions}</td><td>{statusChip(d.status)}</td>
-              <td>{d.r2_key && <a href={fileUrl(d.r2_key)} target="_blank" onClick={(e) => e.stopPropagation()}>View</a>}</td>
+              <td>{(d.r2_key || (d.level === 4 && formats.has(formatIdOf(d.doc_no)))) ? <Link to={d.r2_key ? `/doc/${encodeURIComponent(d.doc_no || d.id)}` : `/formats/${encodeURIComponent(formats.get(formatIdOf(d.doc_no))!)}`} onClick={(e) => e.stopPropagation()}>View</Link> : <span className="muted small">Not stored</span>}</td>
             </tr>))}</tbody></table>
         {!view.length && <div className="empty">No documents match.</div>}
       </div>

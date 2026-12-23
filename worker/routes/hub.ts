@@ -12,10 +12,10 @@ const J = (k: string) => `json_extract(data,'$.${k}')`;
 
 // [columns, select]. Column names are the short keys the dashboards read.
 const Q: Record<string, [string[], string]> = {
-  FND: [['uid', 'd', 't', 's', 'c', 'sc', 'e', 'w', 'cl', 'p', 'k', 'cd', 'r', 'fn', 'loc', 'act', 'rec', 'rb', 'ds'],
+  FND: [['uid', 'd', 't', 's', 'c', 'sc', 'e', 'w', 'cl', 'p', 'k', 'cd', 'r', 'fn', 'loc', 'act', 'rec', 'rb', 'ds', 'id'],
     `SELECT uid, substr(plan_date,1,10) d, UPPER(finding_type) t, status s, category c, sub_category sc, ext_int e, won w, client cl, process p, criticality k,
       substr(close_date,1,10) cd, report_no r, ${J('finding_no')} fn, ${J('location')} loc, ${J('actionee')} act, ${J('recipient')} rec, ${J('raised_by')} rb,
-      CASE WHEN plan_date >= strftime('%Y','now','-1 year') || '-01-01' THEN substr(${J('description')},1,170) END ds
+      CASE WHEN plan_date >= strftime('%Y','now','-1 year') || '-01-01' THEN substr(${J('description')},1,170) END ds, id
      FROM records WHERE register='FND' AND deleted=0`],
   AUD: [['uid', 'd', 'a', 's', 'c', 'sc', 'e', 'w', 'cl', 'p', 'r', 'pj', 'au', 'ae'],
     `SELECT uid, substr(plan_date,1,10) d, substr(actual_date,1,10) a, status s, category c, sub_category sc, ext_int e, won w, client cl, process p, report_no r,
@@ -53,9 +53,9 @@ const Q: Record<string, [string[], string]> = {
 };
 
 // Findings for the controlled-form previews (F21 / F271 / F257): records with a disposition first, then the latest.
-const FORMS = `SELECT json_group_array(json_object('uid',uid,'no',fn,'cat',cat,'crit',crit,'type',type,'won',won,'client',client,'date',d,'ref',ref,'by',rb,'proc',proc,
+const FORMS = `SELECT json_group_array(json_object('id',id,'uid',uid,'no',fn,'cat',cat,'crit',crit,'type',type,'won',won,'client',client,'date',d,'ref',ref,'by',rb,'proc',proc,
     'loc',loc,'rec',rec,'act',act,'desc',ds,'corr',corr,'rc',rc,'ca',ca,'tgt',tgt,'appr',appr,'status',status)) AS j FROM (
-  SELECT uid, ${J('finding_no')} fn, UPPER(finding_type) cat, criticality crit, ext_int type, won, client, substr(plan_date,1,10) d, report_no ref, ${J('raised_by')} rb,
+  SELECT id, uid, ${J('finding_no')} fn, UPPER(finding_type) cat, criticality crit, ext_int type, won, client, substr(plan_date,1,10) d, report_no ref, ${J('raised_by')} rb,
     process proc, ${J('location')} loc, ${J('recipient')} rec, ${J('actionee')} act, substr(${J('description')},1,1200) ds, substr(${J('correction')},1,800) corr,
     substr(${J('root_cause')},1,800) rc, substr(${J('corrective_action')},1,800) ca, substr(COALESCE(${J('ca_target')},${J('correction_target')}),1,10) tgt,
     substr(due_date,1,10) appr, status
@@ -71,7 +71,7 @@ export const HUB_SQL = { Q, FORMS, ITT };
 
 hubRoutes.get('/data', async (c) => {
   requirePerm(c, 'dashboard', 'view');
-  return cached(c.env, 'hub:data', async (env) => {
+  return cached(c.env, 'hub:data2', async (env) => {
     const keys = Object.keys(Q);
     // "by" is a reserved word in SQL, so column names are quoted.
     const stmts = keys.map((k) => env.DB.prepare(`SELECT json_group_array(json_array(${Q[k][0].map((c) => `"${c}"`).join(',')})) AS j FROM (${Q[k][1]})`));

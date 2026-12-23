@@ -67,7 +67,7 @@ window.QMENU={
   plans:{t:'QMS Documents & Plans',c:'#1d4ed8',g:'linear-gradient(120deg,#172554,#1d4ed8 55%,#60a5fa)',i:'doc',m:'plans',d:'Quality objectives by year, risk and opportunity, management review actions, documents and certificates.',
    tabs:[['objectives','Quality objectives','chart'],['risk','Risk & opportunity','risk'],['mrm','Management review','check'],['docs','Procedures & forms','doc'],['certs','Certificate tracker','shield']],
    regs:[['RSK','Risk register','plans'],['OPP','Opportunity register','plans'],['ITT','ISO 9001:2026 transition','plans'],['MRM','Management review meetings','culture'],['MRA','MRM action tracker','culture'],['CRT','Certification tracker','documents'],['DOS','Project dossier closeout','documents'],['KPR','KPI register','plans'],['SIN','Client instructions (SI)','documents']],
-   pages:[['Document library','/documents','doc','documents'],['Certificates & expiry','/documents?tab=cert','shield','documents'],['Plans & objectives sign-off','/plans','check','plans'],['Formats & digital forms','/formats','table','documents']]},
+   pages:[['Document library','/documents','doc','documents'],['Certificates & expiry','/documents?tab=cert','shield','documents'],['Plans & objectives sign-off','/plans','check','plans'],['Format library','/formats','table','documents']]},
   culture:{t:'Quality Culture',c:'#db2777',g:'linear-gradient(120deg,#831843,#db2777 50%,#f59e0b)',i:'star',m:'culture',d:'Quality Performer of the Year, Welder of the Month, initiatives, news, events and photos.',
    tabs:[['performer','Quality Performer','award'],['welder','Welder of the Month','star'],['news','TRAGS Times','news'],['photos','Photo library','cam']],
    regs:[['AWD','Recognition & awards','culture'],['INI','Initiative records','culture'],['NWS','Quality news','culture'],['EVT','Quality events','culture'],['QAM','Quality alerts & memos','culture'],['SPJ','Special jobs','culture'],['PHO','Photo records','culture']],
@@ -75,7 +75,7 @@ window.QMENU={
   wo:{t:'Projects & Work Orders',c:'#0891b2',g:'linear-gradient(120deg,#164e63,#0891b2 50%,#22d3ee)',i:'brief',m:'workorders',d:'Every register record linked to its work order, with a live quality health status.'},
   reports:{t:'Reports & Forms',c:'#334155',g:'linear-gradient(120deg,#0f172a,#334155 55%,#64748b)',i:'doc',m:'reports',d:'Controlled formats filled from register records, monthly reports, register exports and a year-in-review report.',
    tabs:[['year','Year in review','cal'],['forms','Controlled forms','doc']],
-   pages:[['Monthly report & exports','/reports','table','reports'],['Formats & digital forms','/formats','doc','documents'],['References without a link','/unlinked','find','reports']]},
+   pages:[['Monthly report & exports','/reports','table','reports'],['Format library','/formats','doc','documents'],['References without a link','/unlinked','find','reports']]},
   insights:{t:'Insights & Patterns',c:'#d97706',g:'linear-gradient(120deg,#78350f,#d97706 50%,#facc15)',i:'bulb',m:'insights',d:'Where findings, NCRs and observations come from, what needs focus and what is going well.',
    tabs:[['overview','Analysis overview','chart'],['focus','Focus needed','find'],['positive','Positive side','star'],['explore','By department, location, project','grid']],pages:[['Recurring issues & QMS interface','/insights','bulb']]},
   search:{t:'Ask the QMS',c:'#7c3aed',g:'linear-gradient(120deg,#2e1065,#7c3aed 50%,#ec4899)',i:'search',m:'dashboard',d:'Search by meaning across procedures, forms, people and 3,000+ register records.'},
@@ -86,6 +86,8 @@ window.QMENU={
  NAV:[['Overview',['home','registers']],['Hubs',['audit','insp','cust','people','plans','culture']],['Projects',['wo']],['Outputs',['reports','insights','search']],['Tools',['tools']]],
  // Addresses used for a few hours on 23-Dec-2026: that address -> the dashboard.
  MOVED:{'audit/risk':'plans/risk','people/card':'insp/card','people/welders':'insp/welders'},
+ // The dashboard that belongs to a procedure. A procedure itself opens at /doc/<number>.
+ RELATED:{'QM-01':'plans/objectives','QSP-03':'plans/risk','QSP-06':'plans/mrm','QSP-07':'audit/plan','QSP-05':'culture/news','QSP-09':'people/training','QSP-01':'wo','QSP-04':'wo','QSP-22':'wo','QSP-10':'insp/nfi','QSP-13':'insp/nfi','QSP-14':'insp/rfi','QSP-21':'audit/findings','QSP-20':'cust'},
  // Lighter tint of each hub colour, for text on the dark sidebar.
  TINT:{'#4f46e5':'#a5b4fc','#ea580c':'#fdba74','#059669':'#6ee7b7','#0284c7':'#7dd3fc','#1d4ed8':'#93c5fd','#db2777':'#f9a8d4','#0891b2':'#67e8f9','#334155':'#cbd5e1','#7c3aed':'#c4b5fd','#1565d8':'#93c5fd','#d97706':'#fcd34d','#475569':'#cbd5e1','#2563eb':'#93c5fd'}
 };
@@ -95,10 +97,10 @@ window.QMENU.tabsOf=function(h,can){return(h.tabs||[]).filter(t=>!(t[3]||h.m)||c
 window.QMENU.shows=function(h,can){return !h.m||can(h.m)||window.QMENU.tabsOf(h,can).length>0||h===window.QMENU.HUBS.home};
 // The page of a hub that an address shows. A month, a filter or a report tab in the address does not change the page;
 // of two pages with one path the one whose own settings stand in the address wins ('/documents?tab=cert').
-window.QMENU.pageAt=function(pages,path,search){path=path.replace(/^\/formats\/.*/,'/formats');const has=(search||'').replace(/^\?/,'').split('&');let best=null,most=-1;
+window.QMENU.pageAt=function(pages,path,search){path=path.replace(/^\/formats\/.*/,'/formats').replace(/^\/doc\/.*/,'/documents');const has=(search||'').replace(/^\?/,'').split('&');let best=null,most=-1;
  (pages||[]).forEach(p=>{const a=p[1].split('?'),need=a[1]?a[1].split('&'):[];if(a[0]===path&&need.every(x=>has.includes(x))&&need.length>most){best=p[1];most=need.length}});return best};
 // Working pages for the search: each address once, and only with its right.
-window.QMENU.searchPages=function(can){const seen={},out=[],H=window.QMENU.HUBS;for(const k in H)(H[k].pages||[]).forEach(p=>{if(seen[p[1]]||(p[3]&&!can(p[3])))return;seen[p[1]]=1;out.push({p,h:H[k]})});return out};
-window.QMENU.hubOf=function(path,search){path=path.replace(/^\/formats\/.*/,'/formats');const H=window.QMENU.HUBS;const m=path.match(/^\/r\/([A-Z]+)/);
+window.QMENU.searchPages=function(can){const seen={},out=[],H=window.QMENU.HUBS;for(const k in H)(H[k].pages||[]).forEach(p=>{const right=p[3]||(k==='insights'&&H[k].m);if(seen[p[1]]||(right&&!can(right)))return;seen[p[1]]=1;out.push({p,h:H[k]})});return out};
+window.QMENU.hubOf=function(path,search){path=path.replace(/^\/formats\/.*/,'/formats').replace(/^\/doc\/.*/,'/documents');const H=window.QMENU.HUBS;const m=path.match(/^\/r\/([A-Z]+)/);
  for(const k in H){const h=H[k];if(m&&(h.regs||[]).some(r=>r[0]===m[1]))return k;if(h.href===path||(h.also||[]).includes(path))return k;if((h.pages||[]).some(p=>p[1].split('?')[0]===path))return k}
  return null};

@@ -31,8 +31,11 @@ export const givesNumber = (d: Record<string, unknown>) => /^internal$/i.test(te
 export function numberSeries(d: Record<string, unknown>): string {
   if (!givesNumber(d)) return '';
   const type = text(d.finding_type).toUpperCase();
-  return type === 'NCR' ? `NCR ${(toIsoDate(d.issue_date) || '').slice(0, 4)}` : `${type} ${text(d.report_no).toUpperCase()}`;
+  return type === 'NCR' ? `NCR ${(toIsoDate(d.issue_date) || new Date().toISOString()).slice(0, 4)}` : `${type} ${text(d.report_no).toUpperCase()}`;
 }
+/** Marks of a number shown by "Next #": the shown number, its series, the number before it, and that it was taken back. They are never stored. */
+export const NUMBER_MARKS = ['_auto_no', '_no_for', '_no_was', '_no_lost'];
+export const dropMarks = (d: Record<string, unknown>) => { for (const k of NUMBER_MARKS) delete d[k]; };
 /** The next NCR number. The series has run on without a restart since 2020 (20/126 ... 26/242), so all years count. */
 export function nextNcr(existing: string[], year: string): string {
   let n = 0;

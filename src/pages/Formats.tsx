@@ -83,7 +83,7 @@ export default function Formats() {
             <li key={x.id}>
               {approve && <input type="checkbox" aria-label={`Select format ${x.id}`} checked={sel.has(x.id)} onChange={(e) => pick(x.id, e.target.checked)} />}
               <span className="no"><b>{x.id}</b><small>R{x.rev}</small></span>
-              <span className="ti">{x.form ? <Link to={`/formats/${encodeURIComponent(x.id)}`}>{x.title}</Link> : <b>{x.title}</b>}
+              <span className="ti"><Link to={`/formats/${encodeURIComponent(x.id)}`}>{x.title}</Link>
                 <small>{[x.type, x.disc !== 'General' && x.disc, x.qsp, x.kind, x.variant !== 'Main' && x.variant, n && `${n} saved`].filter(Boolean).join(' · ')}</small>
                 {!x.form && <small>{x.ext ? 'No screen form: use the file.' : 'The file is not stored.'} {x.note}</small>}
                 {x.warn && <details><summary>Point to check</summary><ul>{x.warn.map((w) => <li key={w}>{w}</li>)}</ul></details>}</span>

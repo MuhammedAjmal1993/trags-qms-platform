@@ -61,3 +61,4 @@ test('the search offers each page once and only with its right', () => {
   const all = now.searchPages(() => true).map((x: any) => x.p[1]); assert.equal(new Set(all).size, all.length); for (const p of ['/formats', '/sync', '/tasks']) assert.ok(all.includes(p), p);
   const viewer = now.searchPages((m: string) => m !== 'admin').map((x: any) => x.p[1]); for (const p of ['/sync', '/admin']) assert.ok(!viewer.includes(p), p); assert.ok(viewer.includes('/tasks'));
 });
+test('the page of recurring issues is offered only with the right to the insights', () => { assert.ok(!now.searchPages((m: string) => m !== 'insights').some((x: any) => x.p[1] === '/insights')); });
