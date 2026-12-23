@@ -102,8 +102,7 @@ linkRoutes.get('/find', async (c) => {
   await getConfig(c.env, reg);
   requirePerm(c, mod(reg), 'view');
   if (NOT_SEARCHED.includes(reg)) throw new HttpError(400, 'This register is too large to search here.');
-  const like = `%${q.replace(/[\\%_]/g, (m) => '\\' + m)}%`;
-  const r = await c.env.DB.prepare(`SELECT ${COLS} FROM records r WHERE r.register = ? AND r.deleted = 0${projectSql(c.get('user'), 'r')}${q ? " AND (r.uid LIKE ?2 ESCAPE '\\' OR r.report_no LIKE ?2 ESCAPE '\\' OR r.data LIKE ?2 ESCAPE '\\')" : ''} ORDER BY r.seq DESC LIMIT 20`).bind(...(q ? [reg, like] : [reg])).all<Rec>();
+  const r = await c.env.DB.prepare(`SELECT ${COLS} FROM records r WHERE r.register = ? AND r.deleted = 0${projectSql(c.get('user'), 'r')}${q ? " AND (INSTR(UPPER(COALESCE(r.uid,'')), UPPER(?2)) OR INSTR(UPPER(COALESCE(r.report_no,'')), UPPER(?2)) OR INSTR(UPPER(r.data), UPPER(?2)))" : ''} ORDER BY r.seq DESC LIMIT 20`).bind(...(q ? [reg, q] : [reg])).all<Rec>();
   return c.json(r.results.map((x) => ({ id: x.id, register: x.register, no: x.no || x.uid || '', text: x.text || '', status: x.status })));
 });
 

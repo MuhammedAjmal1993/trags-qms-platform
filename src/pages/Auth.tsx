@@ -8,7 +8,7 @@ import { useApp } from '../ctx';
 import { addDevice, cancelled, deviceCan, signIn, type Passkey } from '../lib/passkey';
 import { fmtDate } from '../../shared/logic';
 
-export function Login() {
+export function Login({ onDone }: { onDone?: () => Promise<void> }) {
   const { refresh } = useApp();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -21,8 +21,9 @@ export function Login() {
     try {
       await how();
       // Back to the page that sent the user here (same-site paths only).
-      const next = new URLSearchParams(location.search).get('next') || '';
-      if (/^\/(?!\/)/.test(next)) { location.replace(next); return; }
+      if (onDone) { await onDone(); return; }
+      const next = new URLSearchParams(location.search).get('next') || '', to = next.startsWith('/') ? new URL(next, location.origin) : null;
+      if (to?.origin === location.origin) { location.replace(to.pathname + to.search + to.hash); return; }
       await refresh();
     } catch (x: any) { if (!cancelled(x)) setErr(x.message); } finally { setBusy(false); }
   };
@@ -32,7 +33,7 @@ export function Login() {
       <a className="back row" href="/"><ArrowLeft size={16} /> Back to the public site</a>
       <form className="card col" onSubmit={submit} style={{ gap: 12 }}>
         <div className="row" style={{ gap: 12, marginBottom: 4 }}><Logo size={46} /><div><h1 style={{ margin: 0 }}>Welcome back</h1><div className="muted small">TRAGS Quality Management Platform</div></div></div>
-        <div className="muted small">{COMPANY_NAME}</div>
+        <div className="muted small">{onDone ? 'Your sign-in has ended after 12 hours. Sign in again to continue; your entries are kept.' : COMPANY_NAME}</div>
         <label className="f">Email<input type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required /></label>
         <label className="f">Password<input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required /></label>
         {err && <div className="red small">{err}</div>}
@@ -92,6 +93,7 @@ export function ChangePassword({ forced }: { forced?: boolean }) {
       <label className="f">Confirm new password<input type="password" autoComplete="new-password" value={f.confirm} onChange={(e) => setF({ ...f, confirm: e.target.value })} required /></label>
       {err && <div className="red small">{err}</div>}
       <button className="primary">Save password</button>
+      {!forced && <div className="muted small">Registered fingerprint and Face ID devices are removed with the old password. Add them again afterwards.</div>}
     </form>
   );
   return forced ? <div className="auth">{body}</div> : <div className="col" style={{ gap: 16 }}>{body}<Devices /></div>;

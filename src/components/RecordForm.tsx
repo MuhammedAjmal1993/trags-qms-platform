@@ -87,13 +87,16 @@ export function RecordForm({ cfg, value, onChange, readOnly, workorders, first, 
         );
   };
   const [open, setOpen] = useState(false);
+  const flagged = cfg.columns.some((c) => !!first && !first.includes(c.key) && flags[c.key]), need = !!first && (flagged || (!!needed && hiddenRequired(cfg, value, first).length > 0));
+  // Opens by itself when something in it is needed; only the person closes it, never the typing.
+  useEffect(() => { if (need) setOpen(true); }, [need]);
   if (!first) return <div className="form-grid">{cfg.columns.map(field)}</div>;
   const rest = cfg.columns.filter((c) => !first.includes(c.key));
-  const missing = hiddenRequired(cfg, value, first).length > 0, need = (missing && !!needed) || rest.some((c) => flags[c.key]);
+  const missing = hiddenRequired(cfg, value, first).length > 0;
   return (
     <div className="form-grid">
       {first.map((k) => cfg.columns.find((c) => c.key === k)).filter((c): c is Column => !!c).map(field)}
-      <details className="moref" open={open || need} onToggle={(e) => { const o = (e.target as HTMLDetailsElement).open; if (!need && e.target === e.currentTarget) setOpen(o); }}>
+      <details className="moref" open={open} onToggle={(e) => { if (e.target === e.currentTarget) setOpen(e.currentTarget.open); }}>
         <summary>More details ({rest.length}){missing ? ': some are needed' : ''}</summary>
         <div className="form-grid">{rest.map(field)}</div>
       </details>

@@ -40,6 +40,6 @@ export function Choice<T extends string>({ label, value, options, onChange }: { 
 /** Records of earlier years that are still open and stand in no list. */
 export function EarlierNote({ list, name }: { list: { register: string; n: number }[]; name: (code: string) => string }) {
   if (!list.length) return null;
-  return <p className="bnote">Still open from earlier years: {list.map((e, i) => <span key={e.register}>{i ? ', ' : ''}<a href={`/r/${e.register}?year=all`}>{name(e.register)} ({e.n})</a></span>)}.</p>;
+  return <p className="bnote">Still open from earlier years: {list.map((e, i) => <span key={e.register}>{i ? ', ' : ''}<a href={`/r/${e.register}?year=all&earlier=1`}>{name(e.register)} ({e.n})</a></span>)}.</p>;
 }
 export const useRegName = (regs: { code: string; name: string }[]) => (c: string) => (regs.find((r) => r.code === c)?.name || c).replace(/^\d+\s+/, '');

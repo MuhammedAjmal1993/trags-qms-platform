@@ -8,6 +8,8 @@ import { Logo } from './components/Brand';
 import { PageSkeleton } from './components/ui';
 import { Assistant } from './components/Assistant';
 import { menu, QSide, QTop, QBanner, PageGuard, usePageTitle, useFabShrink } from './components/QShell';
+import { api, clearCache } from './api';
+import { setUnsaved } from './lib/unsaved';
 import { BottomBar } from './components/BottomBar';
 import { Registers } from './pages/Registers';
 import './qshell.css';
@@ -149,7 +151,7 @@ function Public() {
 }
 
 export default function App() {
-  const { user, loading, needsSetup } = useApp();
+  const { user, loading, needsSetup, expired, refresh } = useApp();
   const [mustChange, setMustChange] = useState(false);
   useEffect(() => {
     const f = () => setMustChange(true);
@@ -165,7 +167,14 @@ export default function App() {
       {needsSetup ? <Setup />
         : !user ? <Public />
         : user.must_change_pw || mustChange ? <ChangePassword forced />
-        : <Suspense fallback={<Blank />}><Routes><Route path="/welcome" element={<Go to="/" />} /><Route path="/raise" element={<><QuickRaise /><Assistant signedIn /></>} /><Route path="*" element={<Shell />} /></Routes></Suspense>}
+        : <><div style={{ display: 'contents', visibility: expired ? 'hidden' : undefined }} inert={expired}><Suspense fallback={<Blank />}><Routes><Route path="/welcome" element={<Go to="/" />} /><Route path="/raise" element={<><QuickRaise /><Assistant signedIn /></>} /><Route path="*" element={<Shell />} /></Routes></Suspense></div>
+          {expired && <div className="again"><Login onDone={async () => {
+            // Another person must not see or send what the former one had open.
+            const s = await api.get('/api/auth/status');
+            clearCache();
+            if (s.user?.id !== user.id) { setUnsaved(null); window.location.reload(); return; }
+            await refresh();
+          }} /></div>}</>}
     </BrowserRouter>
   );
 }

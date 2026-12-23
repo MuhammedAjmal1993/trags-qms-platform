@@ -1,5 +1,6 @@
 // "+ Add" and the bar at the bottom of the phone screen.
 import { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useLocation } from 'react-router-dom';
 import { useSWR } from '../api';
 import { go } from '../lib/motion';
@@ -9,7 +10,8 @@ import { Ic, menu } from './QShell';
 
 const useAdd = () => useSWR<{ registers: string[] }>('/api/worklist/add').data?.registers || [];
 function AddSheet({ codes, onClose }: { codes: string[]; onClose: () => void }) {
-  return <Modal title="Add" onClose={onClose}><div className="addlist">{codes.map((c) => { const h = menu().HUBS[menu().hubOf(`/r/${c}`) || 'registers']; return <button key={c} type="button" className="bli" style={{ '--c': h?.c } as React.CSSProperties} onClick={() => { onClose(); go(`/r/${c}?new=1`); }}><span className="d"><Ic k={h?.i || 'doc'} /></span><b>{ADD_LABEL[c] || c}</b></button>; })}</div></Modal>;
+  // Drawn on the page itself: inside the blurred top bar a window would be cut to the size of the bar.
+  return createPortal(<Modal title="Add" onClose={onClose}><div className="addlist">{codes.map((c) => { const h = menu().HUBS[menu().hubOf(`/r/${c}`) || 'registers']; return <button key={c} type="button" className="bli" style={{ '--c': h?.c } as React.CSSProperties} onClick={() => { onClose(); go(`/r/${c}?new=1`); }}><span className="d"><Ic k={h?.i || 'doc'} /></span><b>{ADD_LABEL[c] || c}</b></button>; })}</div></Modal>, document.body);
 }
 /** The button of the top bar; not shown while no register is kept in the app. */
 export function AddButton() {

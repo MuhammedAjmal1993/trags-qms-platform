@@ -93,3 +93,4 @@ test('a user sees and removes only own keys; a removed key ends', async () => {
   assert.equal((await t.call('DELETE', `${t.P}/${d.id}`, undefined, cookie)).status, 200); refused(await t.enter(d), 'removed');
 });
 test('a user who must change the password still has to', async () => { const { t, d } = await ready(); t.raw.exec('UPDATE users SET must_change_pw=1 WHERE id=1'); const r = await t.enter(d); assert.equal(r.status, 200); assert.equal(r.body.mustChange, true); });
+test('a new password ends the sign-in with registered devices', async () => { const { t, d, cookie } = await ready(); assert.equal((await t.call('POST', '/api/auth/password', { current: PW, password: 'Another-Pass-77' }, cookie)).status, 200); refused(await t.enter(d), 'old device'); });

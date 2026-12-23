@@ -100,24 +100,43 @@ async function syncCounterFromRecords(env: Env, s: any, year: number) {
   }
 }
 
-/** Gives an internal finding without a number the next one of its series (shared/shortform.ts). */
-export async function findingNumber(env: Env, d: Record<string, unknown>): Promise<string> {
-  const year = (toIsoDate(d.issue_date as string) || today()).slice(0, 4), type = String(d.finding_type ?? ''), report = String(d.report_no ?? '').trim();
-  const rows = /^ncr$/i.test(type) ? env.DB.prepare("SELECT json_extract(data,'$.finding_no') AS v FROM records WHERE register='FND' AND deleted=0 AND json_extract(data,'$.finding_no') GLOB '[0-9][0-9]/[0-9]*'")
-    : env.DB.prepare("SELECT json_extract(data,'$.finding_no') AS v FROM records INDEXED BY ix_link_report WHERE register='FND' AND register IN ('AUD','FND','CAI') AND UPPER(TRIM(report_no)) = ? AND +deleted = 0").bind(report.toUpperCase());
-  const have = (await rows.all<{ v: string | null }>()).results.map((x) => x.v || '');
-  return /^ncr$/i.test(type) ? nextNcr(have, year) : nextInReport(type, report, have);
+/** Numbers already used in the series of this finding. Deleted ones count: a number that was issued is never issued again. */
+async function usedNumbers(env: Env, d: Record<string, unknown>): Promise<string[]> {
+  const rows = isNcr(d) ? env.DB.prepare("SELECT json_extract(data,'$.finding_no') AS v FROM records WHERE register='FND' AND UPPER(finding_type)='NCR' AND UPPER(ext_int)='INTERNAL' AND json_extract(data,'$.finding_no') GLOB '[0-9][0-9]/[0-9]*'")
+    : env.DB.prepare("SELECT json_extract(data,'$.finding_no') AS v FROM records INDEXED BY ix_link_report WHERE register='FND' AND register IN ('AUD','FND','CAI') AND UPPER(TRIM(report_no)) = ?").bind(reportOf(d));
+  return (await rows.all<{ v: string | null }>()).results.map((x) => x.v || '');
 }
+const isNcr = (d: Record<string, unknown>) => /^ncr$/i.test(String(d.finding_type ?? '').trim());
+const reportOf = (d: Record<string, unknown>) => String(d.report_no ?? '').trim().toUpperCase();
+const nextOf = (d: Record<string, unknown>, used: string[]) => isNcr(d) ? nextNcr(used, (toIsoDate(d.issue_date as string) || today()).slice(0, 4)) : nextInReport(String(d.finding_type ?? ''), String(d.report_no ?? '').trim(), used);
+/** The number an internal finding gets when it is saved now (shared/shortform.ts). */
+export const findingNumber = async (env: Env, d: Record<string, unknown>) => nextOf(d, await usedNumbers(env, d));
 
-/** Fills an empty finding number before saving. A client's finding without its number is refused. */
-export async function numberFinding(env: Env, d: Record<string, unknown>): Promise<void> {
-  if (String(d.finding_no ?? '').trim()) return;
-  if (givesNumber(d)) { d.finding_no = await findingNumber(env, d); if (!String(d.report_no ?? '').trim()) d.report_no = d.finding_no; }
-  else if (/^external$/i.test(String(d.ext_int ?? '').trim())) throw new HttpError(400, 'Finding No is empty. Enter the number as the client issued it.');
+/** Fills an empty finding number before saving. A client's finding without its number is refused.
+ *  The number is reserved first, so two entries saved at the same moment never get the same one; the answer is the reservation. */
+export async function numberFinding(env: Env, d: Record<string, unknown>): Promise<string | null> {
+  if (String(d.finding_no ?? '').trim()) return null;
+  if (!givesNumber(d)) {
+    if (/^external$/i.test(String(d.ext_int ?? '').trim())) throw new HttpError(400, 'Finding No is empty. Enter the number as the client issued it.');
+    return null;
+  }
+  const used = await usedNumbers(env, d);
+  for (let i = 0; i < 10; i++) {
+    const no = nextOf(d, used), key = `no:${isNcr(d) ? 'NCR' : reportOf(d)}:${no}`;
+    if (await env.DB.prepare("INSERT OR IGNORE INTO create_requests (id, at) VALUES (?, datetime('now')) RETURNING id").bind(key).first()) {
+      d.finding_no = no;
+      if (!String(d.report_no ?? '').trim()) d.report_no = no;
+      return key;
+    }
+    used.push(no);
+  }
+  throw new HttpError(409, 'No number could be given. Please save again.');
 }
+/** Gives a reserved number back when nothing was stored. */
+export const releaseNumber = (env: Env, key: string | null) => (key ? env.DB.prepare('DELETE FROM create_requests WHERE id = ?').bind(key).run() : null);
 
 // ---- record writes ----------------------------------------------------------
-export interface WriteOpts { user?: SessionUser | null; source?: string; uploadId?: number | null; skipSync?: boolean; autoUid?: boolean }
+export interface WriteOpts { user?: SessionUser | null; source?: string; uploadId?: number | null; skipSync?: boolean; autoUid?: boolean; requestId?: string | null; onStored?: () => void }
 
 function promotedValues(cfg: RegisterConfig, data: Record<string, unknown>) {
   const p = promote(cfg, data);
@@ -160,13 +179,17 @@ export async function insertRecord(env: Env, code: string, raw: Record<string, u
   }
   const maxSeq = await env.DB.prepare('SELECT COALESCE(MAX(seq),0) AS m FROM records WHERE register = ?').bind(code).first<{ m: number }>();
   const vals = promotedValues(cfg, data);
-  const res = await env.DB.prepare(`INSERT INTO records (register, ${PROMO_COLS}, seq, data, source, upload_id, created_by, updated_by) VALUES (?,${'?,'.repeat(20)}?,?,?,?,?,?) RETURNING id`)
-    .bind(code, ...vals, seq ?? (maxSeq?.m ?? 0) + 1, JSON.stringify(data), opts.source ?? 'form', opts.uploadId ?? null, opts.user?.id ?? null, opts.user?.id ?? null)
-    .first<{ id: number }>();
-  const id = res!.id;
+  const ins = env.DB.prepare(`INSERT INTO records (register, ${PROMO_COLS}, seq, data, source, upload_id, created_by, updated_by) VALUES (?,${'?,'.repeat(20)}?,?,?,?,?,?) RETURNING id`)
+    .bind(code, ...vals, seq ?? (maxSeq?.m ?? 0) + 1, JSON.stringify(data), opts.source ?? 'form', opts.uploadId ?? null, opts.user?.id ?? null, opts.user?.id ?? null);
+  // The record and the mark of its request are stored together, so a later error never leads to a second record.
+  const id = opts.requestId
+    ? ((await env.DB.batch<{ id: number }>([ins, env.DB.prepare('UPDATE create_requests SET record_id = last_insert_rowid() WHERE id = ?').bind(opts.requestId)]))[0].results[0].id)
+    : (await ins.first<{ id: number }>())!.id;
+  opts.onStored?.();
   await env.DB.prepare('INSERT INTO record_history (record_id, register, action, changes, user_id, user_name) VALUES (?,?,?,?,?,?)')
     .bind(id, code, 'create', JSON.stringify({ source: opts.source ?? 'form' }), opts.user?.id ?? null, opts.user?.name ?? opts.source ?? null).run();
-  if (!opts.skipSync) await runSyncRules(env, code, id, opts);
+  // The request belongs to this record alone, not to an audit row that the rules add.
+  if (!opts.skipSync) await runSyncRules(env, code, id, { ...opts, requestId: null, onStored: undefined });
   return id;
 }
 

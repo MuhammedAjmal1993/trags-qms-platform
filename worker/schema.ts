@@ -250,7 +250,7 @@ export const MIGRATIONS: { id: number; sql: string[] }[] = [
       `CREATE INDEX IF NOT EXISTS ix_link_risk ON records(UPPER(TRIM(json_extract(data,'$.risk_ref')))) WHERE register = 'FND'`,
       // The projects (WONs) a user may see, as a JSON list. NULL = all projects.
       `ALTER TABLE users ADD COLUMN wons TEXT`,
-      `CREATE TABLE IF NOT EXISTS create_requests (id TEXT PRIMARY KEY, record_id INTEGER, at TEXT NOT NULL) WITHOUT ROWID`,
+      `CREATE TABLE IF NOT EXISTS create_requests (id TEXT PRIMARY KEY, record_id INTEGER, hash TEXT, at TEXT NOT NULL) WITHOUT ROWID`,
     ],
   },
   {

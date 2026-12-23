@@ -13,8 +13,9 @@ import { useDebounced } from '../components/ui';
 import { SHORT, givesNumber, shortFields } from '../../shared/shortform';
 import { Drawer, Spinner, Confirm, Modal, PageSkeleton, Stat, Scorecard, ScoreRow, YearChips, CURRENT_YEAR, pct } from '../components/ui';
 import { Download } from 'lucide-react';
+import { setUnsaved } from '../lib/unsaved';
 import { CLOSED_RE, missingRequired, today } from '../../shared/logic';
-import { findingDue, finishedYear } from '../../shared/pdca';
+import { findingDue, finishedYear, isEarlier } from '../../shared/pdca';
 import { TRACK_LABEL, trackOf } from '../../shared/track';
 import { StateLine, TrackBar, isTrack, useTrack, type TrackFilter } from '../components/Track';
 import { Links, useLinks } from '../components/Links';
@@ -77,7 +78,7 @@ export default function RegisterPage() {
   const year = urlYear === null || urlYear === 'latest' ? latest : urlYear === 'all' ? '' : urlYear;
   const [loadedYear, setLoadedYear] = useState<string | null>(null);
   const setYear = (y: string) => {
-    const p = new URLSearchParams(sp); p.set('year', y || 'all'); p.delete('id'); setSf(null); setSp(p, { replace: true });
+    const p = new URLSearchParams(sp); p.set('year', y || 'all'); p.delete('id'); p.delete('earlier'); setSf(null); setSp(p, { replace: true });
   };
   const [wonText, setWonText] = useState(sp.get('won') || '');
   const [won, setWon] = useState(sp.get('won') || '');
@@ -126,11 +127,13 @@ export default function RegisterPage() {
   }, [sp, code]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (sp.get('new')) setOpen('new'); }, [sp]);
 
+  const earlier = sp.get('earlier') === '1';
   const view = useMemo(() => {
-    const list = cfg ? forDisplay(cfg, rows) : rows;
+    // The note "Still open from earlier years" opens exactly those records, with their stored status.
+    const list = cfg ? (earlier ? rows.filter((r) => isEarlier(cfg.code, r.data, today())) : forDisplay(cfg, rows)) : rows;
     // The award track starts in AWARD_FIRST_YEAR: earlier entries are not listed, counted or exported.
     return cfg?.code === 'AWD' ? list.filter((r) => String(r.data.date || r.data.period || '').slice(0, 4) >= String(AWARD_FIRST_YEAR)) : list;
-  }, [cfg, rows]);
+  }, [cfg, rows, earlier]);
 
   const toggleCol = (k: string) => {
     const n = new Set(hidden);
@@ -192,7 +195,8 @@ export default function RegisterPage() {
         {code === 'WQT' && !!year && <span className="muted small">Tests of {year} only. Choose All years for every valid qualification.</span>}
         {loading && <Spinner label={`Loading ${year || 'all years'}`} />}
       </div>
-      {PAST_CLOSED.includes(cfg.code) && finishedYear(cfg.code, `${year}-01-01`, today()) && <div className="past-note" style={{ marginBottom: 10 }}>{year} is a completed year: every item is shown as {cfg.code === 'FND' ? 'closed' : 'completed'}.</div>}
+      {earlier && <div className="past-note" style={{ marginBottom: 10 }}>Only records of earlier years that are still open. <button className="sm" style={{ marginLeft: 6 }} onClick={() => setYear('')}>Show all</button></div>}
+      {!earlier && PAST_CLOSED.includes(cfg.code) && finishedYear(cfg.code, `${year}-01-01`, today()) && <div className="past-note" style={{ marginBottom: 10 }}>{year} is a completed year: every item is shown as {cfg.code === 'FND' ? 'closed' : 'completed'}.</div>}
       {switching ? <div className="sc-row">{[1, 2, 3, 4, 5].map((i) => <div key={i} className="skel" style={{ height: 112 }} />)}</div>
         : <RegisterScorecards cfg={cfg} rows={inTrack} overdue={overdueN} sf={sf} setSf={setSf} />}
       <div className="row" style={{ marginBottom: 10 }}>
@@ -231,17 +235,19 @@ function RecordDrawer({ cfg, row, wos, preset, onClose, onSaved, onChanged }: { 
   const short = !row && !!SHORT[cfg.code];
   const reqId = useRef(crypto.randomUUID());
   const [photos, setPhotos] = useState<File[]>([]), [sent, setSent] = useState<{ id: number; no: string; more: boolean } | null>(null);
-  const [askClose, setAskClose] = useState(false);
+  const editable = row ? can(module, 'edit') : can(module, 'create');
+  const [askClose, setAskClose] = useState<(() => void) | null>(null), [round, setRound] = useState(0);
   const dirty = JSON.stringify(val) !== JSON.stringify(start.current) || photos.length > 0;
-  const close = () => (busy ? undefined : dirty && editable ? setAskClose(true) : onClose());
+  const close = () => (busy ? undefined : dirty && editable ? setAskClose(() => onClose) : onClose());
+  // Links, Back and closing the tab ask too while something is not saved.
+  useEffect(() => { if (!dirty || !editable) return; setUnsaved((leave) => setAskClose(() => leave)); return () => setUnsaved(null); }, [dirty, editable]);
   const [tried, setTried] = useState(false);
-  const [audit, looked] = useAuditFill(cfg.code === 'FND' && !row, val, setVal);
-  const nextNo = useNextNo(cfg.code === 'FND' && !row, val);
+  const [audit, looked, looking] = useAuditFill(cfg.code === 'FND' && !row, val, setVal, start.current);
+  const nextNo = useNextNo(cfg.code === 'FND' && !row, val, round);
   const [detail, setDetail] = useState<any>(null);
   const [busy, setBusy] = useState(false);
   const [confirmDel, setConfirmDel] = useState(false);
   const [tab, setTab] = useState<'form' | 'history' | 'files'>('form');
-  const editable = row ? can(module, 'edit') : can(module, 'create');
   const [links, linksErr, reloadLinks] = useLinks(row?.id ?? null);
   // Findings of this audit that are still open, from the link by report number.
   const openFindings = cfg.code === 'AUD' ? links?.to.filter((l) => l.kind === 'raised' && l.record && !CLOSED_RE.test(l.record.status || '')).length : undefined;
@@ -260,7 +266,7 @@ function RecordDrawer({ cfg, row, wos, preset, onClose, onSaved, onChanged }: { 
     // The next finding of the same report: the report, its audit details, process and location stay.
     const keep = ['report_no', 'primary', 'sub_category', 'ext_int', 'won', 'client', 'issue_date', 'raised_by', 'process', 'location', 'status', 'nature', 'finding_type'];
     const n = Object.fromEntries(keep.filter((k) => val[k] !== undefined).map((k) => [k, val[k]]));
-    start.current = n; setVal(n); setPhotos([]); setSent(null); reqId.current = crypto.randomUUID(); onChanged();
+    start.current = n; setVal(n); setPhotos([]); setSent(null); reqId.current = crypto.randomUUID(); setRound(round + 1); onChanged();
   };
   const save = async (more = false) => {
     const miss = missingRequired(cfg, val).map((k) => cfg.columns.find((c) => c.key === k)?.label || k);
@@ -269,7 +275,10 @@ function RecordDrawer({ cfg, row, wos, preset, onClose, onSaved, onChanged }: { 
     setBusy(true);
     try {
       if (row) { await api.put(`/api/item/${row.id}`, { data: val }); toast('Record updated.'); onSaved(); return; }
-      const r = await api.post(`/api/records/${cfg.code}`, { data: val, request_id: reqId.current }), no = String((cfg.code === 'FND' && r.data.finding_no) || r.data.uid || r.data[cfg.keyFields[0]] || '');
+      const r = await api.post(`/api/records/${cfg.code}`, { data: val, request_id: reqId.current });
+      // The first sending was stored although its answer was lost: what was changed since then is saved as a change.
+      if (r.differs) await api.put(`/api/item/${r.id}`, { data: Object.fromEntries(Object.entries(val).filter(([k, v]) => v || !['finding_no', 'report_no', 'uid'].includes(k))) });
+      const no = String((cfg.code === 'FND' && r.data.finding_no) || r.data.uid || r.data[cfg.keyFields[0]] || '');
       if (photos.length && (await sendPhotos(r.id, photos)).length) { setSent({ id: r.id, no, more }); return; }
       toast(`Saved${no ? ` as ${no}` : ''}.`); afterCreate(more);
     } catch (e: any) { toast(e.message, 'err'); } finally { setBusy(false); }
@@ -313,8 +322,8 @@ function RecordDrawer({ cfg, row, wos, preset, onClose, onSaved, onChanged }: { 
         <span style={{ flex: 1 }} />
         {cfg.code === 'FND' && row && <><button onClick={async () => { try { await (await import('../lib/exactExport')).exportF271(val); toast('F271 form downloaded. Signatures and Section C are left blank.'); } catch (e: any) { toast(e.message, 'err'); } }}>F271 disposition (Excel)</button><button onClick={() => genForm('OBS')}>Observation form (PDF)</button><button onClick={() => genForm('NCR')}>NCR form (F21)</button>{row && can('documents') && <a className="btn" href={`/formats/${row.data.finding_type === 'NCR' ? 'F21' : 'F271'}?from=FND:${row.id}`} target="_blank" rel="noopener">New digital form</a>}</>}
         <button onClick={sent ? onSaved : close}>Close</button>
-        {!row && !sent && cfg.code === 'FND' && editable && <button disabled={busy} onClick={() => save(true)}>Save and add another</button>}
-        {editable && !sent && <button className="primary" disabled={busy} onClick={() => save()}>{busy ? 'Saving…' : 'Save'}</button>}
+        {!row && !sent && cfg.code === 'FND' && editable && <button disabled={busy || looking} onClick={() => save(true)}>Save and add another</button>}
+        {editable && !sent && <button className="primary" disabled={busy || looking} onClick={() => save()}>{busy ? 'Saving…' : 'Save'}</button>}
       </>}>
       {flagsCount > 0 && <div className="card" style={{ borderColor: '#f3c0c0', background: '#fff7f7', marginBottom: 10 }}><b className="red">{flagsCount} field(s) need review.</b> <span className="small">Red fields were inferred or conflict with another register. Editing a field clears its flag.</span></div>}
       {row && <div className="tabs"><button className={tab === 'form' ? 'on' : ''} onClick={() => setTab('form')}>Record</button><button className={tab === 'files' ? 'on' : ''} onClick={() => setTab('files')}>Attachments {detail?.attachments?.length ? `(${detail.attachments.length})` : ''}</button><button className={tab === 'history' ? 'on' : ''} onClick={() => setTab('history')}>History</button></div>}
@@ -325,7 +334,7 @@ function RecordDrawer({ cfg, row, wos, preset, onClose, onSaved, onChanged }: { 
         <RecordForm cfg={cfg} value={val} onChange={setVal} readOnly={!editable} workorders={wos} first={short ? shortFields(cfg.code, val, today()) : undefined} needed={tried || looked} hints={nextNo ? { finding_no: `Will be saved as ${nextNo}`, ...(val.finding_type === 'NCR' && { report_no: 'Leave empty when the NCR stands alone' }) } : undefined} />
         {!row && editable && can(module, 'edit') && <div className="shots"><label className="btn">Add photos<input type="file" accept="image/*" multiple hidden onChange={(e) => { setPhotos([...photos, ...Array.from(e.target.files || [])]); e.target.value = ''; }} /></label>{photos.map((f, i) => <span key={i} className="chip">{f.name}<button type="button" aria-label={`Remove ${f.name}`} onClick={() => setPhotos(photos.filter((_, n) => n !== i))}>×</button></span>)}</div>}
         {cfg.code !== 'WLD' && val.won && <div style={{ marginTop: 12 }}><a href={`/wo/${val.won}`}>Open work order {val.won} drill-down →</a></div>}
-        {row && <div onClickCapture={(e) => { if ((e.target as HTMLElement).closest('a') && JSON.stringify(val) !== JSON.stringify(row.data)) { e.preventDefault(); e.stopPropagation(); toast('Save your changes first, then open the linked record.', 'err'); } }}><Links id={row.id} code={cfg.code} data={links} error={linksErr} reload={reloadLinks} /></div>}
+        {row && <Links id={row.id} code={cfg.code} data={links} error={linksErr} reload={reloadLinks} />}
       </>}
       {tab === 'files' && detail && (
         <div className="col">
@@ -345,7 +354,7 @@ function RecordDrawer({ cfg, row, wos, preset, onClose, onSaved, onChanged }: { 
           ))}
         </div>
       )}
-      {askClose && <Confirm danger yes="Close without saving" text="Your entries are not saved." onNo={() => setAskClose(false)} onYes={onClose} />}
+      {askClose && <Confirm danger yes="Close without saving" text="Your entries are not saved." onNo={() => setAskClose(null)} onYes={() => { const leave = askClose; setAskClose(null); setUnsaved(null); leave(); }} />}
       {confirmDel && <Confirm danger yes="Delete" text="Delete this record? It moves to the Deleted list and can be restored." onNo={() => setConfirmDel(false)} onYes={del} />}
     </Drawer>
   );
@@ -362,31 +371,38 @@ function defaults(cfg: RegisterConfig, preset?: string): Record<string, any> {
 
 type AuditMatch = { id: number; primary: string | null; sub_category: string | null; ext_int: string | null; won: string | null; client: string | null; issue_date: string | null; auditor: string | null };
 /** A typed report number brings the details of its audit into the empty fields. Two audits with one number are shown for choice. */
-function useAuditFill(on: boolean, val: Record<string, any>, setVal: (f: (v: Record<string, any>) => Record<string, any>) => void): [React.ReactNode, boolean] {
-  const { can } = useApp(), no = useDebounced(String(val.report_no ?? '').trim(), 400), given = useRef<Record<string, unknown>>({});
-  const [found, setFound] = useState<{ no: string; list: AuditMatch[]; used: number | null } | null>(null);
+function useAuditFill(on: boolean, val: Record<string, any>, setVal: (f: (v: Record<string, any>) => Record<string, any>) => void, preset: Record<string, any>): [React.ReactNode, boolean, boolean] {
+  const { can } = useApp(), no = String(val.report_no ?? '').trim(), given = useRef<Record<string, unknown>>({});
+  // What "New NCR" and "New observation" set in advance gives way to the details of the audit.
+  const base = useRef(Object.fromEntries(['primary', 'ext_int', 'issue_date'].filter((k) => preset[k]).map((k) => [k, preset[k]])));
+  const [found, setFound] = useState<{ no: string; list: AuditMatch[]; used: number | null; failed?: boolean } | null>(null), [again, setAgain] = useState(0);
   const use = (m: AuditMatch | null) => {
-    const next: Record<string, unknown> = m ? Object.fromEntries(Object.entries({ primary: m.primary, sub_category: m.sub_category, ext_int: m.ext_int, won: m.won, client: m.client, issue_date: m.issue_date, raised_by: m.auditor }).filter(([, v]) => v)) : {}, was = given.current;
-    // Only empty fields and those a former report number filled are set; what was typed stays.
-    setVal((v) => { const o = { ...v }; for (const k of new Set([...Object.keys(was), ...Object.keys(next)])) if (!o[k] || o[k] === was[k]) { if (next[k]) o[k] = next[k]; else if (k in was) delete o[k]; } return o; });
+    const next: Record<string, unknown> = m ? Object.fromEntries(Object.entries({ primary: m.primary, sub_category: m.sub_category, ext_int: m.ext_int, won: m.won, client: m.client, issue_date: m.issue_date, raised_by: m.auditor }).filter(([, v]) => v)) : {}, was = given.current, first = base.current;
+    // Only empty fields and those that a preset or a former report number filled are set; what was typed stays.
+    setVal((v) => { const o = { ...v }; for (const k of new Set([...Object.keys(was), ...Object.keys(next)])) if (!o[k] || o[k] === was[k] || o[k] === first[k]) { if (next[k]) o[k] = next[k]; else if (first[k]) o[k] = first[k]; else delete o[k]; } return o; });
     given.current = next;
   };
   useEffect(() => {
-    if (!on || !can('audits')) return;
-    if (no.length < 3) { setFound(null); use(null); return; }
+    if (!on || !can('audits') || found?.no === no) return;
+    // The details of the former report go at once, so they can never be saved under the new number.
+    setFound(null); use(null);
+    if (no.length < 3) return;
     let live = true;
-    api.get<{ matches: AuditMatch[] }>(`/api/worklist/audit?report=${encodeURIComponent(no)}`).then(({ matches: l }) => { if (!live) return; use(l.length === 1 ? l[0] : null); setFound({ no, list: l, used: l.length === 1 ? l[0].id : null }); }).catch(() => live && setFound(null));
-    return () => { live = false; };
-  }, [no, on]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (!found) return [null, on && no.length >= 3 && !can('audits')];
-  if (!found.list.length) return [<div className="fromaudit warn" role="status">No audit has the number {found.no}. Fill in the details below.</div>, true];
-  if (found.used) return [<div className="fromaudit" role="status">Details from audit {found.no}. You can change them under More details.</div>, true];
-  return [<div className="fromaudit warn" role="status"><span>{found.list.length} audits have the number {found.no}. Choose one:</span>{found.list.map((m) => <button key={m.id} type="button" onClick={() => { use(m); setFound({ ...found, used: m.id }); }}>{[m.sub_category, m.won && `WON ${m.won}`, m.issue_date].filter(Boolean).join(', ') || `Record ${m.id}`}</button>)}</div>, false];
+    const t = window.setTimeout(() => api.get<{ matches: AuditMatch[] }>(`/api/worklist/audit?report=${encodeURIComponent(no)}`).then(({ matches: l }) => { if (!live) return; use(l.length === 1 ? l[0] : null); setFound({ no, list: l, used: l.length === 1 ? l[0].id : null }); }).catch(() => live && setFound({ no, list: [], used: null, failed: true })), 400);
+    return () => { live = false; window.clearTimeout(t); };
+  }, [no, on, again]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!on || no.length < 3) return [null, false, false];
+  if (!can('audits')) return [null, true, false];
+  if (found?.no !== no) return [<div className="fromaudit" role="status">Looking for the audit {no}…</div>, false, true];
+  if (found.failed) return [<div className="fromaudit warn" role="alert"><span>The audit of {no} could not be looked up. Fill in the details below, or</span><button type="button" onClick={() => { setFound(null); setAgain(again + 1); }}>try again</button></div>, true, false];
+  if (!found.list.length) return [<div className="fromaudit warn" role="status">No audit has the number {found.no}. Fill in the details below.</div>, true, false];
+  if (found.used) return [<div className="fromaudit" role="status">Details from audit {found.no}. You can change them under More details.</div>, true, false];
+  return [<div className="fromaudit warn" role="status"><span>{found.list.length} audits have the number {found.no}. Choose one:</span>{found.list.map((m) => <button key={m.id} type="button" onClick={() => { use(m); setFound({ ...found, used: m.id }); }}>{[m.sub_category, m.won && `WON ${m.won}`, m.issue_date].filter(Boolean).join(', ') || `Record ${m.id}`}</button>)}</div>, false, false];
 }
 /** The number an internal finding will get on saving. */
-function useNextNo(on: boolean, v: Record<string, any>): string {
+function useNextNo(on: boolean, v: Record<string, any>, round: number): string {
   const [no, setNo] = useState(''), ask = on && !v.finding_no && givesNumber(v) ? qs({ type: v.finding_type, report: String(v.report_no ?? '').trim(), date: v.issue_date }) : '', q = useDebounced(ask, 400);
-  useEffect(() => { setNo(''); if (!q) return; let live = true; api.get(`/api/worklist/finding-no${q}`).then((r) => live && setNo(r.value)).catch(() => {}); return () => { live = false; }; }, [q]);
+  useEffect(() => { setNo(''); if (!q) return; let live = true; api.get(`/api/worklist/finding-no${q}`).then((r) => live && setNo(r.value)).catch(() => {}); return () => { live = false; }; }, [q, round]);
   return ask ? no : '';
 }
 

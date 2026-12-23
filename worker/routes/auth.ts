@@ -96,5 +96,7 @@ authRoutes.post('/password', async (c) => {
   // Sign out every other session of this user.
   const t = getCookie(c, SESSION_COOKIE)!;
   await c.env.DB.prepare('DELETE FROM sessions WHERE user_id = ? AND id <> ?').bind(user.id, await sha256(t)).run();
+  // Registered devices end too: a device added by somebody who knew the old password must not stay.
+  await c.env.DB.prepare('DELETE FROM passkeys WHERE user_id = ?').bind(user.id).run();
   return c.json({ ok: true });
 });

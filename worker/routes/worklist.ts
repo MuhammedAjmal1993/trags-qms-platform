@@ -67,7 +67,7 @@ worklistRoutes.get('/pdca', async (c) => {
     const today = qatarDay(), year = `${today.slice(0, 4)}-01-01`, mine = projectSql(u), codes = PDCA_REGISTERS.filter((x) => sees(u, x));
     const fields = PDCA_FIELDS.map((k) => (LONG.includes(k) ? `substr(TRIM(json_extract(data,'$.${k}')),1,1) AS ${k}` : J(k))).join(', ');
     // What is surely done is left out here; pdcaOf decides about the rest.
-    const left = (x: string) => (x === 'FND' ? `plan_date >= '${FINISHED_BEFORE}' AND NOT (LOWER(COALESCE(status,'')) = 'closed' AND UPPER(COALESCE(finding_type,'')) <> 'NCR' AND ${J('effectiveness_result').split(' AS')[0]} IS NULL)`
+    const left = (x: string) => (x === 'FND' ? `(plan_date IS NULL OR plan_date >= '${FINISHED_BEFORE}') AND NOT (LOWER(COALESCE(status,'')) = 'closed' AND UPPER(COALESCE(finding_type,'')) <> 'NCR' AND ${J('effectiveness_result').split(' AS')[0]} IS NULL)`
       : x === 'AUD' || x === 'TRN' ? `(plan_date IS NULL OR plan_date >= '${year}')` : MAIN_YEAR.includes(x) ? `(plan_date IS NULL OR plan_date >= '${year}') AND NOT ${ENDED}` : `NOT ${ENDED}`);
     const early = MAIN_YEAR.filter((x) => sees(u, x)), audits = codes.includes('AUD');
     const res = await run(env, [...codes.map((x): [string, unknown[]] => [`SELECT ${BASE}, process, report_no AS rep, ${fields} FROM records WHERE register='${x}' AND deleted=0${mine} AND ${left(x)} ORDER BY plan_date`, []]), ...early.map((x) => earlierSql(u, x, today)),

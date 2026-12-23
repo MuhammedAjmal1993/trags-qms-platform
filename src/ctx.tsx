@@ -8,6 +8,8 @@ export interface User {
 }
 
 interface Ctx {
+  /** The 12-hour sign-in has ended while a page is open. */
+  expired: boolean;
   user: User | null; loading: boolean; needsSetup: boolean;
   registers: (RegisterConfig & { count: number; latest?: string | null; undated?: number })[];
   refresh: () => Promise<void>; refreshRegisters: () => Promise<void>;
@@ -35,17 +37,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
     try { setRegisters(await api.get('/api/registers')); } catch { /* not signed in */ }
   }, []);
 
+  const [expired, setExpired] = useState(false);
   const refresh = useCallback(async () => {
     const s = await api.get('/api/auth/status');
     setNeedsSetup(!!s.needsSetup);
-    setUser(s.user);
+    setUser(s.user); setExpired(false);
     if (s.user && !s.user.must_change_pw) await refreshRegisters();
     setLoading(false);
   }, [refreshRegisters]);
 
   useEffect(() => {
     refresh().catch(() => setLoading(false));
-    const exp = () => { setUser(null); };
+    // The page stays as it is under the sign-in, so typed entries are not lost.
+    const exp = () => setExpired(true);
     window.addEventListener('auth:expired', exp);
     return () => window.removeEventListener('auth:expired', exp);
   }, [refresh]);
@@ -53,7 +57,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const can = useCallback((module: string, action = 'view') => !!user?.permissions?.[module]?.includes(action), [user]);
 
   return (
-    <AppCtx.Provider value={{ user, loading, needsSetup, registers, refresh, refreshRegisters, can, toast }}>
+    <AppCtx.Provider value={{ expired: expired && !!user, user, loading, needsSetup, registers, refresh, refreshRegisters, can, toast }}>
       {children}
       <div className="toasts">{toasts.map((t) => <div key={t.id} className={`toast ${t.kind}`}>{t.msg}</div>)}</div>
     </AppCtx.Provider>

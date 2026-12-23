@@ -39,3 +39,4 @@
 .moref { grid-column: 1 / -1; margin-top: 4px; } .moref > summary { cursor: pointer; font-weight: 650; font-size: 14px; padding: 12px 0; min-height: 44px; } .fieldhint { font-size: 13px; color: var(--muted); }
 .shots { grid-column: 1 / -1; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 12px; } .shots .chip { font-size: 13px; } .shots .chip button { border: 0; background: none; padding: 0 4px; }
 .installapp { display: block; width: 100%; margin: 0 0 10px; padding: 11px 12px; min-height: 44px; border: 1px solid rgba(255,255,255,.28); border-radius: 12px; background: rgba(255,255,255,.08); color: #fff; font: 600 14px/1.35 inherit; font-family: inherit; text-align: left; } button.installapp { cursor: pointer; } button.installapp:hover { background: rgba(255,255,255,.16); }
+.again { position: fixed; inset: 0; z-index: 200; overflow: auto; } .again .auth { min-height: 100%; } .again .back { display: none; }

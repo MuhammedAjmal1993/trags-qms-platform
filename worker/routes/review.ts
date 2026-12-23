@@ -1,7 +1,8 @@
 // QA/QC review queue for quick-raise submissions.
 import { Hono } from 'hono';
 import { type AppEnv, HttpError, requirePerm, logAudit } from '../lib';
-import { insertRecord, numberFinding } from '../core';
+import { insertRecord, numberFinding, releaseNumber } from '../core';
+import { checkDuplicate } from './records';
 import { MODULE_OF_REGISTER } from '../../shared/registers';
 
 export const reviewRoutes = new Hono<AppEnv>();
@@ -21,8 +22,17 @@ reviewRoutes.post('/:id/accept', async (c) => {
   const s = await c.env.DB.prepare('SELECT * FROM submissions WHERE id = ?').bind(id).first<any>();
   if (!s) throw new HttpError(404, 'Submission not found');
   if (s.status !== 'Pending') throw new HttpError(409, `Already ${s.status.toLowerCase()}.`);
-  if (register === 'FND') await numberFinding(c.env, data);
-  const recId = await insertRecord(c.env, register, { ...data, remarks: [data.remarks, `Raised via quick form ${s.ref}`].filter(Boolean).join(' · ') }, { user: c.get('user'), source: `quickraise:${s.ref}` });
+  // Taken first, so the same submission accepted twice at once becomes one record.
+  if (!(await c.env.DB.prepare("UPDATE submissions SET status = 'Accepted', reviewed_by = ?, reviewed_at = datetime('now') WHERE id = ? AND status = 'Pending' RETURNING id").bind(c.get('user').id, id).first())) throw new HttpError(409, 'Already accepted.');
+  let recId: number, given: string | null = null, stored = false;
+  try {
+    if (register === 'FND') given = await numberFinding(c.env, data);
+    await checkDuplicate(c.env, register, data, null);
+    recId = await insertRecord(c.env, register, { ...data, remarks: [data.remarks, `Raised via quick form ${s.ref}`].filter(Boolean).join(' · ') }, { user: c.get('user'), source: `quickraise:${s.ref}`, onStored: () => { stored = true; } });
+  } catch (e) {
+    if (!stored) { await releaseNumber(c.env, given); await c.env.DB.prepare("UPDATE submissions SET status = 'Pending', reviewed_by = NULL, reviewed_at = NULL WHERE id = ?").bind(id).run(); }
+    throw e;
+  }
   for (const key of JSON.parse(s.photos || '[]') as string[]) {
     await c.env.DB.prepare('INSERT INTO attachments (record_id, register, r2_key, filename, mime, size, uploaded_by) VALUES (?,?,?,?,?,?,?)')
       .bind(recId, register, key, key.split('/').pop(), 'image/jpeg', null, c.get('user').id).run();

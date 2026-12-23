@@ -56,3 +56,32 @@ test('a finding accepted from the review queue gets its number too', async () =>
   const x = sub('Q-2'); assert.equal((await t.call('POST', `/api/review/${x}/accept`, { register: 'FND', data: F({ ext_int: 'EXTERNAL' }) })).status, 400);
   assert.equal((t.raw.prepare('SELECT status FROM submissions WHERE id=?').get(x) as any).status, 'Pending');
 });
+// ---- faults found by the independent review, 23-Dec-2026 ----
+test('numbers of clients never move the NCR series', async () => {
+  const t = app(); await t.add('FND', [F({ finding_type: 'NCR', report_no: '26/242', finding_no: '26/242' }), F({ ext_int: 'EXTERNAL', report_no: 'C-1', finding_no: '01/2023-OBS-11' }), F({ ext_int: 'EXTERNAL', finding_type: 'NCR', report_no: 'C-2', finding_no: '26/900' })]);
+  const r = await save(t, 'FND', F({ finding_type: 'NCR', report_no: '' })); assert.equal(r.body.data.finding_no, '26/243'); assert.equal(nextNcr(['01/2023-OBS-11', '26/5'], '2026'), '26/6');
+});
+test('the number of a deleted finding is not given again', async () => {
+  const t = app(), a = await save(t, 'FND', F({ finding_type: 'NCR', report_no: '' })); t.raw.prepare('UPDATE records SET deleted=1 WHERE id=?').run(a.body.id);
+  assert.notEqual((await save(t, 'FND', F({ finding_type: 'NCR', report_no: '' }))).body.data.finding_no, a.body.data.finding_no);
+});
+test('findings saved at the same moment get different numbers', async () => {
+  const t = app(), r = await Promise.all([1, 2, 3, 4].map((i) => save(t, 'FND', F({ finding_type: 'NCR', report_no: `IAR-${i}-26` })))); assert.deepEqual(r.map((x) => x.status), [200, 200, 200, 200]);
+  assert.equal(new Set(r.map((x) => x.body.data.finding_no)).size, 4);
+  const o = await Promise.all([1, 2, 3].map(() => save(t, 'FND', F()))); assert.deepEqual(o.map((x) => x.body.data?.finding_no).sort(), ['OBS-1', 'OBS-2', 'OBS-3']);
+});
+test('a refused finding does not use up a number', async () => { const t = app(); t.raw.exec("CREATE TRIGGER stop BEFORE INSERT ON records BEGIN SELECT RAISE(ABORT,'x'); END"); assert.equal((await save(t, 'FND', F())).status, 500); t.raw.exec('DROP TRIGGER stop'); assert.equal((await save(t, 'FND', F())).body.data.finding_no, 'OBS-1'); });
+test('an error after the record is stored never leads to a second record', async () => {
+  const t = app(), id = { request_id: 'late-failure-1' }; t.raw.exec("CREATE TRIGGER stop BEFORE INSERT ON record_history BEGIN SELECT RAISE(ABORT,'x'); END"); assert.equal((await save(t, 'FND', F(), id)).status, 500); t.raw.exec('DROP TRIGGER stop');
+  const b = await save(t, 'FND', F(), id); assert.equal(b.status, 200); assert.equal(b.body.data.finding_no, 'OBS-1'); assert.equal((t.raw.prepare("SELECT COUNT(*) n FROM records WHERE register='FND'").get() as any).n, 1);
+});
+test('entries changed before the second sending are reported', async () => {
+  const t = app(), id = { request_id: 'changed-entry-1' }; await save(t, 'FND', F(), id); assert.ok(!(await save(t, 'FND', F(), id)).body.differs); const r = await save(t, 'FND', F({ description: 'better' }), id); assert.equal(r.status, 200, JSON.stringify(r.body)); assert.equal(r.body.differs, true); assert.equal(r.body.data.description, 'x');
+});
+test('one submission of the review queue becomes one finding', async () => {
+  const t = testApp([['/api', recordRoutes], ['/api/review', reviewRoutes]]), id = t.raw.prepare("INSERT INTO submissions (ref, kind, data, photos, status) VALUES ('Q-9','OBS','{}','[]','Pending')").run().lastInsertRowid;
+  const r = await Promise.all([1, 2].map(() => t.call('POST', `/api/review/${id}/accept`, { register: 'FND', data: F() }))); assert.deepEqual(r.map((x) => x.status).sort(), [200, 409]); assert.equal((t.raw.prepare("SELECT COUNT(*) n FROM records WHERE register='FND'").get() as any).n, 1);
+  const two = t.raw.prepare("INSERT INTO submissions (ref, kind, data, photos, status) VALUES ('Q-10','OBS','{}','[]','Pending')").run().lastInsertRowid; assert.equal((await t.call('POST', `/api/review/${two}/accept`, { register: 'FND', data: F({ finding_no: 'OBS-1' }) })).status, 409);
+  assert.equal((t.raw.prepare('SELECT status FROM submissions WHERE id=?').get(two) as any).status, 'Pending');
+});
+test('PDCA counts an open finding without a date', async () => { const t = app(); await t.add('FND', [F({ finding_no: 'OBS-1', issue_date: '' })]); assert.equal((await t.call('GET', '/api/worklist/pdca')).body.items.length, 1); });

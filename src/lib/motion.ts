@@ -2,6 +2,7 @@
 // with a view transition, a Back button that knows the page it returns to, and restored scroll and filters.
 import { useEffect, useLayoutEffect, useState } from 'react';
 import { useLocation, useNavigate, useNavigationType, type NavigateFunction } from 'react-router-dom';
+import { leaveOr } from './unsaved';
 
 const reduce = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 let committed: (() => void) | null = null;
@@ -24,7 +25,7 @@ export function go(to: string, opts?: { replace?: boolean }) {
   const t = toRoute(to);
   if (!navigate) { window.location.href = t; return; }
   if (t === location.pathname + location.search) { window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
-  move(() => navigate!(t, opts));
+  leaveOr(() => move(() => navigate!(t, opts)));
 }
 export const goBack = () => move(() => navigate?.(-1));
 

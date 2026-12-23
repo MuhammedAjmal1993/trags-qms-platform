@@ -30,7 +30,7 @@ export const givesNumber = (d: Record<string, unknown>) => /^internal$/i.test(te
 /** The next NCR number. The series has run on without a restart since 2020 (20/126 ... 26/242), so all years count. */
 export function nextNcr(existing: string[], year: string): string {
   let n = 0;
-  for (const x of existing) { const m = text(x).match(/^\d\d\/(\d{1,4})(?!\d)/); if (m) n = Math.max(n, Number(m[1])); }
+  for (const x of existing) { const m = text(x).match(/^\d\d\/(\d{1,4})$/); if (m) n = Math.max(n, Number(m[1])); }
   return `${year.slice(2)}/${n + 1}`;
 }
 /** The next OBS or AFI number within a report, in the style the report already uses (OBS-1 or OBS-001). */
