@@ -276,10 +276,11 @@ function RecordDrawer({ cfg, row, wos, preset, onClose, onSaved, onChanged }: { 
     if (miss.length) return toast(`Required: ${miss.join(', ')}`, 'err');
     setBusy(true);
     try {
-      if (row) { await api.put(`/api/item/${row.id}`, { data: val }); toast('Record updated.'); onSaved(); return; }
+      if (row) { const u = await api.put(`/api/item/${row.id}`, { data: val }); toast(val._auto_no ? `Record updated. Finding No ${u.data.finding_no}.` : 'Record updated.'); onSaved(); return; }
       const r = await api.post(`/api/records/${cfg.code}`, { data: val, request_id: reqId.current });
       // The first sending was stored although its answer was lost: what was changed since then is saved as a change.
-      if (r.differs) await api.put(`/api/item/${r.id}`, { data: Object.fromEntries(Object.entries(val).filter(([k, v]) => v || !['finding_no', 'report_no', 'uid'].includes(k))) });
+      const shown = val._auto_no && val._auto_no === val.finding_no;
+      if (r.differs) await api.put(`/api/item/${r.id}`, { data: Object.fromEntries(Object.entries(val).filter(([k, v]) => k !== '_auto_no' && !(shown && k === 'finding_no') && (v || !['finding_no', 'report_no', 'uid'].includes(k)))) });
       const no = String((cfg.code === 'FND' && r.data.finding_no) || r.data.uid || r.data[cfg.keyFields[0]] || '');
       if (photos.length && (await sendPhotos(r.id, photos)).length) { setSent({ id: r.id, no, more }); return; }
       toast(`Saved${no ? ` as ${no}` : ''}.`); afterCreate(more);

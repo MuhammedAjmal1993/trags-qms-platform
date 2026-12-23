@@ -1,6 +1,6 @@
 import { test, mock } from 'node:test';
 import assert from 'node:assert/strict';
-import { rhythm, secondThursday, typedDate } from '../../shared/calendar';
+import { hasResult, rhythm, secondThursday, typedDate } from '../../shared/calendar';
 import { toIsoDate } from '../../shared/logic';
 import { pdcaOf } from '../../shared/pdca';
 import { testApp, without } from '../testkit/app';
@@ -45,3 +45,8 @@ test('the PDCA counts equal pdcaOf over the same rows', async () => {
   for (const r of t.raw.prepare('SELECT id, register, report_no, data FROM records').all() as any[]) { const p = pdcaOf(r.register, { ...JSON.parse(r.data), open_findings: r.report_no === 'A1' ? 1 : 0 }, '2026-12-22'); if (p && p.step !== 'DONE') want.push(`${r.id} ${p.step} ${p.waits}`); }
   assert.deepEqual(items.map((i: any) => `${i.id} ${i.step} ${i.waits}`).sort(), want.sort()); assert.equal(want.length, 6);
 });
+test('fixed dates and expiries are never counted as passed without a result', () => {
+  const i = (kind: string, id: number | null) => hasResult({ kind, id } as any); for (const k of ['audit', 'training', 'event', 'mrm', 'action', 'week']) assert.equal(i(k, 1), true, k);
+  for (const k of ['update', 'policy', 'certificate', 'dnv', 'document']) assert.equal(i(k, 1), false, k); assert.equal(i('mrm', null), false);
+});
+test('the monthly update opens the report in the PowerPoint format', async () => { const u = (await cal(app(), 2026)).filter((x) => x.kind === 'update'); assert.equal(u.length, 12); assert.ok(u.every((x) => x.to === '/reports?tab=powerpoint')); });

@@ -79,3 +79,5 @@ The owner prefers the design and arrangement of 22 December and wants every elem
 Kept from stage 3: automatic finding numbers, Save and add another, photos, audit look-up, unsaved warning, links, track and PDCA line, new digital form, formats, register sync, PowerPoint report, passkeys, installable app, phone bar.
 
 Guarded by `tools/base/menu.test.ts`: menu, hubs, dashboards, registers, tiles, titles and every fixed text of the working pages of 22 December must stay in the code.
+
+Independent code review, 23-Dec-2026 (9 points, all corrected): "Next #" shows the number and saving gives the free one, so two entries never share a number; a stand-alone NCR always gets its report number; text typed while the number loads is kept; a number of the wrong series is taken back when category, report or year change; the current page stays marked when the address holds a month, filter or tab; fixed dates are no longer counted as "Passed, not done"; a year that cannot be loaded shows an error, not zeros; the search offers each page once and only with its right; the monthly update in the calendar opens the PowerPoint report.

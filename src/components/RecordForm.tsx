@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Column, RegisterConfig } from '../../shared/registers';
 import { computeColumn, toIsoDate } from '../../shared/logic';
-import { givesNumber, hiddenRequired } from '../../shared/shortform';
+import { givesNumber, hiddenRequired, numberSeries } from '../../shared/shortform';
 import { api, qs } from '../api';
 import { fmtValue } from './ui';
 
@@ -13,8 +13,12 @@ export function RecordForm({ cfg, value, onChange, readOnly, workorders, first, 
   workorders?: { won: string; client: string; title: string; project_no: string }[];
 }) {
   const flags: Record<string, string> = value._flags || {};
+  // The newest entries: an answer that arrives later is added to them and never replaces what was typed meanwhile.
+  const latest = useRef(value);
+  latest.current = value;
   const set = (k: string, v: any) => {
     const next = { ...value, [k]: v };
+    if (k === 'finding_no') delete next._auto_no;
     // WON drives client: fill client from the Work Order master when blank.
     if (k === 'won' && workorders) {
       const wo = workorders.find((w) => w.won === String(v).trim());
@@ -29,7 +33,7 @@ export function RecordForm({ cfg, value, onChange, readOnly, workorders, first, 
 
   const [reserving, setReserving] = useState('');
   const [reserveErr, setReserveErr] = useState<Record<string, string>>({});
-  // A finding gets the number that saving would give, so the button and the automatic number never differ.
+  // A finding shows the number that saving would give. The mark _auto_no tells the server to give the free number on saving.
   const isFindingNo = (col: Column) => cfg.code === 'FND' && col.key === 'finding_no';
   const findingNo = async () => {
     if (!givesNumber(value)) throw new Error(/^external$/i.test(String(value.ext_int ?? '').trim()) ? "Enter the client's number for an external finding." : 'Choose Internal and the finding category first.');
@@ -37,14 +41,24 @@ export function RecordForm({ cfg, value, onChange, readOnly, workorders, first, 
     if (!r.value) throw new Error('Enter the report number first.');
     return r;
   };
+  // The shown number belongs to one series. When category, report or year change, the field returns to what it was before.
+  const seriesNow = cfg.code === 'FND' ? numberSeries(value) : '', shownFor = useRef(''), before = useRef<unknown>(undefined);
+  useEffect(() => {
+    const v = latest.current;
+    if (!v._auto_no || v.finding_no !== v._auto_no || !shownFor.current || shownFor.current === seriesNow) return;
+    const next = { ...v }; delete next._auto_no; if (before.current) next.finding_no = before.current; else delete next.finding_no;
+    onChange(next);
+  }, [seriesNow]); // eslint-disable-line react-hooks/exhaustive-deps
   const reserve = async (col: Column) => {
     const s = series.find((x) => x.field === col.key);
     if (!s && !isFindingNo(col)) return;
     const d = toIsoDate(value[cfg.columns.find((c) => c.role === 'plan_date')?.key || '']);
     setReserving(col.key); setReserveErr({ ...reserveErr, [col.key]: '' });
     try {
-      const r = isFindingNo(col) ? await findingNo() : await api.post(`/api/numbering/reserve/${s.code}${d ? `?year=${d.slice(0, 4)}` : ''}`);
-      set(col.key, r.value);
+      const r = isFindingNo(col) ? await findingNo() : await api.post(`/api/numbering/reserve/${s.code}${d ? `?year=${d.slice(0, 4)}` : ''}`), now = latest.current;
+      if (!isFindingNo(col)) onChange({ ...now, [col.key]: r.value });
+      else if (numberSeries(now) !== seriesNow) throw new Error('The entries have changed. Press Next # again.');
+      else { if (!now._auto_no) before.current = now.finding_no; shownFor.current = seriesNow; onChange({ ...now, finding_no: r.value, _auto_no: r.value }); }
     } catch (e: any) { setReserveErr({ ...reserveErr, [col.key]: e.message || 'Could not assign a number.' }); }
     finally { setReserving(''); }
   };

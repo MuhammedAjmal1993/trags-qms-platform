@@ -85,7 +85,7 @@ worklistRoutes.get('/pdca', async (c) => {
 worklistRoutes.get('/calendar', async (c) => {
   const u = c.get('user'), year = Number(c.req.query('year') || qatarDay().slice(0, 4));
   if (!Number.isInteger(year) || year < 2015 || year > 2100) throw new HttpError(400, 'Choose a year between 2015 and 2100.');
-  return cached(c.env, `worklist:calendar:${year}${rightsKey(u)}`, async (env) => {
+  return cached(c.env, `worklist:calendar2:${year}${rightsKey(u)}`, async (env) => {
     const a = `${year}-01-01`, z = `${year}-12-31`, mine = projectSql(u), list: { k: string; sql: string; args: unknown[] }[] = [];
     const add = (code: string, date: string, done: string, extra = '', where = '') => { if (sees(u, code)) list.push({ k: code, sql: `SELECT ${BASE}, ${date} AS day, ${done} AS done, LOWER(COALESCE(status,'')) LIKE 'cancel%' AS off${extra} FROM records WHERE register='${code}' AND deleted=0${mine} AND ${where || `${date} BETWEEN ? AND ?`}`, args: where ? [] : [a, z] }); };
     for (const code of ['AUD', 'TRN']) add(code, 'COALESCE(actual_date, plan_date)', DONE);
@@ -117,7 +117,7 @@ worklistRoutes.get('/calendar', async (c) => {
       put(day, true, mrm ? 'mrm' : week ? 'week' : x.k === 'AUD' ? 'audit' : x.k === 'TRN' ? 'training' : x.k === 'MRA' ? 'action' : x.k === 'PCR' ? 'certificate' : 'event', x.k === 'AUD' || x.k === 'MRA' ? `${r.no || 'Audit'}${r.text ? ` · ${r.text}` : ''}` : x.k === 'MRM' ? r.no || 'MRM' : r.text || r.no || '', !!r.done);
     } });
     const today = qatarDay();
-    for (const r of rhythm(year)) if ((r.kind !== 'mrm' && r.kind !== 'week') || !held.has(r.kind + r.date.slice(0, 7))) items.push({ ...r, register: null, id: null, done: false, track: 'QMS', to: r.kind === 'update' ? '/reports' : r.kind === 'mrm' ? '/r/MRM' : r.kind === 'week' ? '/r/EVT' : '/documents' });
+    for (const r of rhythm(year)) if ((r.kind !== 'mrm' && r.kind !== 'week') || !held.has(r.kind + r.date.slice(0, 7))) items.push({ ...r, register: null, id: null, done: false, track: 'QMS', to: r.kind === 'update' ? '/reports?tab=powerpoint' : r.kind === 'mrm' ? '/r/MRM' : r.kind === 'week' ? '/r/EVT' : '/documents' });
     items.sort((p, q) => ((p.date || '9') < (q.date || '9') ? -1 : (p.date || '9') > (q.date || '9') ? 1 : 0));
     return JSON.stringify({ today, year, items });
   }, { parts: true });

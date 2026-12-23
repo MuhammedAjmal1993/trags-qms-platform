@@ -10,10 +10,10 @@ import { AddButton } from './BottomBar';
 import { InstallHint } from './Install';
 
 type Hub = { t: string; c: string; g: string; i: string; m?: string; d: string; href?: string; also?: string[]; tabs?: [string, string, string, string?][]; regs?: [string, string, string][]; pages?: [string, string, string, string, string?][] };
-type Menu = { HUBS: Record<string, Hub>; NAV: [string, string[]][]; TINT: Record<string, string>; MOVED: Record<string, string>; tabsOf: (h: Hub, can: (m: string) => boolean) => [string, string, string, string?][]; shows: (h: Hub, can: (m: string) => boolean) => boolean; hubOf: (path: string, search?: string) => string | null };
+type Menu = { HUBS: Record<string, Hub>; NAV: [string, string[]][]; TINT: Record<string, string>; MOVED: Record<string, string>; tabsOf: (h: Hub, can: (m: string) => boolean) => [string, string, string, string?][]; shows: (h: Hub, can: (m: string) => boolean) => boolean; hubOf: (path: string, search?: string) => string | null; pageAt: (pages: Hub['pages'], path: string, search?: string) => string | null };
 declare global { interface Window { QMENU?: Menu; QICONS?: Record<string, string> } }
 
-const FALLBACK: Menu = { HUBS: {}, NAV: [], TINT: {}, MOVED: {}, tabsOf: (h) => h.tabs || [], shows: () => true, hubOf: () => null };
+const FALLBACK: Menu = { HUBS: {}, NAV: [], TINT: {}, MOVED: {}, tabsOf: (h) => h.tabs || [], shows: () => true, hubOf: () => null, pageAt: () => null };
 export const menu = (): Menu => window.QMENU || FALLBACK;
 const QMS = '/app/';
 const tint = (c: string) => menu().TINT[c] || c;
@@ -34,7 +34,6 @@ export function QSide({ onNavigate }: { onNavigate: () => void }) {
   const nav = useNavigate();
   const { data: home } = useSWR<any>('/api/stats/home');
   const M = menu();
-  const here = loc.pathname + loc.search;
   // One entry for all registers: the register itself is chosen in the main area.
   const dash = loc.pathname.match(/^\/app(?:\/([^/]*)(?:\/([^/]*))?)?/);
   const hub = dash ? (dash[1] === 'upload' ? 'tools' : dash[1] || 'home') : /^\/r(egisters)?(\/|$)/.test(loc.pathname) ? 'registers' : M.hubOf(loc.pathname, loc.search);
@@ -64,7 +63,7 @@ export function QSide({ onNavigate }: { onNavigate: () => void }) {
                     <Go to={h.href || (h.m && !can(h.m) && !tabs.length && pages[0]?.[1]) || QMS + k} className={open ? 'on' : ''} style={cssVar({ '--c': h.c === '#334155' || h.c === '#475569' ? '#94a3b8' : h.c })}><span className="d" style={cssVar({ '--c': c })}><Ic k={h.i} /></span>{h.t}{pend}</Go>
                     {open && tabs.map((t) => <a key={t[0]} className={`sub ${(tab || (dash ? first : null)) === t[0] ? 'on' : ''}`} href={`${QMS}${k}/${t[0]}`} style={cssVar({ '--c': c })}>{t[1]}</a>)}
                     {open && !!pages.length && k !== 'home' && <div className="subh">Working pages</div>}
-                    {open && pages.map((p) => <Go key={p[1]} to={p[1]} className={`sub ${here === p[1] || (loc.pathname === p[1] && !loc.search) ? 'on' : ''}`} style={cssVar({ '--c': c })}>{p[0]}</Go>)}
+                    {open && pages.map((p) => <Go key={p[1]} to={p[1]} className={`sub ${M.pageAt(pages, loc.pathname, loc.search) === p[1] ? 'on' : ''}`} style={cssVar({ '--c': c })}>{p[0]}</Go>)}
                   </Fragment>
                 );
               })}
@@ -148,8 +147,8 @@ export function QBanner({ title, sub }: { title: string; sub?: string }) {
   const cur = groups.find((g) => g.k === (pick || own?.k));
   const tabs = !code && k !== 'registers' ? M.tabsOf(h, can) : [];
   const pages = !code ? (h.pages || []).filter((p) => !p[1].startsWith('/app/') && (!p[3] || can(p[3]))) : [];
-  const here = loc.pathname + loc.search;
-  const known = tabs.some((t) => loc.pathname === '/review' && t[0] === 'review') || pages.some((p) => p[1] === here || (p[1] === loc.pathname && !loc.search)) || k === 'registers' || h.href === loc.pathname;
+  const at = M.pageAt(pages, loc.pathname, loc.search);
+  const known = tabs.some((t) => loc.pathname === '/review' && t[0] === 'review') || !!at || k === 'registers' || h.href === loc.pathname;
   return (
     <div className="hh no-print" style={cssVar({ '--g': h.g, '--c': h.c })}>
       <div className="row1">
@@ -165,7 +164,7 @@ export function QBanner({ title, sub }: { title: string; sub?: string }) {
         {!code && !known && <span className="on">{title}</span>}
         {k === 'home' && can('dashboard') && <a href={`${QMS}home`}><Ic k="home" />{h.t}</a>}
         {tabs.map((t) => <a key={t[0]} href={`${QMS}${k}/${t[0]}`} className={loc.pathname === '/review' && t[0] === 'review' ? 'on' : ''}><Ic k={t[2]} />{t[1]}</a>)}
-        {pages.map((p) => <a key={p[1]} href={p[1]} className={p[1] === here || (p[1] === loc.pathname && !loc.search) ? 'on' : ''}><Ic k={p[2]} />{p[0]}</a>)}
+        {pages.map((p) => <a key={p[1]} href={p[1]} className={p[1] === at ? 'on' : ''} aria-current={p[1] === at ? 'page' : undefined}><Ic k={p[2]} />{p[0]}</a>)}
       </nav> : <div style={{ height: 22 }} />}
     </div>
   );

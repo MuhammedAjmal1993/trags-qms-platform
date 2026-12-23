@@ -102,6 +102,7 @@ export function useSWR<T = any>(url: string | null, opts: { refreshMs?: number }
   }, [url]);
   useEffect(() => {
     if (!url) return;
+    setError(''); // a failure of the former address says nothing about this one
     const c = readCache<T>(url);
     if (c !== undefined) setData(c);
     load();

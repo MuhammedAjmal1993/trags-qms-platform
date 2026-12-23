@@ -112,10 +112,22 @@ const nextOf = (d: Record<string, unknown>, used: string[]) => isNcr(d) ? nextNc
 /** The number an internal finding gets when it is saved now (shared/shortform.ts). */
 export const findingNumber = async (env: Env, d: Record<string, unknown>) => nextOf(d, await usedNumbers(env, d));
 
+/** "Next #" only shows the number (_auto_no). As long as nobody typed over it, saving gives the number that is free at that moment. */
+export function takeShown(d: Record<string, unknown>): boolean {
+  const shown = String(d._auto_no ?? '').trim(), auto = !!shown && String(d.finding_no ?? '').trim() === shown;
+  delete d._auto_no;
+  if (auto) d.finding_no = null;
+  return auto;
+}
 /** Fills an empty finding number before saving. A client's finding without its number is refused.
  *  The number is reserved first, so two entries saved at the same moment never get the same one; the answer is the reservation. */
 export async function numberFinding(env: Env, d: Record<string, unknown>): Promise<string | null> {
-  if (String(d.finding_no ?? '').trim()) return null;
+  takeShown(d);
+  if (String(d.finding_no ?? '').trim()) {
+    // A stand-alone NCR is its own report, whether its number was typed or given.
+    if (givesNumber(d) && isNcr(d) && !reportOf(d)) d.report_no = String(d.finding_no).trim();
+    return null;
+  }
   if (!givesNumber(d)) {
     if (/^external$/i.test(String(d.ext_int ?? '').trim())) throw new HttpError(400, 'Finding No is empty. Enter the number as the client issued it.');
     return null;
@@ -147,6 +159,7 @@ const PROMO_COLS = 'uid, row_key, won, client, status, category, sub_category, e
 export async function insertRecord(env: Env, code: string, raw: Record<string, unknown>, opts: WriteOpts = {}): Promise<number> {
   const cfg = await getConfig(env, code);
   let data = normaliseRow(cfg, raw);
+  delete data._auto_no;
   data = applyRegisterDefaults(cfg, data);
   await fillFromWorkOrder(env, cfg, data);
   const uidCol = cfg.columns.find((c) => c.role === 'uid');
@@ -198,7 +211,8 @@ export async function updateRecord(env: Env, id: number, patch: Record<string, u
   if (!row) throw new HttpError(404, 'Record not found');
   const cfg = await getConfig(env, row.register);
   const before = JSON.parse(row.data);
-  const merged = { ...before, ...patch };
+  const merged: Record<string, unknown> = { ...before, ...patch };
+  delete merged._auto_no;
   let data = normaliseRow(cfg, merged);
   data = applyRegisterDefaults(cfg, data);
   // A user edit to a flagged field clears its review flag.

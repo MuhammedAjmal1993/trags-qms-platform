@@ -4,6 +4,8 @@ export type CalKind = 'audit' | 'training' | 'event' | 'mrm' | 'action' | 'certi
 export const CAL_LABEL: Record<CalKind, string> = { audit: 'Audit', training: 'Training', event: 'Event', mrm: 'Management review', action: 'MRM action', certificate: 'Certificate', dnv: 'DNV', document: 'Document', update: 'Monthly update', week: 'World Quality Week', policy: 'Quality policy' };
 /** exact = false: only the month is known, and the page never shows it as a day. date = null: the typed text is no date. */
 export interface CalItem { date: string | null; exact: boolean; kind: CalKind; title: string; register: string | null; id: number | null; done: boolean; track: 'QMS' | 'PROJECT' | null; to: string | null }
+/** Only these can be done or missed; a fixed date, a certificate or a document has no result of its own. */
+export const hasResult = (i: Pick<CalItem, 'kind' | 'id'>): boolean => i.id !== null && ['audit', 'training', 'event', 'mrm', 'action', 'week'].includes(i.kind);
 export interface Rhythm { date: string; exact: boolean; kind: 'update' | 'mrm' | 'week' | 'policy'; title: string }
 
 const two = (n: number) => String(n).padStart(2, '0');

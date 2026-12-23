@@ -6,7 +6,7 @@ import { ErrorState, PageSkeleton } from '../components/ui';
 import { Ic } from '../components/QShell';
 import { isTrack, trackOptions, useTrack } from '../components/Track';
 import { Card, Li, Mini, Rich, Seg, Tile, hue, type Hue } from '../components/Rich';
-import { CAL_LABEL, type CalItem, type CalKind } from '../../shared/calendar';
+import { CAL_LABEL, hasResult, type CalItem, type CalKind } from '../../shared/calendar';
 import { today as qatarDay } from '../../shared/logic';
 
 const HUE: Record<CalKind, Hue> = { audit: 'indigo', training: 'teal', event: 'pink', mrm: 'violet', action: 'orange', certificate: 'cyan', dnv: 'green', document: 'slate', update: 'blue', week: 'pink', policy: 'navy' };
@@ -18,7 +18,9 @@ export default function QualityCalendar() {
   const [sp, setSp] = useSearchParams(), now = qatarDay();
   const month = /^(20[1-9]\d|2100)-(0[1-9]|1[0-2])$/.test(sp.get('month') || '') && sp.get('month')! >= '2015' ? sp.get('month')! : now.slice(0, 7);
   const [y, m] = month.split('-').map(Number);
-  const { data, error, reload } = useSWR<{ items: CalItem[] }>(`/api/worklist/calendar?year=${y}`);
+  const { data: got, error, reload } = useSWR<{ year: number; items: CalItem[] }>(`/api/worklist/calendar?year=${y}`);
+  // While another year is loading, or when it fails, the dates of the former year are not taken for an empty year.
+  const data = got?.year === y ? got : undefined;
   const [track, setTrack] = useTrack();
   const [kind, setKind] = useState<CalKind | ''>('');
   const [openDay, setOpenDay] = useState('');
@@ -27,11 +29,10 @@ export default function QualityCalendar() {
   // On a narrow screen the row of months scrolls: the shown month stands in the middle of it.
   const strip = useRef<HTMLDivElement>(null);
   useEffect(() => { const el = strip.current, on = el?.querySelector<HTMLElement>('.on'); if (el && on) el.scrollLeft += on.getBoundingClientRect().left - el.getBoundingClientRect().left - (el.clientWidth - on.offsetWidth) / 2; }, [month, data]);
-  if (error && !data) return <ErrorState message={error} onRetry={reload} />;
   const all = (data?.items || []).filter((i) => isTrack(track, i.track)), inMonth = all.filter((i) => i.date?.startsWith(month));
   const shown = kind ? inMonth.filter((i) => i.kind === kind) : inMonth, exact = shown.filter((i) => i.exact), loose = shown.filter((i) => !i.exact), unclear = all.filter((i) => !i.date && (!kind || i.kind === kind));
   const kinds = (Object.keys(CAL_LABEL) as CalKind[]).filter((k) => k === kind || inMonth.some((i) => i.kind === k));
-  const done = shown.filter((i) => i.done).length, passed = exact.filter((i) => !i.done && i.date! < now).length, ahead = exact.filter((i) => !i.done && i.date! >= now).length;
+  const due = shown.filter(hasResult), done = due.filter((i) => i.done).length, passed = due.filter((i) => i.exact && !i.done && i.date! < now).length, ahead = exact.filter((i) => !i.done && i.date! >= now).length;
   const first = new Date(Date.UTC(y, m - 1, 1)).getUTCDay(), days = new Date(Date.UTC(y, m, 0)).getUTCDate();
   const Ev = ({ i }: { i: CalItem }) => <a className={`ev ${i.done ? 'dn' : ''}`} href={i.to || undefined} style={c(i.kind)} title={`${CAL_LABEL[i.kind]}: ${i.title}${i.done ? ' (done)' : ''}`}><span>{i.title}</span>{i.done && <span className="sr"> (done)</span>}</a>;
   return (<>
@@ -49,10 +50,10 @@ export default function QualityCalendar() {
         </div>
       </div>
     </Rich>
-    {!data ? <PageSkeleton /> : <Rich>
+    {!data ? (error ? <ErrorState message={error} onRetry={reload} /> : <PageSkeleton />) : <Rich>
       <div className="kgrid k4">
         <Tile at={0} t={`In ${MONTHS[m - 1]}`} v={shown.length} g="blue" i="cal" s={kind ? CAL_LABEL[kind] : 'All dates of the month'} />
-        <Tile at={1} t="Done" v={done} g="green" i="check" s={shown.length ? `${Math.round((done / shown.length) * 100)}% of the month` : 'No dates'} bar={shown.length ? done / shown.length : 0} />
+        <Tile at={1} t="Done" v={done} g="green" i="check" s={due.length ? `${Math.round((done / due.length) * 100)}% of ${due.length} ${due.length === 1 ? 'activity' : 'activities'}` : 'No activities'} bar={due.length ? done / due.length : 0} />
         <Tile at={2} t="Still ahead" v={ahead} g="orange" i="trend" s="Today or later in this month" />
         <Tile at={3} t="Passed, not done" v={passed} g={passed ? 'red' : 'slate'} i="find" s="Date passed without a result" />
       </div>

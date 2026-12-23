@@ -93,6 +93,12 @@ window.QMENU={
 // Tabs a user may open: a tab with its own module needs that module, any other tab the module of its hub.
 window.QMENU.tabsOf=function(h,can){return(h.tabs||[]).filter(t=>!(t[3]||h.m)||can(t[3]||h.m))};
 window.QMENU.shows=function(h,can){return !h.m||can(h.m)||window.QMENU.tabsOf(h,can).length>0||h===window.QMENU.HUBS.home};
+// The page of a hub that an address shows. A month, a filter or a report tab in the address does not change the page;
+// of two pages with one path the one whose own settings stand in the address wins ('/documents?tab=cert').
+window.QMENU.pageAt=function(pages,path,search){path=path.replace(/^\/formats\/.*/,'/formats');const has=(search||'').replace(/^\?/,'').split('&');let best=null,most=-1;
+ (pages||[]).forEach(p=>{const a=p[1].split('?'),need=a[1]?a[1].split('&'):[];if(a[0]===path&&need.every(x=>has.includes(x))&&need.length>most){best=p[1];most=need.length}});return best};
+// Working pages for the search: each address once, and only with its right.
+window.QMENU.searchPages=function(can){const seen={},out=[],H=window.QMENU.HUBS;for(const k in H)(H[k].pages||[]).forEach(p=>{if(seen[p[1]]||(p[3]&&!can(p[3])))return;seen[p[1]]=1;out.push({p,h:H[k]})});return out};
 window.QMENU.hubOf=function(path,search){path=path.replace(/^\/formats\/.*/,'/formats');const H=window.QMENU.HUBS;const m=path.match(/^\/r\/([A-Z]+)/);
  for(const k in H){const h=H[k];if(m&&(h.regs||[]).some(r=>r[0]===m[1]))return k;if(h.href===path||(h.also||[]).includes(path))return k;if((h.pages||[]).some(p=>p[1].split('?')[0]===path))return k}
  return null};

@@ -49,3 +49,15 @@ test('no text of the registers and working pages of 22 December is missing', () 
   for (const f of list(`git ls-tree -r --name-only ${AT} src`)) { if (f === 'src/pages/Home.tsx') continue; for (const t of texts(show(f))) if (!have.includes(t.replace(/\s+/g, ' ')) && !REWORDED.includes(t)) lost.push(`${f}: ${t}`); }
   assert.deepEqual(lost, []);
 });
+// ---- review of the restored design, 23-Dec-2026 ----
+test('a page stays the current one when its address carries a month, a filter or a tab', () => {
+  const at = (k: string, path: string, search = '') => now.pageAt(now.HUBS[k].pages, path, search);
+  assert.equal(at('home', '/calendar', '?month=2026-03'), '/calendar'); assert.equal(at('home', '/tasks', '?track=QMS'), '/tasks'); assert.equal(at('home', '/app/home'), null);
+  for (const q of ['', '?tab=powerpoint', '?tab=exports']) assert.equal(at('reports', '/reports', q), '/reports');
+  assert.equal(at('plans', '/documents'), '/documents'); assert.equal(at('plans', '/documents', '?tab=cert'), '/documents?tab=cert'); assert.equal(at('plans', '/documents', '?tab=cert&q=x'), '/documents?tab=cert'); assert.equal(at('plans', '/documents', '?q=x'), '/documents');
+  assert.equal(at('plans', '/formats/F21', '?from=FND:1'), '/formats');
+});
+test('the search offers each page once and only with its right', () => {
+  const all = now.searchPages(() => true).map((x: any) => x.p[1]); assert.equal(new Set(all).size, all.length); for (const p of ['/formats', '/sync', '/tasks']) assert.ok(all.includes(p), p);
+  const viewer = now.searchPages((m: string) => m !== 'admin').map((x: any) => x.p[1]); for (const p of ['/sync', '/admin']) assert.ok(!viewer.includes(p), p); assert.ok(viewer.includes('/tasks'));
+});

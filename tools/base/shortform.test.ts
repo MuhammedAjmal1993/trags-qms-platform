@@ -1,8 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { REGISTERS } from '../../shared/registers';
-import { ADD_REGISTERS, SHORT, hiddenRequired, nextInReport, nextNcr, shortFields } from '../../shared/shortform';
+import { ADD_REGISTERS, SHORT, hiddenRequired, nextInReport, nextNcr, numberSeries, shortFields } from '../../shared/shortform';
 import { recordRoutes } from '../../worker/routes/records';
+import { ingestRoutes } from '../../worker/routes/ingest';
 import { reviewRoutes } from '../../worker/routes/review';
 import { worklistRoutes } from '../../worker/routes/worklist';
 import { testApp, without } from '../testkit/app';
@@ -85,3 +86,32 @@ test('one submission of the review queue becomes one finding', async () => {
   assert.equal((t.raw.prepare('SELECT status FROM submissions WHERE id=?').get(two) as any).status, 'Pending');
 });
 test('PDCA counts an open finding without a date', async () => { const t = app(); await t.add('FND', [F({ finding_no: 'OBS-1', issue_date: '' })]); assert.equal((await t.call('GET', '/api/worklist/pdca')).body.items.length, 1); });
+// ---- "Next #" (review of the restored design, 23-Dec-2026): the button shows the number, saving gives it ----
+test('a number shown by Next # is given on saving, so two entries never get the same one', async () => {
+  const t = app(), ncr = (x = {}) => F({ finding_type: 'NCR', report_no: '', ...x }), shown = (await t.call('GET', '/api/worklist/finding-no?type=NCR&date=2026-12-01')).body.value;
+  assert.equal(shown, '26/1'); const b = await save(t, 'FND', ncr()); assert.equal(b.body.data.finding_no, '26/1');
+  const a = await save(t, 'FND', ncr({ finding_no: shown, _auto_no: shown })); assert.equal(a.status, 200, JSON.stringify(a.body));
+  assert.equal(a.body.data.finding_no, '26/2'); assert.equal(a.body.data.report_no, '26/2'); assert.ok(!('_auto_no' in a.body.data));
+});
+test('a number typed over the shown one stays as typed, and a stand-alone NCR takes it as report number', async () => {
+  const t = app(), r = await save(t, 'FND', F({ finding_type: 'NCR', report_no: '', finding_no: '26/77', _auto_no: '26/1' }));
+  assert.equal(r.body.data.finding_no, '26/77'); assert.equal(r.body.data.report_no, '26/77'); assert.ok(!('_auto_no' in r.body.data));
+  assert.equal((await save(t, 'FND', F({ finding_no: 'OBS-9' }))).body.data.report_no, 'IAR-99-26');
+});
+test('a shown number of the wrong series is replaced by the right one', async () => { const r = await save(app(), 'FND', F({ finding_no: '26/1', _auto_no: '26/1' })); assert.equal(r.body.data.finding_no, 'OBS-1'); });
+test('Next # in a saved finding gives a free number too', async () => {
+  const t = app(), a = await save(t, 'FND', F()), b = await save(t, 'FND', F()); assert.equal(b.body.data.finding_no, 'OBS-2');
+  const r = await t.call('PUT', `/api/item/${a.body.id}`, { data: { ...a.body.data, finding_no: 'OBS-2', _auto_no: 'OBS-2' } }); assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.data.finding_no, 'OBS-3'); assert.ok(!('_auto_no' in r.body.data));
+  const same = await t.call('PUT', `/api/item/${b.body.id}`, { data: { description: 'y' } }); assert.equal(same.body.data.finding_no, 'OBS-2');
+});
+test('the shown number belongs to its series: category, report and year', () => {
+  const s = (x = {}) => numberSeries(F(x)); assert.notEqual(s(), s({ finding_type: 'NCR' })); assert.notEqual(s(), s({ report_no: 'IAR-98-26' })); assert.equal(s({ finding_type: 'NCR' }), s({ finding_type: 'NCR', report_no: 'IAR-98-26' }));
+  assert.notEqual(s({ finding_type: 'NCR' }), s({ finding_type: 'NCR', issue_date: '2027-01-02' })); assert.equal(s({ ext_int: 'EXTERNAL' }), '');
+});
+test('two findings of one uploaded document that show the same number are both stored', async () => {
+  const t = testApp([['/api/ingest', ingestRoutes]]), id = t.raw.prepare("INSERT INTO uploads (filename, kind, status) VALUES ('a.pdf', 'other', 'review')").run().lastInsertRowid;
+  const row = (description: string) => ({ register: 'FND', data: F({ description, finding_no: 'OBS-1', _auto_no: 'OBS-1' }) });
+  const r = await t.call('POST', `/api/ingest/${id}/apply`, { rows: [row('a'), row('b')] }); assert.deepEqual(r.body.results.map((x: any) => x.action), ['created', 'created'], JSON.stringify(r.body));
+  assert.deepEqual((t.raw.prepare("SELECT json_extract(data,'$.finding_no') AS no FROM records WHERE register='FND' ORDER BY id").all() as any[]).map((x) => x.no), ['OBS-1', 'OBS-2']);
+});

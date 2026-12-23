@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { byParts, cached } from '../cache';
 import { type AppEnv, type Env, HttpError, requirePerm, logAudit, getConfig, getConfigs, can, projectSql, maySee, requireAllProjects, sha256 } from '../lib';
-import { numberFinding, releaseNumber, insertRecord, updateRecord, nextNumber, runSyncRules } from '../core';
+import { numberFinding, releaseNumber, takeShown, insertRecord, updateRecord, nextNumber, runSyncRules } from '../core';
 import { MODULE_OF_REGISTER, type RegisterConfig } from '../../shared/registers';
 import { normaliseRow, promote } from '../../shared/logic';
 import { putFile, hasR2 } from '../storage';
@@ -136,8 +136,23 @@ recordRoutes.put('/item/:id', async (c) => {
   const patch = body.data || body;
   if ('won' in patch && !maySee(c.get('user'), patch)) throw new HttpError(403, 'You have no access to this project.');
   const cur = await c.env.DB.prepare('SELECT data FROM records WHERE id = ?').bind(id).first<any>();
-  await checkDuplicate(c.env, r.register, { ...JSON.parse(cur.data), ...patch }, id);
-  await updateRecord(c.env, id, patch, { user: c.get('user'), source: 'form' });
+  const before = JSON.parse(cur.data);
+  let given: string | null = null;
+  // "Next #" in a saved finding: the number is given now, as for a new one.
+  if (r.register === 'FND' && takeShown(patch)) {
+    const full: Record<string, unknown> = { ...before, ...patch };
+    given = await numberFinding(c.env, full);
+    patch.finding_no = full.finding_no;
+    if (given) patch.report_no = full.report_no;
+  }
+  try {
+    await checkDuplicate(c.env, r.register, { ...before, ...patch }, id);
+    await updateRecord(c.env, id, patch, { user: c.get('user'), source: 'form' });
+  } catch (e) {
+    const now = await c.env.DB.prepare("SELECT json_extract(data,'$.finding_no') AS no FROM records WHERE id = ?").bind(id).first<{ no: string | null }>();
+    if (given && now?.no !== patch.finding_no) await releaseNumber(c.env, given);
+    throw e;
+  }
   await logAudit(c, 'record.update', r.register, id, Object.keys(patch));
   const out = await c.env.DB.prepare('SELECT id, seq, data, updated_at, source FROM records WHERE id = ?').bind(id).first<any>();
   return c.json(rowOut(out));

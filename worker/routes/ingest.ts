@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { type AppEnv, type Env, HttpError, requirePerm, logAudit, can, getConfig } from '../lib';
-import { insertRecord, updateRecord } from '../core';
+import { insertRecord, numberFinding, releaseNumber, takeShown, updateRecord } from '../core';
 import { MODULE_OF_REGISTER } from '../../shared/registers';
 import { toIsoDate } from '../../shared/logic';
 import { putFile, getFileBytes } from '../storage';
@@ -303,7 +303,10 @@ ingestRoutes.post('/:id/apply', async (c) => {
     await getConfig(c.env, r.register);
     const module = MODULE_OF_REGISTER[r.register];
     if (!can(user, module, 'create')) { results.push({ register: r.register, error: `No permission to add to ${r.register}` }); continue; }
+    let given: string | null = null, stored = false;
     try {
+      // Two findings of one document that show the same next number get two numbers.
+      if (r.register === 'FND' && takeShown(r.data)) given = await numberFinding(c.env, r.data);
       if (r.register === 'AUD') {
         const ref = (r.data.report_no as string) || null;
         const nref = (r.data.notification_ref as string) || null;
@@ -326,10 +329,11 @@ ingestRoutes.post('/:id/apply', async (c) => {
         const ex = await c.env.DB.prepare("SELECT id FROM records WHERE register='PPL' AND deleted=0 AND report_no = ?").bind(String(r.data.emp_no).trim()).first<{ id: number }>();
         if (ex) { await updateRecord(c.env, ex.id, { ...r.data }, { user, source: `upload:${id}`, uploadId: id }); results.push({ register: 'PPL', id: ex.id, action: 'updated' }); continue; }
       }
-      const rid = await insertRecord(c.env, r.register, r.data, { user, source: `upload:${id}`, uploadId: id });
+      const rid = await insertRecord(c.env, r.register, r.data, { user, source: `upload:${id}`, uploadId: id, onStored: () => { stored = true; } });
       const rec = await c.env.DB.prepare('SELECT uid FROM records WHERE id = ?').bind(rid).first<any>();
       results.push({ register: r.register, id: rid, uid: rec?.uid, action: 'created' });
     } catch (e: any) {
+      if (!stored) await releaseNumber(c.env, given);
       results.push({ register: r.register, error: String(e.message || e) });
     }
   }

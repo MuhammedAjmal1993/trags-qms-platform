@@ -1,6 +1,6 @@
 // Short first screens of the entry forms, and the numbers TRAGS gives to its own findings.
 import type { RegisterConfig } from './registers';
-import { missingRequired } from './logic';
+import { missingRequired, toIsoDate } from './logic';
 
 export const SHORT: Record<string, string[]> = {
   FND: ['report_no', 'finding_type', 'finding_no', 'process', 'location', 'description', 'recipient'],
@@ -27,6 +27,12 @@ export const hiddenRequired = (cfg: RegisterConfig, v: Record<string, unknown>, 
 // ---- finding numbers ------------------------------------------------------------------------
 /** An empty number is given by the platform only for internal findings; a client's number is typed as issued. */
 export const givesNumber = (d: Record<string, unknown>) => /^internal$/i.test(text(d.ext_int)) && /^(ncr|observation|afi)$/i.test(text(d.finding_type));
+/** The series a number belongs to: all NCRs of a year, or one kind of finding in one report. Empty when no number is given. */
+export function numberSeries(d: Record<string, unknown>): string {
+  if (!givesNumber(d)) return '';
+  const type = text(d.finding_type).toUpperCase();
+  return type === 'NCR' ? `NCR ${(toIsoDate(d.issue_date) || '').slice(0, 4)}` : `${type} ${text(d.report_no).toUpperCase()}`;
+}
 /** The next NCR number. The series has run on without a restart since 2020 (20/126 ... 26/242), so all years count. */
 export function nextNcr(existing: string[], year: string): string {
   let n = 0;
