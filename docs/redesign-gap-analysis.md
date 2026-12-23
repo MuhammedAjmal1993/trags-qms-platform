@@ -57,3 +57,25 @@ These pages kept the old sidebar, top bar, colours and tiles, so moving to them 
 - A: every register and working page now opens inside the revision 2 shell (shared menu `public/qms/menu.js`, sidebar with register counts, top search, hub banner). A page that fails to render shows a message inside the shell instead of a blank screen.
 - B: all listed cards added to the revision 2 dashboards. Cards marked as live load from the stats API after the page draws (`live()` in `pages.js`).
 - C: greeting uses the signed-in name; Ask QA/QC button added to revision 2, shrinks while scrolling, and pages keep 120 px of bottom space so the last rows stay visible; sidebar labels wrap; SRC sits with the inspection registers.
+
+## 23-Dec-2026: stage 3 (`b0817db`) compared with the design of 22 December (`325ea39`)
+
+The owner prefers the design and arrangement of 22 December and wants every element of both versions. All 88 pages of both versions were opened on the same data and compared element by element (headings, tiles, buttons, tabs, columns, filters), at 1440 px and on a phone.
+
+| # | Gap found in stage 3 | Now |
+|---|---|---|
+| 1 | Menu groups Overview, Hubs, Projects, Outputs, Tools replaced by six others; Registers near the bottom; Reports, Registers, Ask the QMS and Upload & Admin below the visible screen | Menu exactly as on 22 December. Tasks, Quality calendar and PDCA stand under Command centre |
+| 2 | Risk & opportunity, Welder performance card and Welder dashboard moved to other hubs | Back in QMS Documents & Plans and Inspection & Welding. The addresses of the morning lead there |
+| 3 | Registers RSK, OPP, WLD, WQT, DOS, SIN moved to other groups | Back in their groups |
+| 4 | Home tiles "Findings over 90 days" and "Trainings pending" replaced | Both back; "Findings overdue" (90 days or target date) stays as an additional tile |
+| 5 | New record: 38 of 45 finding fields hidden under "More details" | All fields open. "Short form" is a choice at the top and is remembered on the device |
+| 6 | New finding: F271, Observation form, NCR form and "Next #" missing; "Next #" also missing in a saved finding | Back. "Next #" gives the number that saving would give |
+| 7 | "QC Monthly Report" renamed and in second place | First tab with its name; the PowerPoint report is the second tab |
+| 8 | Admin: list "All files in the last run" missing | Back, with the link to Register sync |
+| 9 | Phone: no Ask AI button | Back, above the bar |
+| 10 | Tasks, PDCA, Quality calendar, References without a link, Formats and Register sync in a plain style | Drawn with the parts of the dashboards: hub header, filter bar, colour tiles, cards, lists, ring and heat table (`src/components/Rich.tsx`) |
+| 11 | Track filter of the registers as a separate row of pills | Joined buttons beside the search fields |
+
+Kept from stage 3: automatic finding numbers, Save and add another, photos, audit look-up, unsaved warning, links, track and PDCA line, new digital form, formats, register sync, PowerPoint report, passkeys, installable app, phone bar.
+
+Guarded by `tools/base/menu.test.ts`: menu, hubs, dashboards, registers, tiles, titles and every fixed text of the working pages of 22 December must stay in the code.

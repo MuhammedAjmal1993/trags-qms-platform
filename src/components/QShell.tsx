@@ -9,7 +9,7 @@ import { openAssistant } from './Assistant';
 import { AddButton } from './BottomBar';
 import { InstallHint } from './Install';
 
-type Hub = { t: string; c: string; g: string; i: string; m?: string; d: string; href?: string; also?: string[]; tabs?: [string, string, string, string?][]; regs?: [string, string, string][]; pages?: [string, string, string, string][] };
+type Hub = { t: string; c: string; g: string; i: string; m?: string; d: string; href?: string; also?: string[]; tabs?: [string, string, string, string?][]; regs?: [string, string, string][]; pages?: [string, string, string, string, string?][] };
 type Menu = { HUBS: Record<string, Hub>; NAV: [string, string[]][]; TINT: Record<string, string>; MOVED: Record<string, string>; tabsOf: (h: Hub, can: (m: string) => boolean) => [string, string, string, string?][]; shows: (h: Hub, can: (m: string) => boolean) => boolean; hubOf: (path: string, search?: string) => string | null };
 declare global { interface Window { QMENU?: Menu; QICONS?: Record<string, string> } }
 
@@ -61,9 +61,9 @@ export function QSide({ onNavigate }: { onNavigate: () => void }) {
                 const tabs = M.tabsOf(h, can), first = tabs[0]?.[0];
                 return (
                   <Fragment key={k}>
-                    <Go to={h.href || QMS + k} className={open ? 'on' : ''} style={cssVar({ '--c': h.c === '#334155' || h.c === '#475569' ? '#94a3b8' : h.c })}><span className="d" style={cssVar({ '--c': c })}><Ic k={h.i} /></span>{h.t}{pend}</Go>
+                    <Go to={h.href || (h.m && !can(h.m) && !tabs.length && pages[0]?.[1]) || QMS + k} className={open ? 'on' : ''} style={cssVar({ '--c': h.c === '#334155' || h.c === '#475569' ? '#94a3b8' : h.c })}><span className="d" style={cssVar({ '--c': c })}><Ic k={h.i} /></span>{h.t}{pend}</Go>
                     {open && tabs.map((t) => <a key={t[0]} className={`sub ${(tab || (dash ? first : null)) === t[0] ? 'on' : ''}`} href={`${QMS}${k}/${t[0]}`} style={cssVar({ '--c': c })}>{t[1]}</a>)}
-                    {open && !!pages.length && <div className="subh">Working pages</div>}
+                    {open && !!pages.length && k !== 'home' && <div className="subh">Working pages</div>}
                     {open && pages.map((p) => <Go key={p[1]} to={p[1]} className={`sub ${here === p[1] || (loc.pathname === p[1] && !loc.search) ? 'on' : ''}`} style={cssVar({ '--c': c })}>{p[0]}</Go>)}
                   </Fragment>
                 );
@@ -141,7 +141,7 @@ export function QBanner({ title, sub }: { title: string; sub?: string }) {
   const own = code ? groups.find((g) => g.regs.some((r) => r.code === code)) : undefined;
   const [pick, setPick] = useState<string | null>(null);
   useEffect(() => { setPick(null); }, [code]);
-  useEffect(() => { const el = strip.current, on = el?.querySelector<HTMLElement>('.on'); if (el && on) el.scrollTo({ left: on.offsetLeft - el.clientWidth / 2 + on.offsetWidth / 2 }); }, [code, pick]);
+  useEffect(() => { const el = strip.current, on = el?.querySelector<HTMLElement>('.on'); if (el && on) el.scrollTo({ left: on.offsetLeft - el.clientWidth / 2 + on.offsetWidth / 2 }); }, [code, pick, loc.pathname, loc.search]);
   const k = code ? own?.k || 'registers' : loc.pathname === '/registers' ? 'registers' : M.hubOf(loc.pathname, loc.search) || 'tools';
   const h = own?.h || M.HUBS[k];
   if (!h) return null;
@@ -163,6 +163,7 @@ export function QBanner({ title, sub }: { title: string; sub?: string }) {
       {(code || tabs.length + pages.length > 0) ? <nav className="tabs" ref={strip} aria-label={code ? 'Registers in this group' : 'Pages in this section'}>
         {code && cur?.regs.map((r) => <a key={r.code} href={`/r/${r.code}`} className={r.code === code ? 'on' : ''} aria-current={r.code === code ? 'page' : undefined}>{r.label}<small>{r.count.toLocaleString()}</small></a>)}
         {!code && !known && <span className="on">{title}</span>}
+        {k === 'home' && can('dashboard') && <a href={`${QMS}home`}><Ic k="home" />{h.t}</a>}
         {tabs.map((t) => <a key={t[0]} href={`${QMS}${k}/${t[0]}`} className={loc.pathname === '/review' && t[0] === 'review' ? 'on' : ''}><Ic k={t[2]} />{t[1]}</a>)}
         {pages.map((p) => <a key={p[1]} href={p[1]} className={p[1] === here || (p[1] === loc.pathname && !loc.search) ? 'on' : ''}><Ic k={p[2]} />{p[0]}</a>)}
       </nav> : <div style={{ height: 22 }} />}
@@ -188,7 +189,7 @@ export function usePageTitle(regName: (code: string) => string): { title: string
   for (const h of Object.values(M.HUBS)) {
     if (h.href === loc.pathname) return { title: h.t, sub: h.d };
     const p = (h.pages || []).find((x) => x[1] === loc.pathname + loc.search) || (h.pages || []).find((x) => x[1].split('?')[0] === loc.pathname);
-    if (p) return { title: p[0].replace(/^./, (c) => c.toUpperCase()) };
+    if (p) return { title: p[0].replace(/^./, (c) => c.toUpperCase()), sub: p[4] };
   }
   return { title: TITLES[loc.pathname] || 'QA/QC platform' };
 }

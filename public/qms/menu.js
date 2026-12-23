@@ -48,34 +48,31 @@ window.QICONS={
 };
 window.QMENU={
  // Hubs: t title, c colour, g header gradient, i icon, d description, m permission module,
- // tabs = revision 2 dashboards [key,label,icon], regs = registers [code,label,module], pages = working pages [label,href,icon,module].
+ // tabs = revision 2 dashboards [key,label,icon], regs = registers [code,label,module], pages = working pages [label,href,icon,module,description].
  HUBS:{
-  tasks:{t:'Tasks',c:'#1565d8',g:'linear-gradient(120deg,#061433,#1565d8 60%,#22c3ee)',i:'check',href:'/tasks',d:'Everything that is due, from all registers.'},
-  calendar:{t:'Quality calendar',c:'#0284c7',g:'linear-gradient(120deg,#0c4a6e,#0284c7 60%,#38bdf8)',i:'cal',href:'/calendar',d:'Plans, reviews, certificates and events of the year.'},
-  pdca:{t:'PDCA',c:'#2563eb',g:'linear-gradient(120deg,#0b1f55,#2563eb 55%,#60a5fa)',i:'cycle',href:'/pdca',d:'Where each open item stands: Plan, Do, Check, Act.'},
-  home:{t:'Command centre',c:'#1565d8',g:'linear-gradient(120deg,#061433,#1565d8 60%,#22c3ee)',i:'home',m:'dashboard',d:'Every quality objective, pending action and register in one view.'},
-  audit:{t:'Audit & Findings',c:'#4f46e5',g:'linear-gradient(120deg,#312e81,#4f46e5 50%,#a855f7)',i:'audit',m:'audits',d:'Audit programme, NCR / observation lifecycle, root cause analysis, risks and lessons learnt.',
-   tabs:[['plan','Audit plan','audit'],['findings','Findings','find'],['five','5-year summary','trend'],['dispo','Disposition & RCA','bulb'],['lessons','Lessons learnt','book'],['review','Review queue','inbox'],['risk','Risk & opportunity','risk','plans']],
-   regs:[['AUD','Audit plan register','audits'],['FND','Finding register (NCR / OBS)','findings'],['LLR','Lessons learnt register','findings'],['CAI','Corrective action implementation log','findings'],['RSK','Risk register','plans'],['OPP','Opportunity register','plans']],also:['/review']},
-  insp:{t:'Inspection & Welding',c:'#ea580c',g:'linear-gradient(120deg,#7c2d12,#ea580c 50%,#f59e0b)',i:'weld',m:'inspections',d:'Request for inspection, source inspection (NFI), and weld repair monitoring.',
-   tabs:[['rfi','RFI dashboard','rfi'],['nfi','Source inspection · NFI','src'],['weld','Weld repair monitoring','weld']],
-   regs:[['RFI','RFI register','inspections'],['NFI','NFI inspection log','inspections'],['SIP','Source inspection: PO items','inspections'],['SRC','Source inspection reports','inspections'],['POR','PO review register','inspections'],['WRR','Weld repair register','welding'],['ASM','ASME capabilities & stamps','inspections']]},
+  home:{t:'Command centre',c:'#1565d8',g:'linear-gradient(120deg,#061433,#1565d8 60%,#22c3ee)',i:'home',m:'dashboard',d:'Every quality objective, pending action and register in one view.',
+   pages:[['Tasks','/tasks','check','','Everything that is due, from all registers.'],['Quality calendar','/calendar','cal','','Plans, reviews, certificates and events of the year.'],['PDCA','/pdca','cycle','','Where each open item stands: Plan, Do, Check, Act.']]},
+  audit:{t:'Audit & Findings',c:'#4f46e5',g:'linear-gradient(120deg,#312e81,#4f46e5 50%,#a855f7)',i:'audit',m:'audits',d:'Audit programme, NCR / observation lifecycle, root cause analysis and lessons learnt.',
+   tabs:[['plan','Audit plan','audit'],['findings','Findings','find'],['five','5-year summary','trend'],['dispo','Disposition & RCA','bulb'],['lessons','Lessons learnt','book'],['review','Review queue','inbox']],
+   regs:[['AUD','Audit plan register','audits'],['FND','Finding register (NCR / OBS)','findings'],['LLR','Lessons learnt register','findings'],['CAI','Corrective action implementation log','findings']],also:['/review']},
+  insp:{t:'Inspection & Welding',c:'#ea580c',g:'linear-gradient(120deg,#7c2d12,#ea580c 50%,#f59e0b)',i:'weld',m:'inspections',d:'Request for inspection, source inspection (NFI), weld repair monitoring and welder performance.',
+   tabs:[['rfi','RFI dashboard','rfi'],['nfi','Source inspection · NFI','src'],['weld','Weld repair monitoring','weld'],['card','Welder performance card','film'],['welders','Welder dashboard','people']],
+   regs:[['RFI','RFI register','inspections'],['NFI','NFI inspection log','inspections'],['SIP','Source inspection: PO items','inspections'],['SRC','Source inspection reports','inspections'],['POR','PO review register','inspections'],['WRR','Weld repair register','welding'],['WLD','Welder register','welding'],['WQT','Welder qualification (WQT) matrix','welding'],['ASM','ASME capabilities & stamps','inspections']]},
   cust:{t:'Customer Feedback',c:'#059669',g:'linear-gradient(120deg,#064e3b,#059669 50%,#34d399)',i:'fb',m:'feedback',d:'Appreciations, satisfaction surveys, complaints and achievements from every client.',
    regs:[['CFB','Customer feedback register','feedback']]},
-  people:{t:'People & Training',c:'#0284c7',g:'linear-gradient(120deg,#0c4a6e,#0284c7 50%,#2dd4bf)',i:'train',m:'people',d:'Organization chart, QA/QC resources, the yearly training plan and welder performance.',
-   tabs:[['training','Training dashboard','train'],['org','Organization chart','org'],['team','QA/QC resources','people'],['card','Welder performance card','film','inspections'],['welders','Welder dashboard','people','inspections']],
-   regs:[['TRN','Training register','training'],['PPL','QA/QC resource list','people'],['PCR','Personnel certifications','people'],['WLD','Welder register','welding'],['WQT','Welder qualification (WQT) matrix','welding']],
+  people:{t:'People & Training',c:'#0284c7',g:'linear-gradient(120deg,#0c4a6e,#0284c7 50%,#2dd4bf)',i:'train',m:'people',d:'Organization chart, QA/QC resources and the yearly training plan.',
+   tabs:[['training','Training dashboard','train'],['org','Organization chart','org'],['team','QA/QC resources','people']],
+   regs:[['TRN','Training register','training'],['PPL','QA/QC resource list','people'],['PCR','Personnel certifications','people']],
    pages:[['Training library','/library','lib','training']]},
-  plans:{t:'QMS Documents & Plans',c:'#1d4ed8',g:'linear-gradient(120deg,#172554,#1d4ed8 55%,#60a5fa)',i:'doc',m:'plans',d:'Quality objectives by year, management review actions, documents and certificates.',
-   tabs:[['objectives','Quality objectives','chart'],['mrm','Management review','check'],['docs','Procedures & forms','doc'],['certs','Certificate tracker','shield']],
-   regs:[['ITT','ISO 9001:2026 transition','plans'],['MRM','Management review meetings','culture'],['MRA','MRM action tracker','culture'],['CRT','Certification tracker','documents'],['KPR','KPI register','plans']],
-   pages:[['Formats & digital forms','/formats','table','documents'],['Document library','/documents','doc','documents'],['Certificates & expiry','/documents?tab=cert','shield','documents'],['Plans & objectives sign-off','/plans','check','plans']]},
+  plans:{t:'QMS Documents & Plans',c:'#1d4ed8',g:'linear-gradient(120deg,#172554,#1d4ed8 55%,#60a5fa)',i:'doc',m:'plans',d:'Quality objectives by year, risk and opportunity, management review actions, documents and certificates.',
+   tabs:[['objectives','Quality objectives','chart'],['risk','Risk & opportunity','risk'],['mrm','Management review','check'],['docs','Procedures & forms','doc'],['certs','Certificate tracker','shield']],
+   regs:[['RSK','Risk register','plans'],['OPP','Opportunity register','plans'],['ITT','ISO 9001:2026 transition','plans'],['MRM','Management review meetings','culture'],['MRA','MRM action tracker','culture'],['CRT','Certification tracker','documents'],['DOS','Project dossier closeout','documents'],['KPR','KPI register','plans'],['SIN','Client instructions (SI)','documents']],
+   pages:[['Document library','/documents','doc','documents'],['Certificates & expiry','/documents?tab=cert','shield','documents'],['Plans & objectives sign-off','/plans','check','plans'],['Formats & digital forms','/formats','table','documents']]},
   culture:{t:'Quality Culture',c:'#db2777',g:'linear-gradient(120deg,#831843,#db2777 50%,#f59e0b)',i:'star',m:'culture',d:'Quality Performer of the Year, Welder of the Month, initiatives, news, events and photos.',
    tabs:[['performer','Quality Performer','award'],['welder','Welder of the Month','star'],['news','TRAGS Times','news'],['photos','Photo library','cam']],
    regs:[['AWD','Recognition & awards','culture'],['INI','Initiative records','culture'],['NWS','Quality news','culture'],['EVT','Quality events','culture'],['QAM','Quality alerts & memos','culture'],['SPJ','Special jobs','culture'],['PHO','Photo records','culture']],
    pages:[['Quality initiatives','/initiatives','spark','culture']]},
-  wo:{t:'Projects & Work Orders',c:'#0891b2',g:'linear-gradient(120deg,#164e63,#0891b2 50%,#22d3ee)',i:'brief',m:'workorders',d:'Every register record linked to its work order, with a live quality health status.',
-   regs:[['DOS','Project dossier closeout','documents'],['SIN','Client instructions (SI)','documents']]},
+  wo:{t:'Projects & Work Orders',c:'#0891b2',g:'linear-gradient(120deg,#164e63,#0891b2 50%,#22d3ee)',i:'brief',m:'workorders',d:'Every register record linked to its work order, with a live quality health status.'},
   reports:{t:'Reports & Forms',c:'#334155',g:'linear-gradient(120deg,#0f172a,#334155 55%,#64748b)',i:'doc',m:'reports',d:'Controlled formats filled from register records, monthly reports, register exports and a year-in-review report.',
    tabs:[['year','Year in review','cal'],['forms','Controlled forms','doc']],
    pages:[['Monthly report & exports','/reports','table','reports'],['Formats & digital forms','/formats','doc','documents'],['References without a link','/unlinked','find','reports']]},
@@ -84,18 +81,18 @@ window.QMENU={
   search:{t:'Ask the QMS',c:'#7c3aed',g:'linear-gradient(120deg,#2e1065,#7c3aed 50%,#ec4899)',i:'search',m:'dashboard',d:'Search by meaning across procedures, forms, people and 3,000+ register records.'},
   registers:{t:'Registers',c:'#2563eb',g:'linear-gradient(120deg,#0b1f55,#2563eb 55%,#22c3ee)',i:'table',href:'/registers',d:'Every TRAGS register in one place: open, filter, edit and export in the controlled Excel format.'},
   tools:{t:'Upload & Admin',c:'#475569',g:'linear-gradient(120deg,#0f172a,#475569 55%,#94a3b8)',i:'up',m:'ingest',d:'Register uploads, AI extraction from files, quick-raise QR posters and platform administration.',
-   pages:[['Upload center','/app/upload','up','ingest'],['Upload & AI extraction','/ingest','up','ingest'],['Quick-raise QR posters','/qr','qr','findings'],['Register sync','/sync','cycle','admin'],['Admin panel','/admin','gear','admin']]}
+   pages:[['Upload center','/app/upload','up','ingest'],['Upload & AI extraction','/ingest','up','ingest'],['Quick-raise QR posters','/qr','qr','findings'],['Admin panel','/admin','gear','admin'],['Register sync','/sync','cycle','admin']]}
  },
- NAV:[['Home',['home','tasks','calendar','pdca']],['Corporate QMS',['plans','cust']],['Projects',['wo','insp']],['Findings and improvement',['audit','insights']],['People and culture',['people','culture']],['Reports and formats',['reports','registers','search','tools']]],
- // Dashboards that moved to another hub: old address -> new address.
- MOVED:{'plans/risk':'audit/risk','insp/card':'people/card','insp/welders':'people/welders'},
+ NAV:[['Overview',['home','registers']],['Hubs',['audit','insp','cust','people','plans','culture']],['Projects',['wo']],['Outputs',['reports','insights','search']],['Tools',['tools']]],
+ // Addresses used for a few hours on 23-Dec-2026: that address -> the dashboard.
+ MOVED:{'audit/risk':'plans/risk','people/card':'insp/card','people/welders':'insp/welders'},
  // Lighter tint of each hub colour, for text on the dark sidebar.
  TINT:{'#4f46e5':'#a5b4fc','#ea580c':'#fdba74','#059669':'#6ee7b7','#0284c7':'#7dd3fc','#1d4ed8':'#93c5fd','#db2777':'#f9a8d4','#0891b2':'#67e8f9','#334155':'#cbd5e1','#7c3aed':'#c4b5fd','#1565d8':'#93c5fd','#d97706':'#fcd34d','#475569':'#cbd5e1','#2563eb':'#93c5fd'}
 };
 // Hub of a working page or register address, e.g. '/r/NFI' -> 'insp', '/documents' -> 'plans'.
 // Tabs a user may open: a tab with its own module needs that module, any other tab the module of its hub.
 window.QMENU.tabsOf=function(h,can){return(h.tabs||[]).filter(t=>!(t[3]||h.m)||can(t[3]||h.m))};
-window.QMENU.shows=function(h,can){return !h.m||can(h.m)||window.QMENU.tabsOf(h,can).length>0};
+window.QMENU.shows=function(h,can){return !h.m||can(h.m)||window.QMENU.tabsOf(h,can).length>0||h===window.QMENU.HUBS.home};
 window.QMENU.hubOf=function(path,search){path=path.replace(/^\/formats\/.*/,'/formats');const H=window.QMENU.HUBS;const m=path.match(/^\/r\/([A-Z]+)/);
  for(const k in H){const h=H[k];if(m&&(h.regs||[]).some(r=>r[0]===m[1]))return k;if(h.href===path||(h.also||[]).includes(path))return k;if((h.pages||[]).some(p=>p[1].split('?')[0]===path))return k}
  return null};

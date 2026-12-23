@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import type { Column, RegisterConfig } from '../../shared/registers';
 import { computeColumn, toIsoDate } from '../../shared/logic';
-import { hiddenRequired } from '../../shared/shortform';
-import { api } from '../api';
+import { givesNumber, hiddenRequired } from '../../shared/shortform';
+import { api, qs } from '../api';
 import { fmtValue } from './ui';
 
 // Config-driven form. Flagged fields (inferred or conflicting) show in red with the reason.
@@ -22,19 +22,28 @@ export function RecordForm({ cfg, value, onChange, readOnly, workorders, first, 
       if (wo?.client && clientCol && !value[clientCol.key]) next[clientCol.key] = wo.client;
     }
     onChange(next);
+    setReserveErr({});
   };
   const [series, setSeries] = useState<any[]>([]);
   useEffect(() => { api.get('/api/numbering').then((s) => setSeries(s.filter((x: any) => x.register === cfg.code))).catch(() => {}); }, [cfg.code]);
 
   const [reserving, setReserving] = useState('');
   const [reserveErr, setReserveErr] = useState<Record<string, string>>({});
+  // A finding gets the number that saving would give, so the button and the automatic number never differ.
+  const isFindingNo = (col: Column) => cfg.code === 'FND' && col.key === 'finding_no';
+  const findingNo = async () => {
+    if (!givesNumber(value)) throw new Error(/^external$/i.test(String(value.ext_int ?? '').trim()) ? "Enter the client's number for an external finding." : 'Choose Internal and the finding category first.');
+    const r = await api.get(`/api/worklist/finding-no${qs({ type: value.finding_type, report: String(value.report_no ?? '').trim(), date: value.issue_date })}`);
+    if (!r.value) throw new Error('Enter the report number first.');
+    return r;
+  };
   const reserve = async (col: Column) => {
     const s = series.find((x) => x.field === col.key);
-    if (!s) return;
+    if (!s && !isFindingNo(col)) return;
     const d = toIsoDate(value[cfg.columns.find((c) => c.role === 'plan_date')?.key || '']);
     setReserving(col.key); setReserveErr({ ...reserveErr, [col.key]: '' });
     try {
-      const r = await api.post(`/api/numbering/reserve/${s.code}${d ? `?year=${d.slice(0, 4)}` : ''}`);
+      const r = isFindingNo(col) ? await findingNo() : await api.post(`/api/numbering/reserve/${s.code}${d ? `?year=${d.slice(0, 4)}` : ''}`);
       set(col.key, r.value);
     } catch (e: any) { setReserveErr({ ...reserveErr, [col.key]: e.message || 'Could not assign a number.' }); }
     finally { setReserving(''); }
@@ -77,7 +86,7 @@ export function RecordForm({ cfg, value, onChange, readOnly, workorders, first, 
             ) : (
               <div className="row" style={{ flexWrap: 'nowrap' }}>
                 <input style={{ flex: 1 }} value={v ?? ''} onChange={(e) => set(col.key, e.target.value)} disabled={readOnly} {...a11y} />
-                {hasSeries && !readOnly && !(cfg.code === 'FND' && col.key === 'finding_no') && <button type="button" className="sm" title="Assign next number" disabled={reserving === col.key} onClick={() => reserve(col)}>{reserving === col.key ? '…' : 'Next #'}</button>}
+                {(hasSeries || isFindingNo(col)) && !readOnly && <button type="button" className="sm" title="Assign next number" disabled={reserving === col.key} onClick={() => reserve(col)}>{reserving === col.key ? '…' : 'Next #'}</button>}
               </div>
             )}
             {flagged && <span className="flagnote">{flags[col.key]}</span>}

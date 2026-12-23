@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { api, qs } from '../api';
 import MonthlyReport from './MonthlyReport';
 import { useApp } from '../ctx';
@@ -19,17 +20,18 @@ function prevMonth() {
 }
 
 export default function Reports() {
-  const [tab, setTab] = useState<'report' | 'monthly' | 'exports' | 'audit'>('report');
+  const [sp, setSp] = useSearchParams(), t = sp.get('tab'), tab = t === 'powerpoint' || t === 'exports' || t === 'audit' ? t : 'monthly';
+  const setTab = (v: string) => setSp(v === 'monthly' ? {} : { tab: v }, { replace: true });
   return (
     <div>
-      <div className="page-head"><div><h1>Reports &amp; Exports</h1><div className="muted small">Monthly QA/QC report in the PowerPoint format, reports for any period, register exports and audit reports.</div></div></div>
+      <div className="page-head"><div><h1>Reports &amp; Exports</h1><div className="muted small">TRAGS QC Monthly Report for any period, Monthly QA/QC Report in the PowerPoint format, register exports, NCR / observation lists and audit reports.</div></div></div>
       <div className="tabs">
-        <button className={tab === 'report' ? 'on' : ''} onClick={() => setTab('report')}>Monthly QA/QC Report</button>
-        <button className={tab === 'monthly' ? 'on' : ''} onClick={() => setTab('monthly')}>Report for any period</button>
+        <button className={tab === 'monthly' ? 'on' : ''} onClick={() => setTab('monthly')}>QC Monthly Report</button>
+        <button className={tab === 'powerpoint' ? 'on' : ''} onClick={() => setTab('powerpoint')}>Monthly QA/QC Report (PowerPoint)</button>
         <button className={tab === 'exports' ? 'on' : ''} onClick={() => setTab('exports')}>Register &amp; finding exports</button>
         <button className={tab === 'audit' ? 'on' : ''} onClick={() => setTab('audit')}>Audit report</button>
       </div>
-      {tab === 'report' ? <MonthlyReport /> : tab === 'monthly' ? <Monthly /> : tab === 'exports' ? <Exports /> : <AuditReport />}
+      {tab === 'powerpoint' ? <MonthlyReport /> : tab === 'monthly' ? <Monthly /> : tab === 'exports' ? <Exports /> : <AuditReport />}
     </div>
   );
 }

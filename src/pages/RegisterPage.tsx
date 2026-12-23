@@ -17,7 +17,7 @@ import { setUnsaved } from '../lib/unsaved';
 import { CLOSED_RE, missingRequired, today } from '../../shared/logic';
 import { findingDue, finishedYear, isEarlier } from '../../shared/pdca';
 import { TRACK_LABEL, trackOf } from '../../shared/track';
-import { StateLine, TrackBar, isTrack, useTrack, type TrackFilter } from '../components/Track';
+import { Choice, StateLine, TrackBar, isTrack, useTrack, type TrackFilter } from '../components/Track';
 import { Links, useLinks } from '../components/Links';
 import { EXACT, exportExact } from '../lib/exactExport';
 import { AWARD_FIRST_YEAR } from '../../shared/company';
@@ -202,8 +202,8 @@ export default function RegisterPage() {
       <div className="row" style={{ marginBottom: 10 }}>
         <input style={{ width: 280 }} aria-label="Search all columns" placeholder="Search all columns" value={q} onChange={(e) => setQ(e.target.value)} />
         <input style={{ width: 120 }} aria-label="Work order number" placeholder="WON" value={wonText} inputMode="numeric" onChange={(e) => setWonText(e.target.value.trim())} />
+        {hasTrack && <TrackBar value={track} onChange={(t: TrackFilter) => { setSf(null); setTrack(t); }} count={(t) => (t ? view.filter((r) => isTrack(t, ofRow(r))).length : view.length)} />}
       </div>
-      {hasTrack && <div style={{ marginBottom: 10 }}><TrackBar value={track} onChange={(t: TrackFilter) => { setSf(null); setTrack(t); }} count={(t) => (t ? view.filter((r) => isTrack(t, ofRow(r))).length : view.length)} /></div>}
       {asked && <div className="ask-filter" role="status"><span>Showing {listed.length.toLocaleString()} of {view.length.toLocaleString()}: <b>{[ask.st, ask.ext.toLowerCase(), ask.type, ask.sub, ask.from && `${ask.from} to ${ask.to}`].filter(Boolean).join(' · ')}</b></span><button className="sm" onClick={clearAsk}>Clear filter</button></div>}
       {(stCounts.length > 0 || overdueN > 0) && (
         <div className="row" style={{ marginBottom: 10, gap: 6 }}>
@@ -232,7 +232,9 @@ function RecordDrawer({ cfg, row, wos, preset, onClose, onSaved, onChanged }: { 
   const module = MODULE_OF_REGISTER[cfg.code];
   const start = useRef<Record<string, any>>(row ? { ...row.data } : defaults(cfg, preset));
   const [val, setVal] = useState<Record<string, any>>(start.current);
-  const short = !row && !!SHORT[cfg.code];
+  // All fields stand open, as in the register. The short form is a choice and is remembered on this device.
+  const hasShort = !row && !!SHORT[cfg.code], [short, setShort] = useState(() => { try { return hasShort && localStorage.getItem('form.short') === '1'; } catch { return false; } });
+  const chooseForm = (v: '' | '1') => { setShort(v === '1'); try { localStorage.setItem('form.short', v); } catch { /* storage unavailable */ } };
   const reqId = useRef(crypto.randomUUID());
   const [photos, setPhotos] = useState<File[]>([]), [sent, setSent] = useState<{ id: number; no: string; more: boolean } | null>(null);
   const editable = row ? can(module, 'edit') : can(module, 'create');
@@ -242,7 +244,7 @@ function RecordDrawer({ cfg, row, wos, preset, onClose, onSaved, onChanged }: { 
   // Links, Back and closing the tab ask too while something is not saved.
   useEffect(() => { if (!dirty || !editable) return; setUnsaved((leave) => setAskClose(() => leave)); return () => setUnsaved(null); }, [dirty, editable]);
   const [tried, setTried] = useState(false);
-  const [audit, looked, looking] = useAuditFill(cfg.code === 'FND' && !row, val, setVal, start.current);
+  const [audit, looked, looking] = useAuditFill(cfg.code === 'FND' && !row, val, setVal, start.current, short);
   const nextNo = useNextNo(cfg.code === 'FND' && !row, val, round);
   const [detail, setDetail] = useState<any>(null);
   const [busy, setBusy] = useState(false);
@@ -320,7 +322,7 @@ function RecordDrawer({ cfg, row, wos, preset, onClose, onSaved, onChanged }: { 
       footer={<>
         {row && can(module, 'delete') && <button className="danger" onClick={() => setConfirmDel(true)}>Delete</button>}
         <span style={{ flex: 1 }} />
-        {cfg.code === 'FND' && row && <><button onClick={async () => { try { await (await import('../lib/exactExport')).exportF271(val); toast('F271 form downloaded. Signatures and Section C are left blank.'); } catch (e: any) { toast(e.message, 'err'); } }}>F271 disposition (Excel)</button><button onClick={() => genForm('OBS')}>Observation form (PDF)</button><button onClick={() => genForm('NCR')}>NCR form (F21)</button>{row && can('documents') && <a className="btn" href={`/formats/${row.data.finding_type === 'NCR' ? 'F21' : 'F271'}?from=FND:${row.id}`} target="_blank" rel="noopener">New digital form</a>}</>}
+        {cfg.code === 'FND' && !sent && <><button onClick={async () => { try { await (await import('../lib/exactExport')).exportF271(val); toast('F271 form downloaded. Signatures and Section C are left blank.'); } catch (e: any) { toast(e.message, 'err'); } }}>F271 disposition (Excel)</button><button onClick={() => genForm('OBS')}>Observation form (PDF)</button><button onClick={() => genForm('NCR')}>NCR form (F21)</button>{row && can('documents') && <a className="btn" href={`/formats/${row.data.finding_type === 'NCR' ? 'F21' : 'F271'}?from=FND:${row.id}`} target="_blank" rel="noopener">New digital form</a>}</>}
         <button onClick={sent ? onSaved : close}>Close</button>
         {!row && !sent && cfg.code === 'FND' && editable && <button disabled={busy || looking} onClick={() => save(true)}>Save and add another</button>}
         {editable && !sent && <button className="primary" disabled={busy || looking} onClick={() => save()}>{busy ? 'Saving…' : 'Save'}</button>}
@@ -330,6 +332,7 @@ function RecordDrawer({ cfg, row, wos, preset, onClose, onSaved, onChanged }: { 
       {sent && <div className="fromaudit warn" role="alert"><span>The record is saved{sent.no ? ` as ${sent.no}` : ''}. These photos could not be sent: <b>{photos.map((f) => f.name).join(', ')}</b></span><button type="button" disabled={busy} onClick={async () => { setBusy(true); const left = await sendPhotos(sent.id, photos); setBusy(false); if (!left.length) { toast('Photos sent.'); afterCreate(sent.more); } }}>Send again</button>{sent.more && <button type="button" onClick={() => afterCreate(true)}>Continue without them</button>}</div>}
       {tab === 'form' && !sent && <>
         {row && <StateLine code={cfg.code} data={val} openFindings={openFindings} />}
+        {hasShort && editable && <div className="formpick"><Choice label="Form" value={short ? '1' : ''} onChange={chooseForm} options={[['', 'All fields'], ['1', 'Short form']]} />{cfg.code === 'FND' && !val.finding_no && <span className="muted small">The number is assigned automatically on save (TRAGS numbering). Enter the client's number instead for external findings.</span>}</div>}
         {audit}
         <RecordForm cfg={cfg} value={val} onChange={setVal} readOnly={!editable} workorders={wos} first={short ? shortFields(cfg.code, val, today()) : undefined} needed={tried || looked} hints={nextNo ? { finding_no: `Will be saved as ${nextNo}`, ...(val.finding_type === 'NCR' && { report_no: 'Leave empty when the NCR stands alone' }) } : undefined} />
         {!row && editable && can(module, 'edit') && <div className="shots"><label className="btn">Add photos<input type="file" accept="image/*" multiple hidden onChange={(e) => { setPhotos([...photos, ...Array.from(e.target.files || [])]); e.target.value = ''; }} /></label>{photos.map((f, i) => <span key={i} className="chip">{f.name}<button type="button" aria-label={`Remove ${f.name}`} onClick={() => setPhotos(photos.filter((_, n) => n !== i))}>×</button></span>)}</div>}
@@ -371,7 +374,7 @@ function defaults(cfg: RegisterConfig, preset?: string): Record<string, any> {
 
 type AuditMatch = { id: number; primary: string | null; sub_category: string | null; ext_int: string | null; won: string | null; client: string | null; issue_date: string | null; auditor: string | null };
 /** A typed report number brings the details of its audit into the empty fields. Two audits with one number are shown for choice. */
-function useAuditFill(on: boolean, val: Record<string, any>, setVal: (f: (v: Record<string, any>) => Record<string, any>) => void, preset: Record<string, any>): [React.ReactNode, boolean, boolean] {
+function useAuditFill(on: boolean, val: Record<string, any>, setVal: (f: (v: Record<string, any>) => Record<string, any>) => void, preset: Record<string, any>, short: boolean): [React.ReactNode, boolean, boolean] {
   const { can } = useApp(), no = String(val.report_no ?? '').trim(), given = useRef<Record<string, unknown>>({});
   // What "New NCR" and "New observation" set in advance gives way to the details of the audit.
   const base = useRef(Object.fromEntries(['primary', 'ext_int', 'issue_date'].filter((k) => preset[k]).map((k) => [k, preset[k]])));
@@ -396,7 +399,7 @@ function useAuditFill(on: boolean, val: Record<string, any>, setVal: (f: (v: Rec
   if (found?.no !== no) return [<div className="fromaudit" role="status">Looking for the audit {no}…</div>, false, true];
   if (found.failed) return [<div className="fromaudit warn" role="alert"><span>The audit of {no} could not be looked up. Fill in the details below, or</span><button type="button" onClick={() => { setFound(null); setAgain(again + 1); }}>try again</button></div>, true, false];
   if (!found.list.length) return [<div className="fromaudit warn" role="status">No audit has the number {found.no}. Fill in the details below.</div>, true, false];
-  if (found.used) return [<div className="fromaudit" role="status">Details from audit {found.no}. You can change them under More details.</div>, true, false];
+  if (found.used) return [<div className="fromaudit" role="status">Details from audit {found.no}. You can change them {short ? 'under More details' : 'below'}.</div>, true, false];
   return [<div className="fromaudit warn" role="status"><span>{found.list.length} audits have the number {found.no}. Choose one:</span>{found.list.map((m) => <button key={m.id} type="button" onClick={() => { use(m); setFound({ ...found, used: m.id }); }}>{[m.sub_category, m.won && `WON ${m.won}`, m.issue_date].filter(Boolean).join(', ') || `Record ${m.id}`}</button>)}</div>, false, false];
 }
 /** The number an internal finding will get on saving. */

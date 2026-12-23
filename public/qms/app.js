@@ -62,7 +62,7 @@ const PAL=['#4f46e5','#f97316','#10b981','#ec4899','#0ea5e9','#a855f7','#f59e0b'
 
 /* ---------- filters: year tabs, month and the slicers of the Data Studio report ---------- */
 const F={y:CUR,m:0,x:{}};
-const PSRCS={'home':'HOME','audit/plan':'AUD','audit/findings':'FND','audit/five':'FND','audit/dispo':'FND','audit/lessons':'LLR','insp/rfi':'RFI','insp/nfi':'NFI','insp/weld':'WRR','people/card':'WRRW','cust':'CFB','people/training':'TRN','culture/welder':'AWD','wo':'WO','insights':'ANA'};
+const PSRCS={'home':'HOME','audit/plan':'AUD','audit/findings':'FND','audit/five':'FND','audit/dispo':'FND','audit/lessons':'LLR','insp/rfi':'RFI','insp/nfi':'NFI','insp/weld':'WRR','insp/card':'WRRW','cust':'CFB','people/training':'TRN','culture/welder':'AWD','wo':'WO','insights':'ANA'};
 let PSRC='HOME';
 // Filters that mean the same on every dashboard stay on when another dashboard opens; the others are dropped.
 const SHARED=['e','c','w','cl','p','loc','sc'];

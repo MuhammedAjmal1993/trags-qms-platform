@@ -5,6 +5,7 @@ import { RefreshCw, Wrench } from 'lucide-react';
 import { api } from '../api';
 import { useApp } from '../ctx';
 import { ErrorState, Skeleton } from '../components/ui';
+import { Rich, Tile } from '../components/Rich';
 import '../monthly.css';
 
 export interface RegisterState { code: string; name: string; file: string; at: string | null; result: string; newest: string | null; rows: number | null; leftOut: number | null; monthly: boolean; fileTime: string | null; state: string; note: string }
@@ -32,19 +33,19 @@ export default function RegisterSync() {
   const other = s.problems;
   return (
     <div className="mr">
+      <Rich><div className="kgrid k4">
+        <Tile at={0} t="Up to date" v={lines.filter((r) => r.state === 'Up to date').length} g="green" i="check" s={`of ${lines.length} registers in the sync`} bar={lines.length ? lines.filter((r) => r.state === 'Up to date').length / lines.length : 0} />
+        <Tile at={1} t="Need attention" v={lines.filter((r) => r.state !== 'Up to date').length} g={lines.some((r) => r.state !== 'Up to date') ? 'orange' : 'slate'} i="find" s="Old, held, failed or not uploaded" />
+        <Tile at={2} t="Database use today" v={`${Math.round(share * 100)}%`} g={much ? 'red' : 'blue'} i="chart" st={much ? 'High' : 'Normal'} s={`${s.usage.read.toLocaleString('en-US')} of ${s.usage.limit.toLocaleString('en-US')} rows read`} bar={share} />
+        <Tile at={3} t="Kept in the app" v={s.outside.length} g="violet" i="table" s="Registers that are not in the sync" />
+      </div></Rich>
       <div className="rs-top">
         <div className="card">
           <div className="rs-h"><h2>Last run</h2><span className={`chip ${STATE_CHIP[s.state] ?? ''}`}>{s.state}</span></div>
           <p role="status">{s.note}</p>
-          <p className="muted small">Last run: {when(s.lastRun)}<br />Last changes sent: {s.lastUpload ? `${when(s.lastUpload.at)}, ${s.lastUpload.register}` : 'none'}</p>
+          <p className="muted small">Last run: {when(s.lastRun)}<br />Last changes sent: {s.lastUpload ? `${when(s.lastUpload.at)}, ${s.lastUpload.register}` : 'none'}<br />Database: the free plan stops the website at {s.usage.limit.toLocaleString('en-US')} rows read in a day. The count starts again at 03:00. {s.usage.written.toLocaleString('en-US')} rows written today.</p>
           <div className="mr-acts" style={{ margin: 0 }}><button onClick={load}><RefreshCw size={16} aria-hidden /> Refresh</button>
             {can('admin', 'edit') && s.state !== 'Off' && <button disabled={busy || s.state === 'Waiting'} onClick={again}><Wrench size={16} aria-hidden /> Check the files again</button>}</div>
-        </div>
-        <div className="card">
-          <div className="rs-h"><h2>Database use today</h2><span className={`chip ${much ? 'red' : 'closed'}`}>{much ? 'High' : 'Normal'}</span></div>
-          <p><b className="rs-n">{s.usage.read.toLocaleString('en-US')}</b> of {s.usage.limit.toLocaleString('en-US')} rows read</p>
-          <div className={`rs-bar ${much ? 'hi' : ''}`} role="img" aria-label={`${Math.round(share * 100)}% of the daily limit`}><i style={{ width: `${Math.max(share * 100, 1)}%` }} /></div>
-          <p className="muted small">The free plan stops the website at the limit. The count starts again at 03:00. {s.usage.written.toLocaleString('en-US')} rows written today.</p>
         </div>
       </div>
       {other.length > 0 && <div className="card"><h2>Messages of the last run</h2><ul className="sync-problems">{other.map((p) => <li key={`${p.file}-${p.status}`} className={p.status === 'error' ? 'bad' : ''}><b>{p.file}</b><div className="small">{p.message}</div></li>)}</ul></div>}

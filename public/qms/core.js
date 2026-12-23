@@ -16,7 +16,7 @@ const ORB=[
 const COMPS=[
  ['QM-01',0,'Quality Manual, Policy and Objectives','Nucleus','Sets the quality policy, objectives and who has authority for what. All procedures are written to serve it.','plans/objectives'],
  ['QSP-02',1,'Document Control','Documents','Makes sure everyone works from the current, approved version of every document.','plans/docs'],
- ['QSP-03',1,'Context of Organization and Risk Management','Risk','Looks at the business context and manages risks and opportunities before they become problems.','audit/risk'],
+ ['QSP-03',1,'Context of Organization and Risk Management','Risk','Looks at the business context and manages risks and opportunities before they become problems.','plans/risk'],
  ['QSP-06',1,'Management Review, Monitoring, Measurement and Improvement','Review','Top management reviews how the system performs and decides what to improve.','plans/mrm'],
  ['QSP-07',1,'Internal Audit','Audit','Independent checks that each department and project follows the system, with findings tracked to closure.','audit/plan'],
  ['QSP-05',2,'Correspondence and Communication','Communication','Keeps internal and external communication controlled and traceable.','culture/news'],

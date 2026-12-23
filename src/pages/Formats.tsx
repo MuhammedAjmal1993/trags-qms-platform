@@ -6,12 +6,15 @@ import { api } from '../api';
 import { useApp } from '../ctx';
 import { Confirm, ErrorState, Skeleton, useDebounced } from '../components/ui';
 import { STATUS_LABEL, downloadBlank, loadIndex, statusOf, type FormatEntry, type FormatStatus, type SavedForm } from '../lib/formats';
+import { Rich, Tile } from '../components/Rich';
 import '../formats.css';
 
 export const FORMAT_CHIP = { DRAFT: 'amber', APPROVED: 'closed', WITHDRAWN: 'red' } as const;
 export const dateOf = (v: string) => (v ? new Date(v.length === 10 ? `${v}T00:00:00` : `${v.replace(' ', 'T')}Z`).toLocaleDateString('en-GB', { dateStyle: 'medium' }) : '');
 type State = { status: Record<string, FormatStatus>; records: Record<string, number> };
 const byNo = new Intl.Collator('en', { numeric: true });
+
+const NO_FILTER = { type: '', disc: '', qsp: '', status: '', kind: '', form: '' };
 
 export default function Formats() {
   const { can, toast } = useApp();
@@ -20,7 +23,7 @@ export default function Formats() {
   const [st, setSt] = useState<State>({ status: {}, records: {} });
   const [err, setErr] = useState('');
   const [q, setQ] = useState(sp.get('q') || '');
-  const [f, setF] = useState({ type: '', disc: '', qsp: '', status: '', kind: '' });
+  const [f, setF] = useState(NO_FILTER);
   const [sel, setSel] = useState<Set<string>>(new Set());
   const [ask, setAsk] = useState<'DRAFT' | 'APPROVED' | 'WITHDRAWN' | null>(null);
   const [busy, setBusy] = useState('');
@@ -29,7 +32,7 @@ export default function Formats() {
   useEffect(() => { load(); }, []);
   const rows = useMemo(() => {
     const words = q.toLowerCase().split(/\s+/).filter(Boolean);
-    return (all || []).filter((x) => (!f.type || x.type === f.type) && (!f.disc || x.disc === f.disc) && (!f.qsp || x.qsp === f.qsp) && (!f.kind || x.kind === f.kind) && (!f.status || statusOf(x, st.status) === f.status)
+    return (all || []).filter((x) => (!f.type || x.type === f.type) && (!f.disc || x.disc === f.disc) && (!f.qsp || x.qsp === f.qsp) && (!f.kind || x.kind === f.kind) && (!f.form || x.form) && (!f.status || statusOf(x, st.status) === f.status)
       && words.every((w) => /^f?\d[\w.]*$/.test(w) && x.no.toLowerCase().startsWith(w.replace(/^f/, '')) || `${x.id} ${x.title} ${x.variant} ${x.type} ${x.disc}`.toLowerCase().includes(w)));
   }, [all, st, q, f]);
   if (err) return <ErrorState message={err} onRetry={load} />;
@@ -46,7 +49,7 @@ export default function Formats() {
   const pick = (id: string, on: boolean) => setSel((s) => { const n = new Set(s); if (on) n.add(id); else n.delete(id); return n; });
   const drop = (k: keyof typeof f, label: string, o: [string, string][]) => <label className="f">{label}<select value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })}><option value="">All</option>{o.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select></label>;
   const same = (a: string[]): [string, string][] => a.map((v) => [v, v]);
-  const active = !!q || Object.values(f).some(Boolean);
+  const active = !!q || Object.values(f).some(Boolean), clear = () => { setQ(''); setF(NO_FILTER); };
 
   return (
     <div className="ff">
@@ -55,6 +58,12 @@ export default function Formats() {
         <button role="tab" aria-selected={saved} className={saved ? 'on' : ''} onClick={() => setSp({ tab: 'saved' })}>Saved forms ({Object.values(st.records).reduce((a, b) => a + b, 0)})</button>
       </div>
       {saved ? <Saved all={all} /> : <>
+        <Rich><div className="kgrid k4">
+          <Tile at={0} t="All formats" v={all.length} g="blue" i="table" s="Numbered TRAGS formats, Level 4" onClick={clear} />
+          <Tile at={1} t="Fill on screen" v={all.filter((x) => x.form).length} g="violet" i="rfi" s="Fill, save and download the TRAGS file" on={f.form === '1'} onClick={() => setF({ ...f, form: f.form ? '' : '1' })} />
+          <Tile at={2} t="Draft" v={count('DRAFT')} g="amber" i="find" s="Waiting for the QA/QC Manager" on={f.status === 'DRAFT'} onClick={() => setF({ ...f, status: f.status === 'DRAFT' ? '' : 'DRAFT' })} />
+          <Tile at={3} t="Approved" v={count('APPROVED')} g="green" i="check" s="Ready for project records" on={f.status === 'APPROVED'} onClick={() => setF({ ...f, status: f.status === 'APPROVED' ? '' : 'APPROVED' })} />
+        </div></Rich>
         {count('DRAFT') > 0 && <p className="ff-note">{count('DRAFT')} of {all.length} formats are drafts. The QA/QC Manager must approve a format before it is used for project records. Files of a draft format have DRAFT in the file name.</p>}
         <div className="card ff-filter">
           <label className="f ff-q">Search<input type="search" value={q} placeholder="Format number or title, for example 21 or hydrotest" onChange={(e) => setQ(e.target.value)} /></label>
@@ -63,7 +72,7 @@ export default function Formats() {
         </div>
         <div className="ff-bar">
           <b>{rows.length} format{rows.length === 1 ? '' : 's'}</b>
-          {active && <button className="sm" onClick={() => { setQ(''); setF({ type: '', disc: '', qsp: '', status: '', kind: '' }); }}>Clear filters</button>}
+          {active && <button className="sm" onClick={clear}>Clear filters</button>}
           {approve && <span className="ff-pick">
             <label className="ff-ck"><input type="checkbox" checked={!!rows.length && picked.length === rows.length} onChange={(e) => setSel(e.target.checked ? new Set(rows.map((x) => x.id)) : new Set())} />Select all shown</label>
             {picked.length > 0 && <><b>{picked.length} selected</b><button className="sm" disabled={!!busy} onClick={() => setAsk('APPROVED')}>Set approved</button><button className="sm" disabled={!!busy} onClick={() => setAsk('DRAFT')}>Set draft</button><button className="sm" disabled={!!busy} onClick={() => setAsk('WITHDRAWN')}>Withdraw</button></>}
