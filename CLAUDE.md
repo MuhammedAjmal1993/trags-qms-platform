@@ -32,6 +32,11 @@ Internal QA/QC platform for Trading and Agency Services Limited Company W.L.L. (
 ## Dashboard
 Tabs mirror the Looker Studio "TRAGS Quality Dashboard" (12 pages): Overview, Audits, Findings, Welding (with Welder Performance Card), RFI, Source inspection (NFI), Training, Customer feedback, Trade awards, Findings: 5 years. Main payload `/api/stats/dashboard`; per-tab payloads `/api/stats/section/:name`; welder card `/api/stats/welder/:id`. KPI targets come from settings `kpi_targets` (Admin → Settings), defaults = 2026 quality objectives.
 
+## State on 23-Dec-2026
+- Live: stage 2 and the format library (`2d23537`). Stage 3 (tasks, calendar, PDCA, links, short forms, installable app, passkeys) is on `redesign-v2` and waits for the owner's approval: `docs/superpowers/plans/2026-12-23-stage3-handover.md`.
+- Tests: `npm run test:base`, `test:sync`, `test:report`, `test:formats`.
+- Finding numbers are given in `worker/core.ts` `numberFinding`; unsaved entries are guarded by `src/lib/unsaved.ts`.
+
 ## State on 27-Nov-2026
 - All uploaded registers loaded except the tail of WRR and the RFI history (24,599 rows); the cron finishes them over the next nights (status: Admin → Settings, or `GET /api/admin/import`).
 - Controlled forms loaded: F21 R8 NCR (Excel), F257 R2 Observation Report (PDF). F271 PDF not yet provided.
